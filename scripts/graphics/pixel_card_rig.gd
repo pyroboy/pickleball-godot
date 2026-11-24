@@ -27,9 +27,11 @@ class_name PixelCardRig
 ##   opponent get an accent
 ## - anticipation hold + contact pop (squash and stretch of the cards, about their
 ##   joint anchors, so hands stay on the paddle), driven by player.hitting
-## - far tier: players beyond FAR_DIST sample the atlas at reduced texel density.
-##   TODO(art): when a dedicated half-size far atlas is baked, add a "far" entry to
-##   cards_meta.json and swap `atlas` in _set_far() instead of the shader snap.
+## - far tier: players across the net draw from their profile's far set (half the texel
+##   density, baked at the 20 degree angle the camera has on the far court; the "far" entry
+##   in cards_meta.json, tools/bake_pixel_cards.py). One far texel is about one pixel of the
+##   pixel viewport there, so far players stop dropping texels. Picked by distance to the
+##   camera (_update_far); only the material's atlas and the card grid change.
 ## - visual-only body motion (arm swing, shoulder counter-turn): CardMotionLayer deltas,
 ##   applied in _xf() after the interpolated read; the paddle skin reads paddle_delta()
 ## Debug: PICKLEBALL_CARD_DEBUG=nocards,bones,axes (comma list) or PixelCardRig.set_debug().
@@ -50,8 +52,12 @@ const HAND_REACH: = 2
 const EXTRA_ROWS: = 2                 # atlas rows appended at load: grip hand, reach hand
 const REACH_ON: = 0.90                # arm extension (shoulder-hand / arm length) that shows the reach hand
 const REACH_OFF: = 0.82
-const FAR_DIST: = 16.0                # metres from the camera (camera ~ (0,10.5,11): far-court players are 17-21 m, near-court 10-14 m)
-const FAR_HYST: = 1.5
+# Far tier by distance to the camera, measured against the net line at the player's own x
+# (the camera sits lower and further back in portrait, so one fixed distance would split
+# a team): far when this much beyond the net, near again when closer than FAR_EXIT.
+const FAR_ENTER: = 1.2
+const FAR_EXIT: = 0.2
+const FAR_MIN_DIST: = 15.0            # never far closer than this (first-person and close cameras)
 const LIMB_OVERLAP: = 1.04            # limb cards run 4% long so joints never open a gap
 const PART_BIAS: = {"head": 0.02, "torso": 0.0, "shorts": -0.01, "upper_arm": 0.03, "forearm": 0.035,
 	"hand": 0.04, "thigh": 0.012, "shin": 0.016, "shoe": 0.02}   # metres toward the camera (near side; negated far side)
@@ -107,6 +113,8 @@ var _amesh: ArrayMesh
 var _verts: PackedVector3Array = PackedVector3Array()
 var _uvs: PackedVector2Array = PackedVector2Array()
 var _atlas_px: Vector2 = Vector2(640, 440)
+var _near_set: Dictionary = {}   # what _apply_set swaps: grid, textures, atlas size, team luminance
+var _far_set: Dictionary = {}    # empty when the profile has no far atlas (the near set is kept)
 var _base_rows: int = 9
 var _far: bool = false
 var _team_ref_lum: float = 0.2
@@ -173,6 +181,14 @@ func _ready() -> void:
 		_grid.merge(meta.profiles[profile_id].grid, true)
 	meta = _grid
 	_base_rows = int(meta.rows)
+	var far_paths: Array = ["", ""]
+	var far_grid: Dictionary = {}
+	if profile_id != "" and meta.profiles[profile_id].has("far"):
+		var far: Dictionary = meta.profiles[profile_id].far
+		far_paths = [str(far.textures.get(["blue", "red"][team], "")), str(far.textures.get(["blue", "red"][1 - team], ""))]
+		if ResourceLoader.exists(far_paths[0]) and ResourceLoader.exists(far_paths[1]) and other_path != "":
+			far_grid = meta.duplicate()
+			far_grid.merge(far.grid, true)
 	var torso: Node3D = _player.body_pivot.get_node_or_null("TorsoMesh")
 	var head: Node3D = torso.get_node_or_null("HeadMesh") if torso else null
 	var hips: Node3D = _player.body_pivot.get_node_or_null("HipsMesh")
@@ -192,6 +208,7 @@ func _ready() -> void:
 			_add("shin", leg.shin_pivot, leg.foot_pivot, side[1], meta, "body", null, leg.thigh_pivot)
 			_add("shoe", leg.foot_pivot, null, side[1], meta, "body", null, leg.thigh_pivot)
 	_build_mesh(tex_path, other_path, meta)
+	if not far_grid.is_empty(): _build_far(far_paths[0], far_paths[1], far_grid)
 	_hide_classic()
 	get_tree().node_added.connect(_on_node_added)
 	if accents_enabled and (_accents_force or _accent_rank() > 0): apply_accent(ACCENT_DISPLAY[team])
@@ -229,7 +246,7 @@ static var _lut: Dictionary = {}
 
 ## The team atlas plus two extra rows (grip hand, reach hand) painted from its own skin
 ## colour. Cached per texture path; the original atlas is copied unchanged above them.
-static func _extended_atlas(path: String, grid: Dictionary) -> Dictionary:
+static func _extended_atlas(path: String, grid: Dictionary, paint: bool = true) -> Dictionary:
 	if _atlas_cache.has(path): return _atlas_cache[path]
 	var base: Texture2D = load(path)
 	var src: Image = base.get_image()
@@ -240,7 +257,12 @@ static func _extended_atlas(path: String, grid: Dictionary) -> Dictionary:
 	var rows: int = int(grid.rows)
 	var out: = Image.create_empty(src.get_width(), (rows + EXTRA_ROWS) * cell.y, false, Image.FORMAT_RGBA8)
 	out.blit_rect(src, Rect2i(Vector2i.ZERO, src.get_size()), Vector2i.ZERO)
-	_paint_hands(out, grid, cols, rows, cell)
+	if paint: _paint_hands(out, grid, cols, rows, cell)
+	elif grid.parts.has("hand"):
+		# Far set: a hand is about two texels, too small for grip / reach shapes; the extra
+		# rows repeat the open hand so the hand-state rows still exist.
+		var hand_row: = Rect2i(0, int(grid.parts.hand.row) * cell.y, cols * cell.x, cell.y)
+		for extra in range(EXTRA_ROWS): out.blit_rect(src, hand_row, Vector2i(0, (rows + extra) * cell.y))
 	var entry: = {"tex": ImageTexture.create_from_image(out), "img": out}
 	_atlas_cache[path] = entry
 	return entry
@@ -293,6 +315,7 @@ func _build_mesh(tex_path: String, other_path: String, meta: Dictionary) -> void
 		_mat.set_shader_parameter("team_ref_lum", _team_ref_lum)
 	else:
 		_mat.set_shader_parameter("atlas_other", own.tex)
+	_near_set = {"grid": meta, "tex": own.tex, "other": _mat.get_shader_parameter("atlas_other"), "px": _atlas_px, "lum": _team_ref_lum}
 	var n: int = _cards.size()
 	_verts.resize(n * 4)
 	_uvs.resize(n * 4)
@@ -321,6 +344,24 @@ func _build_mesh(tex_path: String, other_path: String, meta: Dictionary) -> void
 	_mesh_inst.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_mesh_inst.set_meta("pixel_card", true)
 	add_child(_mesh_inst)
+
+func _build_far(tex_path: String, other_path: String, grid: Dictionary) -> void:
+	var own: Dictionary = _extended_atlas(tex_path, grid, false)
+	var other: Dictionary = _extended_atlas(other_path, grid, false)
+	_far_set = {"grid": grid, "tex": own.tex, "other": other.tex, "px": Vector2(own.img.get_width(), own.img.get_height()),
+		"lum": _team_reference_luminance(own.img, other.img, grid)}
+	for c in _cards:
+		var info: Dictionary = grid.parts[c.part]
+		c["anchor_far"] = Vector2(info.anchor[0], info.anchor[1])
+		c["end_far"] = Vector2(info.end[0], info.end[1]) if info.has("end") else Vector2.ZERO
+
+func _apply_set(card_set: Dictionary) -> void:
+	_grid = card_set.grid
+	_atlas_px = card_set.px
+	_mat.set_shader_parameter("atlas", card_set.tex)
+	_mat.set_shader_parameter("atlas_other", card_set.other)
+	_mat.set_shader_parameter("atlas_px", _atlas_px)
+	_mat.set_shader_parameter("team_ref_lum", float(card_set.lum))
 
 ## Most common team-coloured (own vs other atlas differ) pixel of the torso: the shirt's main shade.
 func _team_reference_luminance(own: Image, other: Image, grid: Dictionary) -> float:
@@ -448,14 +489,15 @@ func _squash(delta: float) -> float:
 	_pop = clampf(_pop, -POP_AMOUNT, POP_AMOUNT)
 	return clampf(_pop - ANTICIPATION_AMOUNT * _ant, -0.15, 0.15)
 
-func _update_far(dist: float) -> void:
+func _update_far(dist: float, net_dist: float) -> void:
+	if _far_set.is_empty(): return
 	var want: bool = _far
 	if _far_force >= 0: want = _far_force == 1
-	elif _far and dist < FAR_DIST - FAR_HYST: want = false
-	elif not _far and dist > FAR_DIST + FAR_HYST: want = true
+	elif _far and dist < maxf(net_dist + FAR_EXIT, FAR_MIN_DIST - 1.0): want = false
+	elif not _far and dist > maxf(net_dist + FAR_ENTER, FAR_MIN_DIST): want = true
 	if want != _far:
 		_far = want
-		_mat.set_shader_parameter("snap", 2.0 if _far else 1.0)
+		_apply_set(_far_set if _far else _near_set)
 
 ## The hand nearest the paddle holds it (grip). The other hand is open, a fist while swinging,
 ## and reaches when the arm is nearly fully extended.
@@ -507,10 +549,6 @@ func _process(delta: float) -> void:
 		_hide_timer = 2.0
 		_hide_classic()
 	_mesh_inst.visible = show_cards
-	var meta: = _grid
-	var s: float = float(meta.meters_per_texel)
-	var cell: Vector2 = Vector2(meta.cell[0], meta.cell[1])
-	var cols: int = int(meta.cols)
 	# Physics runs at 30 Hz with interpolation: read the rendered (interpolated)
 	# transforms, not the last physics tick, or the cards step at 30 Hz.
 	var cam_pos: = cam.get_global_transform_interpolated().origin
@@ -531,7 +569,11 @@ func _process(delta: float) -> void:
 	var head_node: Node3D = torso_node.get_node_or_null("HeadMesh") if torso_node else null
 	var head_cell: int = _cell_for("head", head_node, cam_pos) if head_node else torso_cell
 	var torso_pos: Vector3 = _xf(torso_node if torso_node else _player.body_pivot).origin
-	_update_far(cam_pos.distance_to(torso_pos))
+	_update_far(cam_pos.distance_to(torso_pos), cam_pos.distance_to(Vector3(torso_pos.x, torso_pos.y, 0.0)))
+	var meta: = _grid
+	var s: float = float(meta.meters_per_texel)
+	var cell: Vector2 = Vector2(meta.cell[0], meta.cell[1])
+	var cols: int = int(meta.cols)
 	var want_dbg: bool = show_bones or show_axes
 	if want_dbg:
 		_dbg_pts.clear()
@@ -548,12 +590,14 @@ func _process(delta: float) -> void:
 		else: b = a
 		var mid: Vector3 = (a + b) * 0.5
 		var z: Vector3 = (cam_pos - mid).normalized()
+		var anchor: Vector2 = c.anchor_far if _far else c.anchor
+		var end: Vector2 = c.end_far if _far else c.end
 		var up_dir: Vector3
 		var sy: float = s
 		if c.limb or c.prev != null:
 			var d: Vector3 = b - a
 			var dp: Vector3 = d - z * d.dot(z)
-			var texel_len: float = maxf(c.end.y - c.anchor.y, 1.0) if c.limb else 1.2
+			var texel_len: float = maxf(end.y - anchor.y, 1.0) if c.limb else 1.2
 			if dp.length() < 0.0001: dp = -(Vector3.UP - z * z.y)
 			up_dir = -dp.normalized()
 			if c.limb: sy = dp.length() / texel_len
@@ -565,7 +609,6 @@ func _process(delta: float) -> void:
 		if c.mirror:
 			x = -x
 			k = (cols - k) % cols
-		var anchor: Vector2 = c.anchor
 		var origin_a: Vector3 = a + z * (mid - a).dot(z)
 		# Draw order by camera side: the limb chain nearer the camera than the torso draws in
 		# front of it, the far one behind (small metre bias along the view ray, eased).

@@ -9,6 +9,7 @@ they face the camera, quantises to 3 tones plus a selective outline, pre-compens
 colours for the game's Filmic tonemap and writes one atlas per team:
 
   assets/pixel_cards/profiles/<id>_blue.png, <id>_red.png
+  assets/pixel_cards/profiles/<id>_blue_far.png, <id>_red_far.png  (far tier: half size, 20 degrees)
   assets/pixel_cards/cards_meta.json  ("profiles" entry with its own grid)
 
 Profiles use a finer grid than the original cards (TEXEL m per texel, CELL px cells):
@@ -40,6 +41,12 @@ PART_ELEV = {"head": 30.0, "torso": 40.0, "shorts": 44.0, "shoe": 44.0}   # limb
 PART_SCALE = {"head": 1.25, "hand": 1.3, "shoe": 1.15}                      # drawn larger than life
 LIGHT = np.array([-0.45, 0.75, 0.55]); LIGHT /= np.linalg.norm(LIGHT)
 OUTLINE = 0.62          # silhouette texels: colour x this
+# Far tier (players across the net): half the texel density, seen from the lower angle the
+# camera has on the far court. Baked next to the near set as <id>_<team>_far.png.
+FAR_TEXEL = 0.056
+FAR_CELL = 20
+FAR_ELEV = 20.0
+FAR_PART_ELEV = {"head": 20.0, "torso": 20.0, "shorts": 20.0, "shoe": 20.0}
 
 TEAMS = {
     "blue": {"T": (83, 152, 236), "T_light": (168, 208, 236), "T_dark": (35, 85, 182)},
@@ -363,6 +370,21 @@ def limb(length, r_top, r_bot, base, covers):
         s.append(cyl([0, 0, 0], [r, r * 0.9], y0, y1, const(key), priority=1))
     return s
 
+def joint_cap(y, r, covers, base, frac):
+    """Round end for a limb at a joint that bends on screen (elbow, knee): a ball of the limb's
+    own colour there, so two limb cards meeting at an angle leave no wedge-shaped gap. Shaded
+    like the limb's side (no lit top), and render() drops the outline around it (`soft`), so a
+    straight limb shows no dark band across the joint."""
+    key, extra = base, 0.0
+    for a, b_, k, e in covers:
+        if a <= frac <= b_ and e >= extra: key, extra = k, e
+    cap = ell([0, y, 0], [r + extra, r + extra, (r + extra) * 0.9], const(key))
+    pts, n = cap.points()
+    n = n.copy(); n[:, 1] = 0.0
+    cap._pts = (pts, n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9))
+    cap.soft = True
+    return cap
+
 def upper_arm_part(pr, L):
     a = pr["arms"]; g = v(a, "upper", 1.0); top = pr["top"]
     sleeved = top.get("type") in ("tee", "polo", "compression")
@@ -378,6 +400,7 @@ def upper_arm_part(pr, L):
         s.append(ell([0, -0.42 * L, 0.01], [0.046 * g, 0.075, 0.052 * g], const(pr["skin"])))      # biceps
         s.append(ell([0, -0.5 * L, -0.012], [0.04 * g, 0.08, 0.045 * g], const(pr["skin"])))      # triceps
     s.append(ell([0, 0, 0], [0.05 * g, 0.045, 0.05 * g], const(covers[0][2] if sleeved else pr["skin"])))
+    s.append(joint_cap(-L, 0.034 * g, covers, pr["skin"], 1.0))   # elbow
     return s, []
 
 def forearm_part(pr, L):
@@ -392,6 +415,7 @@ def forearm_part(pr, L):
     if kind == "compression_sleeve": covers.append((0.0, 0.95, col, 0.004))
     s = limb(L, 0.038 * g, 0.027 * g, skin, covers)
     if DETAIL: s.append(ell([0, -0.22 * L, 0.004], [0.042 * g, 0.075, 0.04 * g], const(covers[0][2] if covers and covers[0][0] == 0.0 else skin)))
+    s.append(joint_cap(0.0, 0.038 * g, covers, skin, 0.0))   # elbow
     d = [Decal([0, -0.02, -0.036 * g], [0, 0, -1], skin if not covers or covers[0][0] > 0 else covers[0][2], ((0, 0),), shade=2)]  # elbow
     return s, d
 
@@ -424,6 +448,7 @@ def thigh_part(pr, L):
         r = 0.062 * g + 0.013
         s.append(cyl([0, 0, 0], [r, r * 0.9], -min(cov, 1.0) * L, 0, const(b["stripe"]), priority=2,
                      keep=lambda p: np.abs(p[:, 0]) > r * 0.75))
+    s.append(joint_cap(-L, 0.045 * g, covers, pr["skin"], 1.0))   # knee
     d = []
     if cov < 0.85:   # kneecap highlight
         d.append(Decal([0, -L + 0.015, 0.046 * g], [0, 0, 1], pr["skin"], ((0, 0), (1, 0)), shade=0))
@@ -448,6 +473,7 @@ def shin_part(pr, L):
     if lg.get("ankle_tape"):
         covers.append((0.84, 0.98, lg["ankle_tape"], 0.01)); covers.append((0.9, 0.92, scale_hex(lg["ankle_tape"], 0.8), 0.011))
     s = limb(L, 0.045 * g, 0.028 * g, pr["skin"], covers)
+    s.append(joint_cap(0.0, 0.045 * g, covers, pr["skin"], 0.0))   # knee
     if DETAIL: s.append(ell([0, -0.3 * L, -0.014], [0.045 * g, 0.085, 0.046 * g], const(pr["skin"] if not lg.get("calf_sleeve") else lg["calf_sleeve"])))   # calf
     return s, []
 
@@ -527,6 +553,13 @@ def render(solids, decals, view, anchor, elev_deg, mpt):
     if solid.sum() > 14:
         pad = np.pad(solid, 1)
         edge = solid & ~(pad[:-2, 1:-1] & pad[2:, 1:-1] & pad[1:-1, :-2] & pad[1:-1, 2:])
+        # No outline around a bending joint: the next limb card overlaps it there.
+        yy, xx = np.mgrid[0:CELL, 0:CELL] + 0.5
+        for sd in solids:
+            if not getattr(sd, "soft", False): continue
+            pc = rot @ sd.c
+            r = sd.r[0] / mpt + 0.75
+            edge &= (xx - (anchor[0] + pc[0] / mpt)) ** 2 + (yy - (anchor[1] - pc[1] / mpt)) ** 2 > r * r
     # Decals: pixel-exact marks on visible, camera-facing surface points.
     centre_x = anchor[0]
     for dc in decals:
@@ -577,7 +610,17 @@ def build_parts(pr, grid):
         "shoe": shoe_part(pr),
     }
 
-def bake(pid, meta):
+def bake_far(pid, meta):
+    """The far-tier set of one profile: {"textures", "grid"} for its "far" meta entry."""
+    global TEXEL, CELL, PART_ELEV
+    keep = (TEXEL, CELL, PART_ELEV)
+    TEXEL, CELL, PART_ELEV = FAR_TEXEL, FAR_CELL, FAR_PART_ELEV
+    try: out = bake(pid, meta, "_far")
+    finally: TEXEL, CELL, PART_ELEV = keep
+    out["grid"]["elevation_deg"] = FAR_ELEV
+    return {"textures": out["textures"], "grid": out["grid"]}
+
+def bake(pid, meta, suffix=""):
     with open(os.path.join(PROFILES, pid + ".json")) as f: pr = json.load(f)
     comp = make_compensator(float(meta.get("gain", 1.0)))
     grid = grid_for(meta)
@@ -593,7 +636,7 @@ def bake(pid, meta):
                 atlas[info["row"] * CELL:(info["row"] + 1) * CELL, k * CELL:(k + 1) * CELL] = colourise(out, keys, edge, team, comp)
     paths = {}
     for team, atlas in atlases.items():
-        rel = "profiles/%s_%s.png" % (pid, team)
+        rel = "profiles/%s_%s%s.png" % (pid, team, suffix)
         Image.fromarray(atlas).save(os.path.join(ROOT, "assets/pixel_cards", rel))
         paths[team] = "res://assets/pixel_cards/" + rel
     return {"name": pr.get("name", pid), "sex": pr.get("sex", ""), "paddle": pr.get("paddle", ""),
@@ -656,6 +699,7 @@ if __name__ == "__main__":
     profiles = meta.setdefault("profiles", {})
     for pid in ids:
         profiles[pid] = bake(pid, meta)
+        profiles[pid]["far"] = bake_far(pid, meta)
         print("baked", pid)
     with open(META, "w") as f: json.dump(meta, f, indent=1); f.write("\n")
     if "--sheet" in sys.argv:

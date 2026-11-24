@@ -193,6 +193,105 @@
       ]
      }
     }
+   },
+   "far": {
+    "textures": {
+     "blue": "res://assets/pixel_cards/profiles/ace_blue_far.png",
+     "red": "res://assets/pixel_cards/profiles/ace_red_far.png"
+    },
+    "grid": {
+     "cell": [
+      20,
+      20
+     ],
+     "meters_per_texel": 0.056,
+     "parts": {
+      "head": {
+       "row": 0,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "torso": {
+       "row": 1,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "shorts": {
+       "row": 2,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "upper_arm": {
+       "row": 3,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "forearm": {
+       "row": 4,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "hand": {
+       "row": 5,
+       "anchor": [
+        10.0,
+        7.0
+       ],
+       "end": [
+        10.0,
+        7.58
+       ]
+      },
+      "thigh": {
+       "row": 6,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.525
+       ]
+      },
+      "shin": {
+       "row": 7,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.265
+       ]
+      },
+      "shoe": {
+       "row": 8,
+       "anchor": [
+        10.0,
+        7.0
+       ]
+      }
+     },
+     "elevation_deg": 20.0
+    }
    }
   },
   "bruiser": {
@@ -293,6 +392,105 @@
        14.0
       ]
      }
+    }
+   },
+   "far": {
+    "textures": {
+     "blue": "res://assets/pixel_cards/profiles/bruiser_blue_far.png",
+     "red": "res://assets/pixel_cards/profiles/bruiser_red_far.png"
+    },
+    "grid": {
+     "cell": [
+      20,
+      20
+     ],
+     "meters_per_texel": 0.056,
+     "parts": {
+      "head": {
+       "row": 0,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "torso": {
+       "row": 1,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "shorts": {
+       "row": 2,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "upper_arm": {
+       "row": 3,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "forearm": {
+       "row": 4,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "hand": {
+       "row": 5,
+       "anchor": [
+        10.0,
+        7.0
+       ],
+       "end": [
+        10.0,
+        7.58
+       ]
+      },
+      "thigh": {
+       "row": 6,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.525
+       ]
+      },
+      "shin": {
+       "row": 7,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.265
+       ]
+      },
+      "shoe": {
+       "row": 8,
+       "anchor": [
+        10.0,
+        7.0
+       ]
+      }
+     },
+     "elevation_deg": 20.0
     }
    }
   },
@@ -395,6 +593,105 @@
       ]
      }
     }
+   },
+   "far": {
+    "textures": {
+     "blue": "res://assets/pixel_cards/profiles/power_blue_far.png",
+     "red": "res://assets/pixel_cards/profiles/power_red_far.png"
+    },
+    "grid": {
+     "cell": [
+      20,
+      20
+     ],
+     "meters_per_texel": 0.056,
+     "parts": {
+      "head": {
+       "row": 0,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "torso": {
+       "row": 1,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "shorts": {
+       "row": 2,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "upper_arm": {
+       "row": 3,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "forearm": {
+       "row": 4,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "hand": {
+       "row": 5,
+       "anchor": [
+        10.0,
+        7.0
+       ],
+       "end": [
+        10.0,
+        7.58
+       ]
+      },
+      "thigh": {
+       "row": 6,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.525
+       ]
+      },
+      "shin": {
+       "row": 7,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.265
+       ]
+      },
+      "shoe": {
+       "row": 8,
+       "anchor": [
+        10.0,
+        7.0
+       ]
+      }
+     },
+     "elevation_deg": 20.0
+    }
    }
   },
   "rookie": {
@@ -495,6 +792,105 @@
        14.0
       ]
      }
+    }
+   },
+   "far": {
+    "textures": {
+     "blue": "res://assets/pixel_cards/profiles/rookie_blue_far.png",
+     "red": "res://assets/pixel_cards/profiles/rookie_red_far.png"
+    },
+    "grid": {
+     "cell": [
+      20,
+      20
+     ],
+     "meters_per_texel": 0.056,
+     "parts": {
+      "head": {
+       "row": 0,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "torso": {
+       "row": 1,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "shorts": {
+       "row": 2,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "upper_arm": {
+       "row": 3,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "forearm": {
+       "row": 4,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "hand": {
+       "row": 5,
+       "anchor": [
+        10.0,
+        7.0
+       ],
+       "end": [
+        10.0,
+        7.58
+       ]
+      },
+      "thigh": {
+       "row": 6,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.525
+       ]
+      },
+      "shin": {
+       "row": 7,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.265
+       ]
+      },
+      "shoe": {
+       "row": 8,
+       "anchor": [
+        10.0,
+        7.0
+       ]
+      }
+     },
+     "elevation_deg": 20.0
     }
    }
   },
@@ -597,6 +993,105 @@
       ]
      }
     }
+   },
+   "far": {
+    "textures": {
+     "blue": "res://assets/pixel_cards/profiles/speedster_blue_far.png",
+     "red": "res://assets/pixel_cards/profiles/speedster_red_far.png"
+    },
+    "grid": {
+     "cell": [
+      20,
+      20
+     ],
+     "meters_per_texel": 0.056,
+     "parts": {
+      "head": {
+       "row": 0,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "torso": {
+       "row": 1,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "shorts": {
+       "row": 2,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "upper_arm": {
+       "row": 3,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "forearm": {
+       "row": 4,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "hand": {
+       "row": 5,
+       "anchor": [
+        10.0,
+        7.0
+       ],
+       "end": [
+        10.0,
+        7.58
+       ]
+      },
+      "thigh": {
+       "row": 6,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.525
+       ]
+      },
+      "shin": {
+       "row": 7,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.265
+       ]
+      },
+      "shoe": {
+       "row": 8,
+       "anchor": [
+        10.0,
+        7.0
+       ]
+      }
+     },
+     "elevation_deg": 20.0
+    }
    }
   },
   "veteran": {
@@ -697,6 +1192,105 @@
        14.0
       ]
      }
+    }
+   },
+   "far": {
+    "textures": {
+     "blue": "res://assets/pixel_cards/profiles/veteran_blue_far.png",
+     "red": "res://assets/pixel_cards/profiles/veteran_red_far.png"
+    },
+    "grid": {
+     "cell": [
+      20,
+      20
+     ],
+     "meters_per_texel": 0.056,
+     "parts": {
+      "head": {
+       "row": 0,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "torso": {
+       "row": 1,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "shorts": {
+       "row": 2,
+       "anchor": [
+        10.0,
+        10.0
+       ]
+      },
+      "upper_arm": {
+       "row": 3,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "forearm": {
+       "row": 4,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        8.495
+       ]
+      },
+      "hand": {
+       "row": 5,
+       "anchor": [
+        10.0,
+        7.0
+       ],
+       "end": [
+        10.0,
+        7.58
+       ]
+      },
+      "thigh": {
+       "row": 6,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.525
+       ]
+      },
+      "shin": {
+       "row": 7,
+       "anchor": [
+        10.0,
+        4.0
+       ],
+       "end": [
+        10.0,
+        9.265
+       ]
+      },
+      "shoe": {
+       "row": 8,
+       "anchor": [
+        10.0,
+        7.0
+       ]
+      }
+     },
+     "elevation_deg": 20.0
     }
    }
   }
