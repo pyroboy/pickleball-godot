@@ -80,6 +80,13 @@ Status: done, in progress, next, later.
       with three-band toon shading, pixelated by PixelPost: `scripts/environment/`,
       `shaders/env_*.gdshader`. Bench pose diff IDENTICAL; 0.02 ms/frame on the Mac
 
+- [x] Scene detail pass (2026-11-25, `scripts/environment/env_detail.gd`): a home-made hoop behind
+      each baseline (only the far one is drawn), coconut palms and banana plants that sway,
+      plants in tins, chalk games, tar seams, leaves, weeds, slippers, painted words (LIGA, ICE,
+      POST NO BILL) and mayas that fly off on a big point. All in the existing merged meshes:
+      +5,500 triangles, +1 to 2 draw calls, no shader work. Sized from `tools/scene_audit.sh`
+      (what the camera sees, in pixels per metre); `-- --no-scene-detail` leaves it out
+
 ### Phase 4: Effects and feel (later)
 - [ ] Effects sprite sheet: impact burst, spark ring, bounce, dust, swing arc, speed lines,
       landing marker, smash flash, out stamp, ball trails (pooled through `fx_pool.gd`)

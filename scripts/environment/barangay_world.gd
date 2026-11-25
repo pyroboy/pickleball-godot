@@ -27,6 +27,7 @@ const Fig := preload("res://scripts/environment/env_figures.gd")
 const People := preload("res://scripts/environment/env_people.gd")
 const Pal := preload("res://scripts/environment/env_palette.gd")
 const PandesalEnd := preload("res://scripts/environment/pandesal_end.gd")
+const Detail := preload("res://scripts/environment/env_detail.gd")
 const ToonShader := preload("res://shaders/env_toon.gdshader")
 const FloorShader := preload("res://shaders/env_floor.gdshader")
 const ShadowShader := preload("res://shaders/env_shadow.gdshader")
@@ -89,6 +90,7 @@ var _floor: ShaderMaterial
 var _shadow_mat: ShaderMaterial   # env_shadow: the moving figures' ovals
 var _mask_mat: ShaderMaterial     # shadow_ground: the baked static mask
 var _cloud_mat: ShaderMaterial
+var _extras                       # env_extras.gd: the scene detail pass (hoops, greenery, clutter, birds)
 var _mask_near: Image
 var _mask_far: Image
 var _tex_near: ImageTexture
@@ -165,6 +167,8 @@ func setup(game: Node, parent: Node3D) -> void:
 	_build_queue(props)
 	_build_scorer(props)
 	_build_background(bld)
+	_extras = Detail.new(self)
+	_extras.build_hall_end(bld, props, cloth)
 	_add_mesh("BarangayBuildings", bld, _grimy)
 	_add_mesh("BarangayProps", props)
 	_add_mesh("BarangayCloth", cloth)
@@ -180,6 +184,7 @@ func setup(game: Node, parent: Node3D) -> void:
 	var np := Kit.begin()
 	var nc := Kit.begin()
 	PandesalEnd.build_geometry(self, nb, np, nc)
+	_extras.build_pandesal_end(nb, np, nc)
 	_add_mesh("PandesalBuildings", nb, _grimy_n, _near)
 	_add_mesh("PandesalProps", np, _toon_n, _near)
 	_add_mesh("PandesalCloth", nc, _toon_n, _near)
@@ -1173,7 +1178,8 @@ func _build_figures() -> void:
 	# people: pixel cards (one mesh); props and animals: one MultiMesh of unit cubes
 	_cards = People.CardBatch.new(self, _people.size())
 	_set_push(_cards.instance.material_override)
-	var count := _people.size() * PROP_SLOTS + _chickens.size() * Fig.CHICKEN_PARTS + Fig.DOG_PARTS + _chicks.size() * Fig.CHICK_PARTS + _cats.size() * CAT_PARTS
+	_extras.build_birds()
+	var count: int = _people.size() * PROP_SLOTS + _chickens.size() * Fig.CHICKEN_PARTS + Fig.DOG_PARTS + _chicks.size() * Fig.CHICK_PARTS + _cats.size() * CAT_PARTS + int(_extras.figure_count())
 	var cube := Kit.begin()
 	Kit.box(cube, Vector3.ZERO, Vector3.ONE, Color.WHITE, Basis.IDENTITY, false)
 	_mm_fig = MultiMesh.new()
@@ -1210,6 +1216,7 @@ func _build_figures() -> void:
 	_dog.base = base
 	Fig.color_dog(_mm_fig, _dog)
 	Fig.pose_dog(_mm_fig, _dog)
+	_extras.place(base + Fig.DOG_PARTS)
 	_dog.shadow = _figure_shadow(_dog.pos, 0.3, 0.5)
 	var mmi := MultiMeshInstance3D.new()
 	mmi.name = "BarangayFigures"
@@ -1390,6 +1397,7 @@ func _apply_view() -> void:
 	Sun.set_flipped(_flipped)
 	for m in [_toon, _grimy, _toon_n, _grimy_n, _cloud_mat]:
 		if m != null: m.set_shader_parameter("light_dir", Sun.to_sun())
+	if _extras != null: _extras.apply_view((1 if _flipped else 0) ^ (1 if swapped else 0))   # before the bake
 	_bake_mask()
 	if _mm_shadow != null:
 		for i in _figs.size(): _write_fig(i, bool(_figs[i][3]))
@@ -1459,6 +1467,7 @@ func _on_serve(_team: int) -> void:
 
 func _on_post(_point: Vector3) -> void:
 	_react_all("hands_head", 1.2, 0.8)
+	_extras.scare(0.7)
 
 
 func _on_bounce(pos: Vector3) -> void:
@@ -1538,6 +1547,7 @@ func _on_rally_ended(_winner: int, reason: String, _detail: String) -> void:
 			w.wait_until = _t + _rng.randf_range(1.4, 2.4)
 	_score_pending = _t + 0.5
 	if big:
+		_extras.scare()
 		_dog_bark(1.6)
 		for ch in _chickens: _scatter(ch, Vector3(ch.pos) + Vector3(_rng.randf_range(-1, 1), 0, 1.0))
 	_rally_hits = 0
@@ -1584,6 +1594,7 @@ func _step() -> void:
 		_check_speed = false
 		if (_ball as RigidBody3D).linear_velocity.length() > 14.0:
 			for k in 3: _react(_crowd[_rng.randi() % _crowd.size()], "flinch", 0.5)
+			_extras.scare(0.35)
 	_update_score()
 	for w in _walkers: _step_walker(w)
 	for k in _kids: _step_kid(k, playing, have_ball, ball_local)
@@ -1616,6 +1627,7 @@ func _step() -> void:
 			cat.step = int(cat.step) + 1
 			_pose_cat(cat)
 	_step_dog()
+	_extras.step()
 
 
 func _update_score() -> void:

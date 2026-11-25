@@ -30,15 +30,25 @@ const PLACES := [
 	["curb: right mid", -1, Vector3(7.6, 0.1, 0)],
 	["curb: far end", -1, Vector3(0, 0.1, -14.1)],
 	["curb: near end", -1, Vector3(0, 0.1, 14.1)],
-	["hoop: far backboard", -1, Vector3(0, 3.5, -13.1)],
-	["hoop: far board left edge", -1, Vector3(-0.9, 4.05, -13.1)],
-	["hoop: far pole base", -1, Vector3(0, 0.1, -14.3)],
-	["hoop: near backboard top", -1, Vector3(0, 4.05, 13.1)],
-	["hoop: near rim", -1, Vector3(0, 3.05, 12.6)],
-	["palm: far left crown", 0, Vector3(-13.0, 8.5, -24.0)],
-	["palm: behind hall crown", 0, Vector3(1.5, 8.0, -29.0)],
-	["wire: across", 0, Vector3(0, 6.7, -15.2)],
-	["hall: roof ridge", 0, Vector3(-3.4, 4.7, -24.0)],
+	["new: hoop backboard", 0, Vector3(0, 3.43, -13.3)],
+	["new: hoop pole base", 0, Vector3(0, 0.1, -14.55)],
+	["new: palm crown behind store", 0, Vector3(8.5, 6.3, -23.1)],
+	["new: palm crown hall gap", 0, Vector3(2.6, 5.9, -24.3)],
+	["new: palm crown behind house", 0, Vector3(-8.4, 6.6, -24.3)],
+	["new: bananas hall gap", 0, Vector3(1.8, 2.0, -23.0)],
+	["new: LIGA banner", 0, Vector3(-1.72, 0.95, -19.43)],
+	["new: ICE board", 0, Vector3(6.0, 0.55, -17.15)],
+	["new: trompa", 0, Vector3(-0.72, 4.18, -19.3)],
+	["new: piko chalk", 0, Vector3(4.95, 0.07, -8.4)],
+	["new: tin plants", 0, Vector3(-8.6, 0.4, -17.7)],
+	["new: kite on wire", 0, Vector3(7.95, 3.9, -18.1)],
+	["new: birds hall ridge", 0, Vector3(-4.1, 4.72, -24.0)],
+	["new: towel on net pole", -1, Vector3(3.44, 0.9, 0)],
+	["new: hoop backboard (pandesal)", 1, Vector3(0, 3.43, -13.3)],
+	["new: POST NO BILL wall", 1, Vector3(-0.75, 0.4, -25.29)],
+	["new: palm crown (pandesal)", 1, Vector3(-4.8, 6.4, -26.8)],
+	["new: holen ring", 1, Vector3(4.7, 0.07, -9.3)],
+	["new: birds waiting shed", 1, Vector3(-3.0, 2.78, -24.85)],
 	["side: scorer table", 0, Vector3(6.1, 0.8, -3.2)],
 	["side: queue chairs", 0, Vector3(-6.55, 0.5, -6.2)],
 	["side: ball kid by post", 0, Vector3(6.45, 0.3, 1.0)],
@@ -71,8 +81,8 @@ func _ready() -> void:
 	if OS.get_cmdline_user_args().has("--scene-audit-swap"):
 		world.transform.basis = Basis(Vector3.UP, PI)
 		world._floor.set_shader_parameter("flip", -1.0)
-		for m in [world._toon, world._grimy]: m.set_shader_parameter("light_dir", world.transform.basis * world.LIGHT)
-		for m in [world._toon_n, world._grimy_n]: m.set_shader_parameter("light_dir", world.transform.basis * world._near.transform.basis * world.LIGHT)
+		world._extras.apply_view(1)
+		world._bake_mask()
 		world._live_end = 1
 		_swapped = true
 
