@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Per end: a home-made basketball hoop behind the baseline (the slab already carries faded
 ## basketball lines), coconut palms and banana plants that sway, plants in paint tins, chalk
-## games on the cement, tar-sealed cracks, fallen leaves, weeds along the curb, slippers,
+## games on the cement, fallen leaves, weeds along the curb, slippers,
 ## a ball, a broom; painted words; mayas that perch on the roofs and fly off on a big point.
 ##
 ## Cost: everything static is written into the world's existing merged meshes (no new draw
@@ -234,29 +234,18 @@ func apply_view(live_end: int) -> void:
 		for i in opacities.size(): w._casters[int(h[1]) + i][1] = opacities[i] if on else 0.0
 
 
-## Ground life around one end's half of the slab: tar-sealed cracks, leaves, weeds along
-## the curb and gutter. Stays off the playing court.
+## Ground life around one end's half of the slab: leaves, weeds along the curb and gutter.
+## Stays off the playing court. (Tar seams were tried and cut: at 1/3 resolution they read
+## as stray wire.)
 func court_side(st: SurfaceTool, cloth: SurfaceTool, seed_v: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_v
-	var tar: Color = w._c("#5c5a58")
-	# tar seams: wandering lines on the apron behind the baseline and beside the court
-	for start in [Vector2(-5.9, -8.4), Vector2(4.3, -12.9), Vector2(-1.6, -9.6), Vector2(5.4, -4.4)]:
-		var p: Vector2 = start + Vector2(rng.randf_range(-0.4, 0.4), rng.randf_range(-0.3, 0.3))
-		var ang := rng.randf() * TAU
-		for s in rng.randi_range(4, 6):
-			ang += rng.randf_range(-0.7, 0.7)
-			var q := p + Vector2(cos(ang), sin(ang)) * rng.randf_range(0.45, 0.95)
-			if absf(q.x) < 3.7 and q.y > -7.4: break       # never onto the court
-			if absf(q.x) > 7.2 or q.y < -13.7: break
-			_stroke(st, p, q, 0.06, tar)
-			p = q
 	# fallen leaves, mostly near the edges
-	var leaf := [w._c("#b39a55"), w._c("#9c7a45"), w._c("#8a9a55"), w._c("#c2a862")]
-	for k in 34:
+	var leaf := [w._c("#a8946a"), w._c("#94795a"), w._c("#8d8f6a"), w._c("#b3a077")]   # dry, close to the cement
+	for k in 16:
 		var at := Vector2(rng.randf_range(-7.3, 7.3), rng.randf_range(-13.8, -0.6))
 		if absf(at.x) < 3.9 and at.y > -7.6: at.x = (1.0 if at.x >= 0.0 else -1.0) * rng.randf_range(4.2, 7.3)
-		_decal(st, at, Vector2(0.11, 0.07), rng.randf() * TAU, leaf[k % leaf.size()])
+		_decal(st, at, Vector2(0.13, 0.08), rng.randf() * TAU, leaf[k % leaf.size()])
 	# weeds pushing up along the curb, the far edge and the gutter
 	var grass := [w._c("#7fa356"), w._c("#668c47"), w._c("#8fb060")]
 	for k in 26:
@@ -321,9 +310,9 @@ func build_hall_end(bld: SurfaceTool, st: SurfaceTool, cloth: SurfaceTool) -> vo
 	var fh: float = w.HALL.floor
 	var pf: float = float(w.HALL.zf) + float(w.HALL.porch)
 	var tc := Vector3(-1.72, fh + 0.5, pf - 0.03)
-	Kit.box(st, tc, Vector3(1.6, 0.62, 0.02), w._c("#f2c84b"))
-	Kit.box(st, tc + Vector3(0, 0.27, 0.012), Vector3(1.6, 0.06, 0.01), w._c("#d23b34"))
-	paint_text(st, "LIGA", tc + Vector3(0, -0.03, 0.014), 0.075, w._c("#c42e22"))
+	Kit.box(st, tc, Vector3(1.6, 0.74, 0.02), w._c("#f2c84b"))
+	Kit.box(st, tc + Vector3(0, 0.33, 0.012), Vector3(1.6, 0.06, 0.01), w._c("#d23b34"))
+	paint_text(st, "LIGA", tc + Vector3(0, -0.04, 0.014), 0.1, w._c("#c42e22"))
 	# sari-sari store front: an ICE board on legs, a yellow coin wifi box, stacked chairs
 	var ic := Vector3(6.0, 0, -17.15)
 	var tilt := Basis(Vector3.RIGHT, -0.22)
@@ -368,14 +357,14 @@ func build_hall_end(bld: SurfaceTool, st: SurfaceTool, cloth: SurfaceTool) -> vo
 	for r in rows.size():
 		var n: int = rows[r]
 		var x0 := o.x - cell * n * 0.5
-		for c in n + 1: _stroke(st, Vector2(x0 + c * cell, z), Vector2(x0 + c * cell, z - cell), 0.05, chalk)
-		_stroke(st, Vector2(x0, z), Vector2(x0 + n * cell, z), 0.05, chalk)
-		_stroke(st, Vector2(x0, z - cell), Vector2(x0 + n * cell, z - cell), 0.05, chalk)
+		for c in n + 1: _stroke(st, Vector2(x0 + c * cell, z), Vector2(x0 + c * cell, z - cell), 0.09, chalk)
+		_stroke(st, Vector2(x0, z), Vector2(x0 + n * cell, z), 0.09, chalk)
+		_stroke(st, Vector2(x0, z - cell), Vector2(x0 + n * cell, z - cell), 0.09, chalk)
 		z -= cell
 	for k in 5:   # the rounded "moon" at the top
 		var a0 := PI * k / 5.0
 		var a1 := PI * (k + 1) / 5.0
-		_stroke(st, Vector2(o.x + cos(a0) * cell * 0.5, z - sin(a0) * cell * 0.5), Vector2(o.x + cos(a1) * cell * 0.5, z - sin(a1) * cell * 0.5), 0.05, chalk)
+		_stroke(st, Vector2(o.x + cos(a0) * cell * 0.5, z - sin(a0) * cell * 0.5), Vector2(o.x + cos(a1) * cell * 0.5, z - sin(a1) * cell * 0.5), 0.09, chalk)
 	_decal(st, Vector2(o.x + 0.1, o.y - cell * 1.4), Vector2(0.1, 0.08), 0.5, w._c("#8a8680"))     # the pamato (a flat stone)
 	# scorer's table: a bell, a jug and a clipboard (seen from the serve view)
 	var tb := Vector3(6.1, 0.765, -3.2)
@@ -430,10 +419,10 @@ func build_pandesal_end(bld: SurfaceTool, st: SurfaceTool, cloth: SurfaceTool) -
 	for k in 10:
 		var a0 := TAU * k / 10.0
 		var a1 := TAU * (k + 1) / 10.0
-		_stroke(st, o + Vector2(cos(a0), sin(a0)) * 0.6, o + Vector2(cos(a1), sin(a1)) * 0.6, 0.05, chalk)
+		_stroke(st, o + Vector2(cos(a0), sin(a0)) * 0.6, o + Vector2(cos(a1), sin(a1)) * 0.6, 0.09, chalk)
 	var marbles := ["#3e7fd0", "#e0473b", "#f2c84b", "#7cc490", "#f2efe6"]
 	for k in 5: Kit.box(st, Vector3(o.x + cos(k * 1.9) * 0.28, DECAL_Y + 0.03, o.y + sin(k * 2.3) * 0.25), Vector3(0.07, 0.07, 0.07), w._c(marbles[k]), Basis(Vector3.UP, k * 0.6))
-	_stroke(st, Vector2(2.7, -11.2), Vector2(4.1, -11.2), 0.05, chalk)                  # the throwing line
+	_stroke(st, Vector2(2.7, -11.2), Vector2(4.1, -11.2), 0.09, chalk)                  # the throwing line
 	Kit.cylinder(st, Vector3(3.4, DECAL_Y, -12.6), 0.07, 0.07, 0.16, w._c("#c4c9cc"), 6)   # the can
 	Kit.cylinder(st, Vector3(3.4, DECAL_Y + 0.05, -12.6), 0.072, 0.072, 0.06, w._c("#d23b34"), 6)
 	slippers(st, Vector3(3.1, DECAL_Y, -11.9), 1.2, w._c("#f29ac0"))
