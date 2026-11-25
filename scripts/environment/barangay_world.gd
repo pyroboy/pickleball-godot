@@ -190,6 +190,12 @@ func setup(game: Node, parent: Node3D) -> void:
 	# pause menu "Court view": which end's scenery faces the camera (saved setting)
 	Settings.settings_changed.connect(func(key: String, _v): if key == "video.court_view_swapped": _apply_view())
 	_apply_view()
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--scene-audit="):    # debug tool, data only: tools/scene_audit.sh
+			var audit: Node = load("res://tools/scene_audit.gd").new()
+			audit.out_path = arg.trim_prefix("--scene-audit=")
+			audit.world = self
+			add_child(audit)
 
 
 # ------------------------------------------------------------------ helpers

@@ -1,0 +1,168 @@
+extends Node
+## Scene audit (debug tool, data only): what the game camera sees of the barangay world.
+## Started by barangay_world.gd when the game runs with `-- --scene-audit=<out.json>`
+## (tools/scene_audit.sh). Twice a second it projects a list of named places through the
+## live camera and keeps, per place and per camera kind (centre, serve, between points):
+## share of samples on screen, and size on screen in viewport pixels per metre (min, mean,
+## max). At the end it writes those plus the cost of every environment mesh (vertices,
+## triangles, instances), node and label counts, and the renderer's draw calls.
+## Read it with `python3 tools/scene_audit.py <out.json>`.
+
+const SAMPLE := 0.5
+
+var out_path := ""
+var world: Node3D
+var _t := 0.0
+var _stats := {}        # kind -> name -> [samples, on_screen, px_min, px_sum, px_max]
+var _draws: Array = []
+var _prims: Array = []
+var _kinds := {}
+var _swapped := false
+var _reaches := {}      # kind -> depth row z -> [half-width on the ground, top height] (last sample)
+
+# [name, end (0 hall, 1 pandesal, -1 court), local position]
+const PLACES := [
+	["court: near baseline", -1, Vector3(0, 0.08, 6.7)],
+	["court: kitchen line far", -1, Vector3(0, 0.08, -2.13)],
+	["court: far baseline", -1, Vector3(0, 0.08, -6.7)],
+	["net: post right", -1, Vector3(3.35, 0.9, 0)],
+	["net: post left", -1, Vector3(-3.35, 0.9, 0)],
+	["curb: right mid", -1, Vector3(7.6, 0.1, 0)],
+	["curb: far end", -1, Vector3(0, 0.1, -14.1)],
+	["curb: near end", -1, Vector3(0, 0.1, 14.1)],
+	["hoop: far backboard", -1, Vector3(0, 3.5, -13.1)],
+	["hoop: far board left edge", -1, Vector3(-0.9, 4.05, -13.1)],
+	["hoop: far pole base", -1, Vector3(0, 0.1, -14.3)],
+	["hoop: near backboard top", -1, Vector3(0, 4.05, 13.1)],
+	["hoop: near rim", -1, Vector3(0, 3.05, 12.6)],
+	["palm: far left crown", 0, Vector3(-13.0, 8.5, -24.0)],
+	["palm: behind hall crown", 0, Vector3(1.5, 8.0, -29.0)],
+	["wire: across", 0, Vector3(0, 6.7, -15.2)],
+	["hall: roof ridge", 0, Vector3(-3.4, 4.7, -24.0)],
+	["side: scorer table", 0, Vector3(6.1, 0.8, -3.2)],
+	["side: queue chairs", 0, Vector3(-6.55, 0.5, -6.2)],
+	["side: ball kid by post", 0, Vector3(6.45, 0.3, 1.0)],
+	["hall end: crowd bench", 0, Vector3(-3.2, 0.6, -12.4)],
+	["hall end: cooler", 0, Vector3(-0.5, 0.3, -12.3)],
+	["hall end: chickens", 0, Vector3(2.7, 0.2, -12.3)],
+	["hall end: tricycles", 0, Vector3(7.9, 0.8, -16.0)],
+	["hall end: flagpole base", 0, Vector3(0.4, 0.5, -19.0)],
+	["hall end: flag", 0, Vector3(1.0, 6.7, -19.0)],
+	["hall end: hall sign", 0, Vector3(-3.4, 3.33, -19.2)],
+	["hall end: hall door", 0, Vector3(-3.4, 1.6, -21.0)],
+	["hall end: store window", 0, Vector3(5.0, 1.6, -18.5)],
+	["hall end: store sign", 0, Vector3(5.55, 3.0, -18.4)],
+	["hall end: house balcony", 0, Vector3(-9.2, 3.5, -17.0)],
+	["hall end: banderitas", 0, Vector3(0, 5.8, -15.15)],
+	["hall end: bg row 1", 0, Vector3(0, 2.0, -32.0)],
+	["hall end: bg row 3", 0, Vector3(0, 3.0, -64.0)],
+	["pandesal end: audience", 1, Vector3(-3.0, 0.6, -12.4)],
+	["pandesal end: cart spot", 1, Vector3(6.55, 1.0, -13.1)],
+	["pandesal end: sticker post", 1, Vector3(1.4, 2.0, -15.0)],
+	["pandesal end: waiting shed", 1, Vector3(-2.9, 1.5, -23.4)],
+	["pandesal end: panaderya sign", 1, Vector3(-9.7, 3.15, -23.9)],
+	["pandesal end: carinderia", 1, Vector3(5.0, 1.5, -24.0)],
+]
+
+
+func _ready() -> void:
+	# `--scene-audit-swap`: face the pandesal end, as the pause menu's "Court view" does,
+	# without touching the saved setting.
+	if OS.get_cmdline_user_args().has("--scene-audit-swap"):
+		world.transform.basis = Basis(Vector3.UP, PI)
+		world._floor.set_shader_parameter("flip", -1.0)
+		for m in [world._toon, world._grimy]: m.set_shader_parameter("light_dir", world.transform.basis * world.LIGHT)
+		for m in [world._toon_n, world._grimy_n]: m.set_shader_parameter("light_dir", world.transform.basis * world._near.transform.basis * world.LIGHT)
+		world._live_end = 1
+		_swapped = true
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if _t < SAMPLE: return
+	_t = 0.0
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or world == null: return
+	var game: Node = world._game
+	var kind := "center"
+	var rig = game.get("camera_rig")
+	if rig != null and rig.get("gameplay_camera") != null: kind = str(rig.gameplay_camera.active_kind)
+	if rig != null and rig._between_point_camera.active: kind = "between"
+	if int(game.game_state) != 2 and kind == "center": kind = "center (not playing)"
+	if world._live_end == 1: kind += " / pandesal end"
+	_kinds[kind] = int(_kinds.get(kind, 0)) + 1
+	if not _stats.has(kind): _stats[kind] = {}
+	var rect := get_viewport().get_visible_rect()
+	var near: Node3D = world._near
+	for place in PLACES:
+		var local: Vector3 = place[2]
+		var p: Vector3 = (near.global_transform if int(place[1]) == 1 else world.global_transform) * local
+		var s: Array = _stats[kind].get(place[0], [0, 0, 1e9, 0.0, 0.0, [0, 0]])
+		s[0] += 1
+		if not cam.is_position_behind(p):
+			var a := cam.unproject_position(p)
+			if rect.has_point(a):
+				var px := a.distance_to(cam.unproject_position(p + Vector3.UP))
+				s[1] += 1
+				s[2] = minf(s[2], px)
+				s[3] += px
+				s[4] = maxf(s[4], px)
+				s[5] = [roundi(a.x), roundi(a.y)]
+		_stats[kind][place[0]] = s
+	# how far the view reaches: half-width on the ground and top height, per depth row
+	var reach := {}
+	for z: float in [10.0, 6.7, 0.0, -6.7, -12.0, -15.0, -19.0, -24.0]:
+		var zw := z
+		reach[str(z)] = [_reach(cam, rect, Vector3(0, 0.08, zw), Vector3.RIGHT, 40.0), _reach(cam, rect, Vector3(0, 0.08, zw), Vector3.UP, 30.0)]
+	_reaches[kind] = reach
+	_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
+	_prims.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
+
+
+## Largest step from `from` along `dir` that is still on screen (0 if `from` itself is not).
+func _reach(cam: Camera3D, rect: Rect2, from: Vector3, dir: Vector3, limit: float) -> float:
+	var lo := 0.0
+	var hi := limit
+	for i in 12:
+		var mid := (lo + hi) * 0.5
+		var p := from + dir * mid
+		if not cam.is_position_behind(p) and rect.has_point(cam.unproject_position(p)): lo = mid
+		else: hi = mid
+	return snappedf(lo, 0.1)
+
+
+func _exit_tree() -> void:
+	if out_path.is_empty() or world == null: return
+	var meshes: Array = []
+	var labels := 0
+	var nodes := 0
+	var stack: Array = [world]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		nodes += 1
+		for c in n.get_children(): stack.append(c)
+		if n is Label3D: labels += 1
+		elif n is MultiMeshInstance3D and n.multimesh != null:
+			var v := _verts(n.multimesh.mesh)
+			meshes.append({"name": str(n.name), "verts": v, "instances": n.multimesh.instance_count, "tris": v / 3 * n.multimesh.instance_count})
+		elif n is MeshInstance3D and n.mesh != null:
+			var v := _verts(n.mesh)
+			meshes.append({"name": str(n.name), "verts": v, "instances": 1, "tris": v / 3})
+	var rect := get_viewport().get_visible_rect()
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	if f == null: return
+	f.store_string(JSON.stringify({"viewport": [rect.size.x, rect.size.y], "kinds": _kinds, "places": _stats, "reach": _reaches,
+		"meshes": meshes, "labels": labels, "nodes": nodes, "people": world._people.size(),
+		"draws": _draws, "prims": _prims}))
+
+
+func _verts(mesh: Mesh) -> int:
+	var total := 0
+	if mesh is ArrayMesh:
+		for i in mesh.get_surface_count(): total += mesh.surface_get_array_len(i)
+	elif mesh != null:
+		for i in mesh.get_surface_count():
+			var arrays := mesh.surface_get_arrays(i)
+			var idx = arrays[Mesh.ARRAY_INDEX]
+			total += idx.size() if idx != null and idx.size() > 0 else arrays[Mesh.ARRAY_VERTEX].size()
+	return total
