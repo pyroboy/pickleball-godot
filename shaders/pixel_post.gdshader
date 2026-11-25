@@ -1,5 +1,5 @@
 shader_type canvas_item;
-// Pixel post (ROADMAP Phase 2). The 3D world renders at 1/3 resolution (root
+// Pixel post (ROADMAP Phase 2). The 3D world renders at 1/2 resolution (root
 // scaling_3d_scale, see pixel_post.gd) and the engine upscales it with bilinear
 // filtering. Each output pixel reads the upscaled image at the centre of the
 // low-res pixel it falls in; there the bilinear weights are exactly one texel, so
@@ -20,7 +20,7 @@ shader_type canvas_item;
 // pass (a little more punch than the calibration assumed); re-measuring the LUT with
 // tools/calibrate_cards.gd would hand that back.
 uniform sampler2D screen_tex : hint_screen_texture, filter_nearest;
-uniform float scale = 0.3333333;    // root scaling_3d_scale
+uniform float scale = 0.5;    // root scaling_3d_scale (set by pixel_post.gd)
 uniform float contrast = 1.1;
 uniform float saturation = 1.08;
 uniform vec3 warm = vec3(1.05, 1.0, 0.95);

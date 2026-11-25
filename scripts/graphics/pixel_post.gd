@@ -1,5 +1,6 @@
 extends CanvasLayer
-## Pixel viewport (ROADMAP Phase 2): the 3D world renders at 1/3 resolution and is
+## Pixel viewport (ROADMAP Phase 2): the 3D world renders at 1/2 resolution (1/3 until
+## 2026-11-25: the user found it too pixelated on the phone) and is
 ## upscaled with hard pixels (shaders/pixel_post.gdshader), plus a grade and vignette.
 ## Sits on layer -1: above the 3D world, below all UI, so UI stays full resolution.
 ##
@@ -9,7 +10,7 @@ extends CanvasLayer
 ## reads the rendered image.
 ## PICKLEBALL_PIXEL_SCALE=0.5 (or any 0.1-1.0) overrides the scale for A/B checks.
 
-const SCALE := 1.0 / 3.0
+const SCALE := 1.0 / 2.0
 
 ## The scale in use (shaders that size things in render pixels read this).
 static var scale_in_use: float = SCALE
