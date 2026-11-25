@@ -41,3 +41,5 @@ def pair(key, f=lambda v: v):
 print(f"  total triangles {str(tot_b) + ' -> ' if b else ''}{tot}")
 print(f"nodes under the world {pair('nodes')}, labels {pair('labels')}, people {pair('people')}")
 print(f"draw calls median {pair('draws', med)}, max {pair('draws', max)}; primitives median {pair('prims', med)}")
+if d.get("gpu_ms") and max(d["gpu_ms"]) > 0:   # 0 where the renderer has no GPU timer (the Mac)
+    print(f"GPU ms on the 3D + UI viewport, median {pair('gpu_ms', lambda v: round(med(v), 2))}; renderer CPU ms median {pair('render_cpu_ms', lambda v: round(med(v), 2))}")

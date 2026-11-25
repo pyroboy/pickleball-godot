@@ -35,6 +35,7 @@ uniform vec3 dirt_lt : source_color;
 uniform vec3 grass : source_color;
 uniform vec3 grass_dk : source_color;
 uniform float gain = 2.2;
+uniform float bake_encode = 0.0;   // 1 only while floor_bake.gd draws the pattern into its textures
 uniform float flip = 1.0;
 uniform float grid = 20.0;
 uniform vec2 slab_half = vec2(7.5, 14.0);
@@ -166,5 +167,21 @@ void fragment() {
 	// fog by world distance (not the flipped pattern coordinate: both are symmetric)
 	float out_d = length(max(abs(world_pos.xz) - court_half, vec2(0.0)));
 	float k = fog.z * (1.0 - exp(-fog.y * max(out_d - fog.x, 0.0)));
-	ALBEDO = mix(c, fog_col, k) * gain;
+	vec3 o = mix(c, fog_col, k) * gain;
+	if (bake_encode > 0.5) {
+		// Baking (floor_bake.gd). The renderer does not write an unshaded colour out as it
+		// is: it runs it through an approximate sRGB decode D and encode F, and F(D(x)) dips
+		// below x in dark tones (measured with a ramp: 10 of 255 comes out 4, 40 comes out
+		// 38, no change above 64). The floor's colours sit in that range, so write the value
+		// whose output is this colour: x with D(x) = F-inverse(colour), by Newton's method.
+		vec3 y = pow((o + 0.055) / 1.055, vec3(2.4));
+		vec3 x = pow(y, vec3(0.4545));
+		for (int i = 0; i < 6; i++) {
+			vec3 f = x * (x * (x * 0.305306011 + 0.682171111) + 0.012522878) - y;
+			vec3 d = x * (x * 0.915918033 + 1.364342222) + 0.012522878;
+			x = clamp(x - f / d, vec3(0.0), vec3(1.0));
+		}
+		o = x;
+	}
+	ALBEDO = o;
 }

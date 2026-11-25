@@ -30,6 +30,9 @@ const PandesalEnd := preload("res://scripts/environment/pandesal_end.gd")
 const Detail := preload("res://scripts/environment/env_detail.gd")
 const ToonShader := preload("res://shaders/env_toon.gdshader")
 const FloorShader := preload("res://shaders/env_floor.gdshader")
+const FloorBakedShader := preload("res://shaders/env_floor_baked.gdshader")
+const FloorBake := preload("res://scripts/environment/floor_bake.gd")
+const GrimeBake := preload("res://scripts/environment/grime_bake.gd")
 const ShadowShader := preload("res://shaders/env_shadow.gdshader")
 const NetProfile := preload("res://scripts/net_profile.gd")
 const Sun := preload("res://scripts/graphics/sun_light.gd")
@@ -152,7 +155,7 @@ func setup(game: Node, parent: Node3D) -> void:
 	_grimy.set_shader_parameter("grime_dirt", Pal.hex("#7d6a54"))
 	_grimy.set_shader_parameter("grime_bare", Pal.hex("#a9a59c"))
 	_grimy.set_shader_parameter("grime_rust", Pal.hex("#9a5a3c"))
-	var bld := Kit.begin()
+	var bld := Kit.begin_atlas()      # faces laid out for the baked weathering (grime_bake.gd)
 	var props := Kit.begin()
 	var cloth := Kit.begin()
 	_build_curb(props)
@@ -169,7 +172,8 @@ func setup(game: Node, parent: Node3D) -> void:
 	_build_background(bld)
 	_extras = Detail.new(self)
 	_extras.build_hall_end(bld, props, cloth)
-	_add_mesh("BarangayBuildings", bld, _grimy)
+	var atlas_h := Kit.end_atlas()
+	_bake_grime.call_deferred(_add_mesh("BarangayBuildings", bld, _grimy), atlas_h, _grimy)
 	_add_mesh("BarangayProps", props)
 	_add_mesh("BarangayCloth", cloth)
 	# the pandesal end: authored "far = -z" in a child turned half a turn, lit to match
@@ -180,12 +184,13 @@ func setup(game: Node, parent: Node3D) -> void:
 	_toon_n = _toon.duplicate()
 	_grimy_n = _grimy.duplicate()
 	_build_end = 1
-	var nb := Kit.begin()
+	var nb := Kit.begin_atlas()
 	var np := Kit.begin()
 	var nc := Kit.begin()
 	PandesalEnd.build_geometry(self, nb, np, nc)
 	_extras.build_pandesal_end(nb, np, nc)
-	_add_mesh("PandesalBuildings", nb, _grimy_n, _near)
+	atlas_h = Kit.end_atlas()
+	_bake_grime.call_deferred(_add_mesh("PandesalBuildings", nb, _grimy_n, _near), atlas_h, _grimy_n)
 	_add_mesh("PandesalProps", np, _toon_n, _near)
 	_add_mesh("PandesalCloth", nc, _toon_n, _near)
 	_build_end = 0
@@ -222,13 +227,24 @@ func _push_at(pos: Vector3) -> float:
 	return FOG.z * (1.0 - exp(-FOG.y * maxf(out - FOG.x, 0.0)))
 
 
-func _add_mesh(label: String, st: SurfaceTool, material: Material = null, parent: Node3D = null) -> void:
+## Swap a building mesh's per-pixel weathering for its baked atlas (grime_bake.gd) once it
+## is drawn; until then, and where nothing is drawn (headless), the shader works it out.
+func _bake_grime(building: MeshInstance3D, atlas_height: int, grimy: ShaderMaterial) -> void:
+	var baked: Array = await GrimeBake.bake(self, building, atlas_height, grimy)
+	if baked.size() != 3 or not is_instance_valid(building): return
+	grimy.set_shader_parameter("grime_m", baked[0])
+	grimy.set_shader_parameter("grime_a", baked[1])
+	grimy.set_shader_parameter("grime_atlas", baked[2])
+
+
+func _add_mesh(label: String, st: SurfaceTool, material: Material = null, parent: Node3D = null) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.name = label
 	mi.mesh = st.commit()
 	mi.material_override = material if material != null else _toon
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(parent if parent != null else self).add_child(mi)
+	return mi
 
 
 ## End-local (authored "far = -z") to this node's space for the end being built.
@@ -351,6 +367,42 @@ func _build_floor(game: Node) -> void:
 	# court_branding.gd sets its own surface material right after this setup returns, so
 	# put the shared floor on the court surface one frame later (one seamless slab).
 	_cement_court.call_deferred(game)
+	_bake_floor.call_deferred()
+
+
+## Swap the per-pixel floor pattern for its baked textures (floor_bake.gd) once they are
+## drawn; until then, and where nothing is drawn (headless), the pattern shader stays.
+func _bake_floor() -> void:
+	var pattern: ShaderMaterial = _floor.duplicate()
+	var baked: Array = await FloorBake.bake(self, _floor)
+	if baked.size() != 2: return
+	var flip: Variant = _floor.get_shader_parameter("flip")
+	_floor.shader = FloorBakedShader
+	_floor.set_shader_parameter("near_tex", baked[0])
+	_floor.set_shader_parameter("far_tex", baked[1])
+	_floor.set_shader_parameter("near_rect", Vector4(FloorBake.NEAR.position.x, FloorBake.NEAR.position.y, FloorBake.NEAR.size.x, FloorBake.NEAR.size.y))
+	_floor.set_shader_parameter("far_rect", Vector4(FloorBake.FAR.position.x, FloorBake.FAR.position.y, FloorBake.FAR.size.x, FloorBake.FAR.size.y))
+	_floor.set_shader_parameter("dirt", _c("#a88a68"))
+	_floor.set_shader_parameter("gain", Pal.GAIN)
+	_floor.set_shader_parameter("court_half", COURT_HALF)
+	_floor.set_shader_parameter("flip", 1.0 if flip == null else float(flip))
+	_set_push(_floor)
+	if OS.get_cmdline_user_args().has("--floor-bake-check"):
+		# data check: the pattern and the baked floor drawn the same way, compared byte by byte
+		var want: Array = await FloorBake.bake(self, pattern, false)
+		var got: Array = await FloorBake.bake(self, _floor, false)
+		for k in mini(want.size(), got.size()):
+			var xb := (want[k] as ImageTexture).get_image().get_data()
+			var yb := (got[k] as ImageTexture).get_image().get_data()
+			var off := 0
+			var over1 := 0
+			var worst := 0
+			for b in xb.size():
+				var d := absi(int(xb[b]) - int(yb[b]))
+				if d > 0: off += 1
+				if d > 1: over1 += 1
+				worst = maxi(worst, d)
+			print("floor bake check %s: bytes differing %.3f%%, by more than 1: %.4f%%, worst %d of 255" % [["near", "far"][k], 100.0 * off / xb.size(), 100.0 * over1 / xb.size(), worst])
 
 
 func _cement_court(game: Node) -> void:

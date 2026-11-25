@@ -18,6 +18,8 @@ var _draws: Array = []
 var _prims: Array = []
 var _kinds := {}
 var _swapped := false
+var _gpu: Array = []       # ms the GPU spent on the root viewport, per sample
+var _cpu_r: Array = []     # ms the renderer's CPU side spent on it
 var _reaches := {}      # kind -> depth row z -> [half-width on the ground, top height] (last sample)
 
 # [name, end (0 hall, 1 pandesal, -1 court), local position]
@@ -76,6 +78,7 @@ const PLACES := [
 
 
 func _ready() -> void:
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	# `--scene-audit-swap`: face the pandesal end, as the pause menu's "Court view" does,
 	# without touching the saved setting.
 	if OS.get_cmdline_user_args().has("--scene-audit-swap"):
@@ -125,6 +128,8 @@ func _process(delta: float) -> void:
 		var zw := z
 		reach[str(z)] = [_reach(cam, rect, Vector3(0, 0.08, zw), Vector3.RIGHT, 40.0), _reach(cam, rect, Vector3(0, 0.08, zw), Vector3.UP, 30.0)]
 	_reaches[kind] = reach
+	_gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(get_viewport().get_viewport_rid()))
+	_cpu_r.append(RenderingServer.viewport_get_measured_render_time_cpu(get_viewport().get_viewport_rid()))
 	_draws.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)))
 	_prims.append(int(Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME)))
 
@@ -157,13 +162,27 @@ func _exit_tree() -> void:
 			meshes.append({"name": str(n.name), "verts": v, "instances": n.multimesh.instance_count, "tris": v / 3 * n.multimesh.instance_count})
 		elif n is MeshInstance3D and n.mesh != null:
 			var v := _verts(n.mesh)
-			meshes.append({"name": str(n.name), "verts": v, "instances": 1, "tris": v / 3})
+			meshes.append({"name": str(n.name), "verts": v, "instances": 1, "tris": v / 3, "area": _area(n)})
 	var rect := get_viewport().get_visible_rect()
 	var f := FileAccess.open(out_path, FileAccess.WRITE)
 	if f == null: return
 	f.store_string(JSON.stringify({"viewport": [rect.size.x, rect.size.y], "kinds": _kinds, "places": _stats, "reach": _reaches,
 		"meshes": meshes, "labels": labels, "nodes": nodes, "people": world._people.size(),
-		"draws": _draws, "prims": _prims}))
+		"draws": _draws, "prims": _prims, "gpu_ms": _gpu, "render_cpu_ms": _cpu_r}))
+
+
+## Surface area (m2) of a non-indexed triangle mesh: all, and within 45 m of the court centre.
+func _area(mi: MeshInstance3D) -> Array:
+	if not (mi.mesh is ArrayMesh) or mi.mesh.get_surface_count() == 0: return [0, 0]
+	var v: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	if mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX] != null and mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_INDEX].size() > 0: return [0, 0]
+	var all := 0.0
+	var near := 0.0
+	for i in range(0, v.size() - 2, 3):
+		var a := (v[i + 1] - v[i]).cross(v[i + 2] - v[i]).length() * 0.5
+		all += a
+		if Vector2(v[i].x, v[i].z).length() < 45.0: near += a
+	return [roundi(all), roundi(near)]
 
 
 func _verts(mesh: Mesh) -> int:
