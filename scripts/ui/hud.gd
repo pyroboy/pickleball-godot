@@ -922,7 +922,7 @@ func _layout_desktop() -> void :
 		_layout_singles_feedback()
 		return
 	_restore_desktop_fonts()
-	for control in [_guidance_chrome, state, _charge_label, _charge_bar, _controls_hint]: control.modulate.a = 1.0   # landscape keeps its status panel
+	for control in [_guidance_chrome, state, _charge_label, _charge_bar, _controls_hint, hittable_dot]: control.modulate.a = 1.0   # landscape keeps its status panel
 	var width: = viewport_size.x
 	var height: = viewport_size.y
 	var margin: = 20.0 if width >= 900.0 else 12.0
@@ -1219,6 +1219,11 @@ func _layout_portrait(viewport_size: Vector2) -> void :
 	_set_pill_region(speed, Rect2(x + w - right_w, row_y + line_h + gap_y, right_w, line_h))
 	var dot_y: float = row_y + 2.0 * (line_h + gap_y)
 	_place(hittable_dot, Rect2(x + w - 12 * s, dot_y, 12 * s, 12 * s))
+	# The reach dot is a desktop status-panel cue (its meaning lives in a hover tooltip):
+	# on the phone it read as a stray circle under the speed pill, and the timing ring
+	# around HIT already says the ball is reachable. Kept in place, alpha 0 (as the
+	# archived status box above), so its rect and sampling are unchanged.
+	hittable_dot.modulate.a = 0.0
 	_locked_spin_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_set_pill_region(_locked_spin_label, Rect2(x + w - right_w, dot_y + 12 * s + gap_y, right_w, line_h))
 	_place(debug, Rect2(x, y + 310 * s, w, 100 * s))

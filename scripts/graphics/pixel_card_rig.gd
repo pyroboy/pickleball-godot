@@ -44,6 +44,8 @@ const HYSTERESIS_DEG: = 4.0
 const META_PATH: = "res://assets/pixel_cards/cards_meta.json"
 const TEXTURES: = ["res://assets/pixel_cards/cards_blue.png", "res://assets/pixel_cards/cards_red.png"]
 const CARD_SHADER: = preload("res://shaders/pixel_card.gdshader")
+const Sun = preload("res://scripts/graphics/sun_light.gd")
+const GroundShadows = preload("res://scripts/fx/ground_shadows.gd")   # card_shadow next_pass + sun sync
 const LUT_PATH: = "res://assets/pixel_cards/card_tonemap_lut.json"
 
 const HAND_OPEN: = 0
@@ -113,7 +115,7 @@ const PART_BIAS: = {"head": 0.02, "torso": 0.0, "shorts": -0.01, "upper_arm": 0.
 const BIAS_BLEND: = 0.04              # metres of side offset over which near/far bias eases
 const POP_AMOUNT: = 0.08
 const ANTICIPATION_AMOUNT: = 0.04
-const ACCENT_DISPLAY: = [Color(0.13, 0.78, 0.72), Color(0.95, 0.58, 0.16)]   # on-screen accent per team (blue -> teal, red -> amber)
+const ACCENT_DISPLAY: = [Color(0.13, 0.78, 0.72), Color(0.97, 0.5, 0.06)]   # on-screen accent per team (blue -> teal, red -> orange)
 
 # Debug toggles (off by default except cards). Env var or set_debug().
 static var show_cards: bool = true
@@ -181,6 +183,9 @@ var _culled_cam: Camera3D = null
 var _flash_left: float = 0.0   # real seconds of white hit flash left (flash_white)
 
 var _mat: ShaderMaterial
+var _shadow_mat: ShaderMaterial   # _mat.next_pass: this mesh again, flattened onto the court along the sun
+var _sun_seen: = Vector2i(-1, -1)   # (Sun.version, ShadowMask.version) applied to the materials
+var _shadow_cast: bool = true
 var _mesh_inst: MeshInstance3D
 var _amesh: ArrayMesh
 var _verts: PackedVector3Array = PackedVector3Array()
@@ -395,6 +400,10 @@ func _build_mesh(tex_path: String, other_path: String, meta: Dictionary) -> void
 	_atlas_px = Vector2(own.img.get_width(), own.img.get_height())
 	_mat.set_shader_parameter("atlas_px", _atlas_px)
 	_mat.set_shader_parameter("gain", float(meta.get("gain", 1.0)))
+	_mat.set_shader_parameter("shading", 1.0)   # stepped golden-hour sun bands + sun-side rim
+	_shadow_mat = GroundShadows.card_shadow_material(own.tex)
+	_mat.next_pass = _shadow_mat
+	_sun_seen = GroundShadows.sync_card_sun(_mat, _shadow_mat, _sun_seen)
 	_has_other = other_path != ""
 	if _has_other:
 		var other: Dictionary = _extended_atlas(other_path, meta)
@@ -678,6 +687,12 @@ func _draw_cards(delta: float) -> void:
 		_hide_timer = 2.0
 		_hide_classic()
 	_mesh_inst.visible = show_cards
+	_sun_seen = GroundShadows.sync_card_sun(_mat, _shadow_mat, _sun_seen)
+	# First person hides your own head and hips near the eye: a headless shadow would read
+	# wrong, so your own shadow is off there (everyone else's stays).
+	if _shadow_cast == first_person:
+		_shadow_cast = not first_person
+		_shadow_mat.set_shader_parameter("cast", 1.0 if _shadow_cast else 0.0)
 	_update_flash(delta)
 	var meta: = _grid
 	var s: float = float(meta.meters_per_texel)
