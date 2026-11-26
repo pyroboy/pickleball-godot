@@ -2449,3 +2449,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 29 (ball_in_net 18, double_bounce 6, out_of_bounds 2, momentum 2, body_hit 1) | rally 31.0s, between 9.0s, serve wait 0.8s | serves 30, faulted at the hit 0
 - Verdict: Base for the short-game benches. Today's To 11 on seed 1 was 8-6 (simulated from the logged winners with the ledger rules) after 29 rallies and 20 game minutes, no match_over: an Easy all-AI To 11 game takes over 20 minutes here. Faults: ball_in_net 18, double bounce 6, out 2, momentum 2, body hit 1; rally 31.0 s, mean 28.9 shots. Budget: scoped tick 2.69 ms (OK), worst tick mean 7.3 / p90 8.4 ms (over 6 ms as on the base).
+
+## 2026-11-27 03:51 · s2w1_load · bench
+- Objective: compile check after merging Stage 2 wave 1
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: pass. swarm/integration with s2-settings-probe, s2-real-speed, s2-match-core and s2-open-play-model merged loads the match with 0 script errors; a compile check only, no gameplay conclusion from a 20 s run.
