@@ -2668,4 +2668,4 @@ Fill in each Verdict after reading the result.
 - Seeds: 1 × 20 s · wall 4 s
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
-- Verdict: _fill in_
+- Verdict: Pass, swarm/integration with s3-match-core, s3-saving and s3-progress-model merged loads the match and plays 20 s with 0 script errors (all switches at their defaults). Compile check only: no pose_diff (the reference is a 60 s run). Stop here: one deterministic seed answers it.
