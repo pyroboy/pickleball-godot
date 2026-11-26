@@ -26,6 +26,15 @@ const VISUAL_ENTER_USEC: = 120000
 const PreviewStabilizer = preload("res://scripts/ui/aim_preview_stabilizer.gd")
 const ArcStyle = preload("res://scripts/ui/aim_arc_style.gd")
 const CuePriority = preload("res://scripts/ui/player_cue_priority.gd")
+## gameplay.aim_speed: 0 Casual (slow-motion aim, today), 1 Real speed (no slow
+## motion, no arc), 2 Short window (slow motion for SHORT_WINDOW_SECONDS only).
+const AIM_CASUAL: = 0
+const AIM_REAL: = 1
+const AIM_SHORT: = 2
+const SHORT_WINDOW_SECONDS: = 0.3
+## Tests only: -1 reads the setting; any other value replaces it.
+static var aim_speed_override: = -1
+var _mode: = AIM_CASUAL # cached on begin_hold and per new incoming flight
 var game
 var active: = false
 var holding: = false
@@ -135,9 +144,16 @@ func begin_hold(now_usec: int = -1) -> bool:
 	exhausted = false
 	started_usec = Time.get_ticks_usec() if now_usec < 0 else now_usec
 	_rally_hold = game.game_state == 2
+	_mode = aim_speed()
 	_reset_reach_gate()
 	if _rally_hold:
 		_update_rally_focus(started_usec)
+	elif _mode == AIM_REAL:
+		# Real speed: the hold and its clock stay (charge timing reads them), no slow motion.
+		deadline_usec = started_usec + MAX_REAL_USEC
+	elif _mode == AIM_SHORT:
+		deadline_usec = started_usec + roundi(SHORT_WINDOW_SECONDS * 1000000.0)
+		_start(START_FOCUS_SCALE)
 	else:
 		deadline_usec = started_usec + MAX_REAL_USEC
 		_start(START_FOCUS_SCALE)
@@ -153,9 +169,27 @@ func _reset_reach_gate() -> void :
 	_reach_enter_usec = -1
 	_reach_exit_usec = -1
 
+func aim_speed() -> int:
+	var value: Variant = aim_speed_override if aim_speed_override != -1 else Settings.get_value("gameplay.aim_speed", AIM_CASUAL)
+	return valid_mode(value)
+
+## 1 and 2 are the only other modes; anything else (bad type, fraction, unknown) is Casual.
+static func valid_mode(value: Variant) -> int:
+	if not (value is int or value is float): return AIM_CASUAL
+	var number: float = float(value)
+	if number == float(AIM_REAL): return AIM_REAL
+	if number == float(AIM_SHORT): return AIM_SHORT
+	return AIM_CASUAL
+
+## Slow-motion window for one incoming ball. Casual: today's slider clamp (1..5 s, 3 s
+## fallback); Short window: 0.3 s (below the slider's 1 s floor); Real speed: none.
+static func window_seconds(mode: int, slider: float) -> float:
+	if mode == AIM_SHORT: return SHORT_WINDOW_SECONDS
+	if mode == AIM_REAL: return 0.0
+	return clampf(slider, 1.0, 5.0) if is_finite(slider) else DEFAULT_RALLY_SECONDS
+
 func rally_window_seconds() -> float:
-	var seconds: float = float(Settings.get_value("gameplay.aim_focus_seconds", DEFAULT_RALLY_SECONDS))
-	return clampf(seconds, 1.0, 5.0) if is_finite(seconds) else DEFAULT_RALLY_SECONDS
+	return window_seconds(aim_speed(), float(Settings.get_value("gameplay.aim_focus_seconds", DEFAULT_RALLY_SECONDS)))
 
 static func adaptive_rally_scale(ttc: float, remaining_seconds: float, progressive_scale: float) -> float:
 	if remaining_seconds <= 0.0: return 1.0
@@ -188,6 +222,7 @@ func _update_rally_focus(now_usec: int) -> void :
 	var ball = game.ball
 	if ball.last_hit_by != game.player_left.player_num and int(ball.flight_id) != _rally_flight_id:
 		_rally_flight_id = int(ball.flight_id)
+		_mode = aim_speed()
 		_rally_deadline_usec = 0
 		_rally_window_usec = 0
 		exhausted = false
@@ -221,6 +256,7 @@ func _update_rally_focus(now_usec: int) -> void :
 			_rally_window_usec = roundi(rally_window_seconds() * 1000000.0)
 			_rally_deadline_usec = now_usec + _rally_window_usec
 			deadline_usec = _rally_deadline_usec
+	if _mode == AIM_REAL: return # window is 0: the deadline passes next frame, no slow motion
 	var remaining: float = float(_rally_deadline_usec - now_usec) / 1000000.0
 	var elapsed_fraction: float = 1.0 - float(_rally_deadline_usec - now_usec) / float(_rally_window_usec)
 	_last_rally_scale = adaptive_rally_scale(float(sample.ttc), remaining, scale_for_elapsed(roundi(elapsed_fraction * MAX_REAL_USEC)))
@@ -270,7 +306,7 @@ func tick(now_usec: int, held: bool) -> void :
 		if now_usec >= deadline_usec:
 			exhausted = true
 			_stop()
-		else:
+		elif _mode != AIM_SHORT:
 			TimeScale.request_slowmo("aim_focus", scale_for_elapsed(now_usec - started_usec))
 
 func _process(_delta: float) -> void:
