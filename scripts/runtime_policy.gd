@@ -8,6 +8,10 @@ static var developer_tools: bool = not mobile_runtime
 static var beta_build: bool = OS.has_feature("beta") or OS.get_cmdline_user_args().has("--beta")
 ## Benchmark harness flags (user args after "--"): --autoplay, --doubles, --seed=N
 static var autoplay: bool = OS.get_cmdline_user_args().has("--autoplay")
+## --pin-settings (tool runs: the scripted human seat, tests): every "gameplay." setting comes
+## from --set= pins or the defaults, perf switches only from pins, and nothing is saved, so a
+## tool run neither reads nor changes this Mac's user://settings.cfg gameplay choices.
+static var pin_settings: bool = OS.get_cmdline_user_args().has("--pin-settings")
 static var bench_doubles: bool = OS.get_cmdline_user_args().has("--doubles")
 static var bench_seed: int = _arg_int("--seed=", -1)
 ## --bench-human=N: team coordination treats actor N as the human partner (it is

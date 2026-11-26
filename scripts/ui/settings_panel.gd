@@ -10,6 +10,14 @@ extends CanvasLayer
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+## Stage 2 words (docs/GAME_INTERFACE_UPDATE.md): game format and aim speed, in one place.
+const S2_WORDS := {
+	"format_label": "Game format",
+	"format_options": ["To 11 (side-out)", "Side-out to 7", "Rally scoring to 7"],
+	"aim_label": "Aim speed",
+	"aim_options": ["Casual (slow motion)", "Real speed", "Short window (0.3 s)"],
+	"note": "The rally aim window below applies to Casual only. A new game format starts with the next game.",
+}
 var _vbox: VBoxContainer
 var _portrait_note: Label
 var _panel: Panel
@@ -212,6 +220,7 @@ func _build_gameplay_tab() -> ScrollContainer:
 	v.add_child(stamina_note)
 	_option_row(v, "AI Difficulty", "gameplay.difficulty", 
 		["Easy", "Medium", "Hard"])
+	_option_row(v, S2_WORDS.format_label, "gameplay.match_format", S2_WORDS.format_options)
 	var style_options: Array = preload("res://scripts/ai_playing_styles.gd").NAMES
 	_option_row(v, "Your shot trait", "gameplay.player_trait", preload("res://scripts/player_traits.gd").PLAYER_OPTIONS)
 	_option_row(v, "Partner style (doubles)", "gameplay.ai_style_partner", style_options)
@@ -233,6 +242,14 @@ func _build_gameplay_tab() -> ScrollContainer:
 	_slider_row(v, "Extra AI reaction delay (s)", "gameplay.reaction_delay", 0.0, 0.5, 0.02)
 	_checkbox_row(v, "Reaction Hit Button (Easy mode)", "gameplay.reaction_button")
 	_checkbox_row(v, "Vibrate when release is ready", "gameplay.timing_vibration")
+	_option_row(v, S2_WORDS.aim_label, "gameplay.aim_speed", S2_WORDS.aim_options)
+	var s2_note := Label.new()
+	s2_note.name = "S2Note"
+	s2_note.text = S2_WORDS.note
+	s2_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	s2_note.add_theme_font_size_override("font_size", 16)
+	s2_note.add_theme_color_override("font_color", UiTheme.MUTED)
+	v.add_child(s2_note)
 	_slider_row(v, "Rally aim window (real seconds)", "gameplay.aim_focus_seconds", 1.0, 5.0, 0.5)
 	_checkbox_row(v, "Incoming movement guide", "gameplay.movement_guide")
 	_checkbox_row(v, "Tips", "gameplay.stamina_tips")
@@ -511,11 +528,15 @@ func _fit_panel() -> void :
 	_vbox.offset_top = 28 * s
 	_vbox.offset_bottom = -28 * s
 	if _portrait_note: _portrait_note.visible = portrait
+	# Body text at least 14 pt (docs/GAME_INTERFACE_UPDATE.md, rules for every screen): on a
+	# 375 pt phone the 720-unit canvas is 1.92 units a point, so 14 pt is 27 units.
+	var points_wide: float = float(get_window().size.x) / maxf(DisplayServer.screen_get_scale(), 1.0)
+	var min_font: int = maxi(12, ceili(14.0 * viewport_size.x / maxf(points_wide, 1.0))) if portrait else 12
 	for control in _panel.find_children("*", "Control", true, false):
 		if not control.has_meta("base_font_size"):
 			control.set_meta("base_font_size", control.get_theme_font_size("font_size"))
 		var base: int = control.get_meta("base_font_size", 20)
-		control.add_theme_font_size_override("font_size", maxi(12, roundi(base * (1.25 if portrait else 1.0) * s)))
+		control.add_theme_font_size_override("font_size", maxi(min_font, roundi(base * (1.25 if portrait else 1.0) * s)))
 		if control is HSlider:
 			control.custom_minimum_size.y = maxf((96 if portrait else 52) * s, minimum_touch.y)
 			if control.name == "video_fov":

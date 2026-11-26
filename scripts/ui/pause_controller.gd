@@ -151,10 +151,6 @@ func _handle_back_request() -> bool:
 	if scene.scene_file_path == "res://scenes/title.tscn":
 		var overlay = scene.get("_overlay")
 		if is_instance_valid(overlay): overlay._on_close();return true
-		var hint = scene.get("_hint")
-		if is_instance_valid(hint) and hint.text.begins_with("MOVE"):
-			scene._toggle_controls()
-			return true
 		if scene.has_method("request_loading_back") and scene.request_loading_back():return true
 		return false
 	toggle()

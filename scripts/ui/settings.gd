@@ -56,6 +56,8 @@ const DEFAULTS: Dictionary = {
 	"gameplay.reaction_button": true, 
 	"gameplay.timing_vibration": true, 
 	"gameplay.aim_focus_seconds": 3.0,
+	"gameplay.aim_speed": 0,      # 0 Casual (aim slow motion, gameplay.aim_focus_seconds long), 1 Real speed (none), 2 Short window (0.3 s); read by solo_aim_focus.gd
+	"gameplay.match_format": 0,   # 0 To 11 side-out (today), 1 Side-out to 7, 2 Rally scoring to 7; read by match_format.gd and open play
 	"gameplay.movement_guide": false,
 	"gameplay.stamina_tips": true,
 	"video.blur_ball": true,       # motion blur parts (strength: video.motion_smear)
@@ -76,6 +78,8 @@ const DEFAULTS: Dictionary = {
 	"beta_debug.preparation_blocks": false, 
 }
 
+## Choice settings stored as an index: anything that is not an int in 0..count-1 reads as 0.
+const INT_CHOICES: Dictionary = {"gameplay.aim_speed": 3, "gameplay.match_format": 3}
 const MOBILE_DEFAULTS: = {"video.shadow_quality": 0, "video.particle_density": 1, "video.shake": 0.5, "video.fps_mode": 1}
 const FOCUS_VISUAL_KEYS: Array[String] = ["video.focus_dim", "video.focus_blur", "video.focus_preview", "video.focus_arc_style"]
 
@@ -299,8 +303,9 @@ func get_value(key: String, fallback: Variant = null) -> Variant:
 	var section: String = parts[0]
 	var _name: String = parts[1]
 	var default_v: Variant = fallback
-	if RuntimePolicy.autoplay and section == "gameplay":
+	if section == "gameplay" and _pinned():
 		var pinned: Variant = RuntimePolicy.setting_override(key)
+		if INT_CHOICES.has(key): return _int_choice(key, pinned if pinned != null else DEFAULTS[key])
 		if pinned != null: return pinned
 		return DEFAULTS.get(key, fallback)
 	if default_v == null and DEFAULTS.has(key):
@@ -329,7 +334,16 @@ func reset_focus_visuals() -> void:
 	for key in FOCUS_VISUAL_KEYS:
 		set_value(key, DEFAULTS[key])
 
+## Bench (--autoplay) and tool runs (--pin-settings): settings come from pins and defaults,
+## never the saved file, and nothing is saved.
+static func _pinned() -> bool:
+	return RuntimePolicy.autoplay or RuntimePolicy.pin_settings
+
+static func _int_choice(key: String, value: Variant) -> int:
+	return int(value) if typeof(value) == TYPE_INT and value >= 0 and value < int(INT_CHOICES[key]) else 0
+
 func _sanitize_focus_value(key: String, value: Variant) -> Variant:
+	if INT_CHOICES.has(key): return _int_choice(key, value)
 	if key in preload("res://scripts/ai_playing_styles.gd").SETTINGS.values():
 		return value if typeof(value) == TYPE_INT and value >= 0 and value < 5 else DEFAULTS[key]
 	if key == "video.focus_arc_style" or key == "gameplay.execution_accuracy" or key == "gameplay.point_transition":
@@ -348,6 +362,7 @@ func _sanitize_focus_value(key: String, value: Variant) -> Variant:
 	return value
 
 func _queue_save() -> void :
+	if _pinned(): return   # a bench or tool run never writes user://settings.cfg
 	if _save_queued:
 		return
 	_save_queued = true
@@ -355,6 +370,7 @@ func _queue_save() -> void :
 
 func _do_save() -> void :
 	_save_queued = false
+	if _pinned(): return
 	var err: int = _config.save(CONFIG_PATH)
 	if err != OK:
 		push_warning("[Settings] save failed err=" + str(err))
