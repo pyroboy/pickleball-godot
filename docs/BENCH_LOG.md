@@ -2739,3 +2739,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: swarm/s4-cup-model (open_play_court.gd gains the challenge court rule, default split; new tournament.gd and cup.json, not loaded by the match) plays exactly as the base. Budget: scoped tick 2.66 ms (budget 3, OK), worst tick mean 7.9 / p90 8.3 ms (over 6 ms, as on the base). Serial run under the team lock. No switch-on bench: the challenge rule only reorders open play's rack between matches and never runs inside a match; tools/open_play_tests.gd covers it. Stop here: one deterministic seed answers it.
+
+## 2026-11-27 07:10 · s4w1_load · bench
+- Objective: compile check after merging Stage 4 wave 1
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: Pass. 0 script errors loading the match after merging s4-foundation, s4-shot-book, s4-badges, s4-cup-model, s4-ui-kit and s4-locker into swarm/integration. Compile check only (20 s, one deterministic seed); gameplay identity is covered by each package's own switch-off bench. Stop here.
