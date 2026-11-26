@@ -2456,3 +2456,44 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: pass. swarm/integration with s2-settings-probe, s2-real-speed, s2-match-core and s2-open-play-model merged loads the match with 0 script errors; a compile check only, no gameplay conclusion from a 20 s run.
+
+## 2026-11-27 03:55 · rr_g1+rr_g2+rr_g3 · round_robin
+- Objective: Do the regulars' styles differ in point share at one AI level enough to give them different placeholder ratings? If the spread is inside the noise, every regular keeps 3.0.
+- Seeds: 1 × 180 s · wall 87 s
+- Data:
+  - rr_g1: lito+rafa 0 - 3 june+pia (rallies won, styles [3, 4, 0, 0])
+  - rr_g2: mara+pia 2 - 3 dex+rafa (rallies won, styles [2, 1, 0, 0])
+  - rr_g3: mara+lito 1 - 2 dex+june (rallies won, styles [2, 1, 3, 4])
+  - games [1, 2, 3] · 11 rallies · k 0.490 · fitted spread 6.00
+  - mara  style 2  won   3 lost   5 (38%)  fit 2.00  95% 2.00-8.00  (+-3.0)
+  - dex   style 1  won   5 lost   3 (62%)  fit 2.25  95% 2.00-8.00  (+-3.0)
+  - lito  style 3  won   1 lost   5 (17%)  fit 2.00  95% 2.00-8.00  (+-3.0)
+  - june  style 4  won   5 lost   1 (83%)  fit 8.00  95% 2.00-8.00  (+-3.0)
+  - rafa  style 0  won   3 lost   5 (38%)  fit 2.00  95% 2.00-8.00  (+-3.0)
+  - pia   style 0  won   5 lost   3 (62%)  fit 2.25  95% 2.00-8.00  (+-3.0)
+  - styles do not separate: every interval holds 3.0 -> all 3.0
+- Verdict: Inconclusive, go on to batch 2. Three 180 s games (seed 1, Easy; the "Seeds" line is per game) gave only 11 rallies (3, 5, 3: Easy rallies run 21-50 s), 0 script errors. Three games are 3 team contrasts for 5 free ratings, so the fit is not identified (june 8.0 and the 2.0s are the clamp, not a measure); every interval is the full 2.0-8.0 and holds 3.0. Batch 2 (games 4-6) is the only thing that identifies the fit; it is the last batch allowed.
+
+## 2026-11-27 03:56 · rr_g4+rr_g5+rr_g6 · round_robin
+- Objective: Do the regulars' styles differ in point share at one AI level enough to give them different placeholder ratings? If the spread is inside the noise, every regular keeps 3.0.
+- Seeds: 1 × 180 s (why: batch 1 (3 games) gives 3 team contrasts for 5 free ratings, so the fit is not identified; games 4-6 give every regular 2 more games with new partners) · wall 88 s
+- Data:
+  - rr_g4: mara+june 1 - 2 rafa+pia (rallies won, styles [2, 0, 4, 0])
+  - rr_g5: mara+dex 0 - 4 lito+pia (rallies won, styles [2, 3, 1, 0])
+  - rr_g6: dex+lito 4 - 3 june+rafa (rallies won, styles [1, 4, 3, 0])
+  - games [1, 2, 3, 4, 5, 6] · 25 rallies · k 0.490 · fitted spread 4.53
+  - mara  style 2  won   4 lost  11 (27%)  fit 2.00  95% 2.00-2.30  (+-0.1)
+  - dex   style 1  won   9 lost  10 (47%)  fit 3.59  95% 2.00-8.00  (+-3.0)
+  - lito  style 3  won   9 lost   8 (53%)  fit 3.37  95% 2.00-8.00  (+-3.0)
+  - june  style 4  won   9 lost   7 (56%)  fit 4.12  95% 2.00-8.00  (+-3.0)
+  - rafa  style 0  won   8 lost  10 (44%)  fit 2.09  95% 2.00-6.91  (+-2.5)
+  - pia   style 0  won  11 lost   4 (73%)  fit 6.53  95% 2.00-8.00  (+-3.0)
+  - styles separate (an interval excludes 3.0)
+- Verdict: Stop: the styles do not separate at Easy; every regular keeps 3.0 (data/open_play/regular_ratings.json, placeholder). 25 rallies in 6 games (3, 4, 7 here), 0 script errors. The "styles separate" line above was a fit artefact, fixed before the ratings were written: with the bootstrap clamped to 2.0-8.0, mara's resamples piled on the 2.0 bound (2.00-2.30). Refitted with the bootstrap inside 3.0 +- 10 (tools/round_robin_fit.py now), every regular's interval is the whole range (+-10: 25 rallies cannot place 6 ratings), and every raw rally share's Wilson 95% interval holds 50% (mara 4-11, 11-52%; pia 11-4, 48-89%). Noise floor in the data itself: rafa and pia play the same style (0) and went 44% vs 73%. Two batches is the cap, and at ~4 rallies per 180 s game a usable fit (+-0.5 on one regular moves the team mean 0.25, about 3% of rallies) needs about a thousand rallies per regular, far past it: the answer cannot change here. Wall 87 + 88 s.
+
+## 2026-11-27 03:59 · s2rr_off · bench
+- Objective: regular_ratings.json present (all 3.0) plays as the base (IDENTICAL to swarm_base keeps it)
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the ratings file (all 3.0) does not touch play; it only feeds the drawn scores of open play games the player is not in. Budget: scoped tick 2.67 ms (budget 3, OK), worst tick mean 7.7 / p90 8.4 ms (over 6 ms, as on the base).
