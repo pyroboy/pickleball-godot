@@ -1,0 +1,11 @@
+{
+	"version": 1,
+	"regulars": [
+		{"id": "mara", "name": "Mara", "look": "veteran", "style": 2, "is_ai": true},
+		{"id": "dex", "name": "Dex", "look": "bruiser", "style": 1, "is_ai": true},
+		{"id": "lito", "name": "Lito", "look": "speedster", "style": 3, "is_ai": true},
+		{"id": "june", "name": "June", "look": "ace", "style": 4, "is_ai": true},
+		{"id": "rafa", "name": "Rafa", "look": "power", "style": 0, "is_ai": true},
+		{"id": "pia", "name": "Pia", "look": "rookie", "style": 0, "is_ai": true}
+	]
+}
