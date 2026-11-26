@@ -1,7 +1,9 @@
 extends RefCounted
 ## The smallest open play court (docs/GAME_INTERFACE_UPDATE.md, Stage 2): one court, six AI
 ## regulars, the rule "winners stay and split". Pure logic and data: no nodes, no screens, no
-## saving. The court lives for the app session only (`current()`); nothing is rated here.
+## saving. The court lives for the app session only (`current()`). Stage 3 adds each regular's
+## AI level and a Rated / Rec court flag (`set_rated`, default Rec) that the lineup carries; the
+## rating maths itself is scripts/progress/pupr.gd.
 ##
 ## Model: `on_court()` is the game on court now (or the next one to play). Games you are not in
 ## are played by `play_unseen_games()` with drawn scores; when the four on court include you,
@@ -26,6 +28,11 @@ const FORMAT_FULL := 0
 const FORMAT_SIDE_OUT := 1
 const FORMAT_RALLY := 2
 const RALLY_CAP := 5000
+## AI level per regular (Stage 3, "AI skill per player"): 0 Easy, 1 Medium, 2 Hard. A missing or
+## bad value in regulars.json reads as LEVEL_EASY.
+const LEVEL_EASY := 0
+const LEVEL_MEDIUM := 1
+const LEVEL_HARD := 2
 
 const WORDS := {
 	"court": "Court 1",
@@ -45,6 +52,7 @@ var _streak: Dictionary = {}       # id -> games played in a row
 var _results: Array = []           # last RESULTS_KEPT results
 var _games_played := 0
 var _format := FORMAT_SIDE_OUT
+var _rated := false                # Rated court (Stage 3); off = Rec court, today's open play
 
 
 static func current() -> RefCounted:
@@ -69,7 +77,7 @@ func _init(rng_seed: int = -1, ratings_path: String = RATINGS_PATH) -> void:
 		player.is_ai = true
 		_regulars.append(player)
 		_by_id[player.id] = player
-	_by_id[YOU] = {"id": YOU, "name": WORDS.you_name, "look": "", "style": 0,
+	_by_id[YOU] = {"id": YOU, "name": WORDS.you_name, "look": "", "style": 0, "level": LEVEL_EASY,
 		"rating": DEFAULT_RATING, "is_ai": false}
 	var ids := _shuffled(_regulars.map(func(p): return p.id))
 	var first := ids.slice(0, 4)
@@ -93,8 +101,19 @@ static func _load_regulars() -> Array:
 		if typeof(entry) != TYPE_DICTIONARY or str(entry.get("id", "")).is_empty():
 			continue
 		out.append({"id": str(entry.id), "name": str(entry.get("name", entry.id)),
-			"look": str(entry.get("look", "")), "style": Styles.valid_id(int(entry.get("style", 0)))})
+			"look": str(entry.get("look", "")), "style": Styles.valid_id(int(entry.get("style", 0))),
+			"level": valid_level(entry.get("level", LEVEL_EASY))})
 	return out
+
+
+## A whole number 0..2 (JSON numbers arrive as floats); anything else is LEVEL_EASY.
+static func valid_level(value: Variant) -> int:
+	if typeof(value) != TYPE_INT and typeof(value) != TYPE_FLOAT:
+		return LEVEL_EASY
+	var f := float(value)
+	if f != floorf(f) or f < LEVEL_EASY or f > LEVEL_HARD:
+		return LEVEL_EASY
+	return int(f)
 
 
 static func _load_ratings(path: String) -> Dictionary:
@@ -115,7 +134,8 @@ func regulars() -> Array:
 	var out: Array = []
 	for p in _regulars:
 		out.append({"id": p.id, "name": p.name, "look": p.look, "style": p.style,
-			"style_name": Styles.NAMES[Styles.valid_id(p.style)], "rating": p.rating, "is_ai": true})
+			"style_name": Styles.NAMES[Styles.valid_id(p.style)], "level": p.level, "rating": p.rating,
+			"is_ai": true})
 	return out
 
 
@@ -193,7 +213,28 @@ func lineup_for(four: Dictionary, format: int) -> Dictionary:
 		push_error("open play: lineup_for needs you in team_a")
 		return {}
 	var partner: String = a[1] if a[0] == YOU else a[0]
-	return {"format": format, "actors": {1: _actor(b[0]), 2: _actor(partner), 3: _actor(b[1])}}
+	return {"format": format, "rated": is_rated(),
+		"actors": {1: _actor(b[0]), 2: _actor(partner), 3: _actor(b[1])}}
+
+
+## Rated court (counts for the rating) or Rec court (default, today's open play). Court state for
+## the app session; game.gd reads the lineup's "rated" key (package s3-match-core).
+func set_rated(on: bool) -> void:
+	_rated = on
+
+
+func is_rated() -> bool:
+	return _rated
+
+
+## A player's rating (regulars from the ratings file, else DEFAULT_RATING; you DEFAULT_RATING).
+func rating_of(id: String) -> float:
+	return float(_by_id.get(id, {}).get("rating", DEFAULT_RATING))
+
+
+## A team's average rating (the doubles rule: a team plays at the mean of its players).
+func team_rating(ids: Array) -> float:
+	return _team_rating(ids)
 
 
 func board() -> Dictionary:
@@ -324,7 +365,8 @@ func _team_rating(team: Array) -> float:
 func _actor(id: String) -> Dictionary:
 	var p: Dictionary = _by_id.get(id, {})
 	return {"id": id, "name": str(p.get("name", id)), "look": str(p.get("look", "")),
-		"style": int(p.get("style", 0))}
+		"style": int(p.get("style", 0)), "level": int(p.get("level", LEVEL_EASY)),
+		"rating": float(p.get("rating", DEFAULT_RATING))}
 
 
 func _shuffled(items: Array) -> Array:
