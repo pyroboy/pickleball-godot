@@ -12,6 +12,9 @@ extends Control
 ##   bar.refresh()                    # re-reads the saved progress after a game
 ## Its height is bar_height(scale) (HEIGHT canvas units times the screen scale,
 ## CourtBoard.scale_of(viewport size)). It never places itself: the owner gives it its width.
+## Stage 4 (s4-court-board): a red badge (red_dot.gd) on the player card while new shots or new
+## badges wait on You (ProgressService.new_items), plus new Locker looks with option
+## {"looks_dot": true} (owners without a Locker tab); the card's frame is your Locker colour.
 
 signal you_pressed
 signal settings_pressed
@@ -21,6 +24,9 @@ const CourtBoard := preload("res://scripts/ui/court_board.gd")
 const PlayerProfile := preload("res://scripts/player_profile.gd")
 const ProgressBook := preload("res://scripts/progress/progress_book.gd")
 const Brand := preload("res://scripts/progress/rating_brand.gd")
+const ProgressService := preload("res://scripts/progress/progress_service.gd")
+const Locker := preload("res://scripts/progress/locker.gd")
+const RedDot := preload("res://scripts/ui/red_dot.gd")
 
 ## Every word the bar shows, in one place (the rating's words come from rating_brand.gd).
 const WORDS := {
@@ -56,7 +62,8 @@ var _scale := 1.0
 var _fit_pending := false
 
 
-## view = ProgressBook.view(progress); options.show_settings (default true).
+## view = ProgressBook.view(progress); options.show_settings (default true), options.looks_dot
+## (default false: new Locker looks also light the card's badge).
 func setup(progress_view: Dictionary, opts := {}) -> void:
 	view = progress_view.duplicate(true)
 	options = opts.duplicate(true)
@@ -178,7 +185,29 @@ func _apply_view() -> void:
 	_level_bar.max_value = maxf(1.0, float(view.get("xp_needed", 1)))
 	_level_bar.value = clampf(float(view.get("xp", 0)), 0.0, _level_bar.max_value)
 	_settings.visible = bool(options.get("show_settings", true))
+	_apply_frame()
+	RedDot.attach(_card, dot_count())
 	_queue_fit()
+
+
+## What the card's badge counts: new shots and new badges, and new looks with options.looks_dot.
+func dot_count() -> int:
+	var n := ProgressService.new_items("shots").size() + ProgressService.new_items("badges").size()
+	if bool(options.get("looks_dot", false)): n += Locker.new_looks(int(view.get("level", 1))).size()
+	return n
+
+
+## The card's frame in your Locker colour (the plate and its bevel keep their sizes).
+func _apply_frame() -> void:
+	var frame := Locker.colour()
+	for pair in [["normal", UiTheme.SURFACE, false], ["hover", UiTheme.SURFACE_HOVER, false],
+			["pressed", UiTheme.SURFACE_PRESSED, true], ["hover_pressed", UiTheme.SURFACE_PRESSED, true]]:
+		var style := UiTheme.button_style(pair[1], pair[2])
+		style.border_color = frame
+		style.border_width_left = 2
+		style.border_width_right = 2
+		style.border_width_top = 2
+		_card.add_theme_stylebox_override(pair[0], style)
 
 
 func _queue_fit() -> void:

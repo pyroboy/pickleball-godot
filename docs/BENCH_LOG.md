@@ -2746,3 +2746,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: Pass. 0 script errors loading the match after merging s4-foundation, s4-shot-book, s4-badges, s4-cup-model, s4-ui-kit and s4-locker into swarm/integration. Compile check only (20 s, one deterministic seed); gameplay identity is covered by each package's own switch-off bench. Stop here.
+
+## 2026-11-27 07:28 · s4cb_off · bench
+- Objective: s4-court-board with defaults (Split rule, no tab bar): does the match play exactly as the base? keep if IDENTICAL
+- Seeds: 1 × 60 s · wall 14 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against swarm_base2 IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the court board's rule switch, reign card, daily lines, Tournament entry, tab bar option and the top bar's badge / Locker frame are not created under autoplay. Budget numbers from this run are not usable: scoped tick 4.00 ms and worst tick mean 37.7 ms with the Mac at load average ~3 from other sessions' tests running outside the lock (base 2.67 ms); nothing in this package runs in the match tick. Stop here: one deterministic seed answers the identity question; no switch-on bench (the Challenge rule only reorders the rack between matches, covered by tools/open_play_tests.gd and tools/court_board_s4_test.gd).

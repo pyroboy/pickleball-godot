@@ -144,7 +144,8 @@ func _layout(tag: String, screen: Control) -> void:
 	var scroll: ScrollContainer = screen._scroll
 	var buttons := _buttons(screen, [])
 	var is_board: bool = screen.get_script() == CourtBoard
-	var want := 6 if is_board else 2   # board: top bar (card, Settings), Rec, Rated, Back, PLAY
+	# board: top bar (card, Settings), Tournament, Split, Challenge, Rec, Rated, Back, PLAY (s4-court-board)
+	var want := 9 if is_board else 2
 	_check(buttons.size() == want, "%s %d actions (%s)" % [tag, want, buttons.map(func(b): return b.text)])
 	for b in buttons:
 		var r: Rect2 = b.get_global_rect()
