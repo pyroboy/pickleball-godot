@@ -2276,3 +2276,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Deterministic: pose_diff against swarm_base says IDENTICAL. IDENTICAL is the proof used for hard limit 3.
+
+## 2026-11-27 02:06 · s1pcv_off · bench
+- Objective: photo mode safe-area and re-place fix is visual only: IDENTICAL to swarm_base keeps it, anything else means find what play reads
+- Seeds: 1 × 60 s · wall 12 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base says IDENTICAL (within 1.00 mm), points and serves unchanged: the photo mode layout fix (safe area via mobile_layout.gd, re-place after the first layout) is visual only.

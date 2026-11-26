@@ -23,6 +23,7 @@ extends CanvasLayer
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const PixelDraw = preload("res://scripts/ui/pixel_draw.gd")
+const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const PixelCardRigScript = preload("res://scripts/graphics/pixel_card_rig.gd")
 const FocusShader = preload("res://shaders/photo_focus.gdshader")
 const DepthShader = preload("res://shaders/photo_depth.gdshader")
@@ -229,6 +230,9 @@ func _ready() -> void:
 	_fov_slider.value_changed.connect(func(_v: float) -> void: _apply_fov())
 	_zoom_slider.value_changed.connect(func(_v: float) -> void: _apply_fov())
 	get_viewport().size_changed.connect(_place)
+	# The preset row wraps only once it has a width, so the panel grows after its first layout:
+	# place it again then, or its bottom row (HIDE / LOGO / DONE) starts below the screen.
+	_panel.minimum_size_changed.connect(_place, CONNECT_DEFERRED)
 	_place()
 
 func _button(text: String, callback: Callable, size: Vector2, font_size: int) -> Button:
@@ -294,10 +298,11 @@ func _row(label: Label, slider: HSlider) -> HBoxContainer:
 
 func _place() -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size
-	var window_h: float = maxf(float(DisplayServer.window_get_size().y), 1.0)
-	var safe := DisplayServer.get_display_safe_area()
-	var bottom_inset: float = maxf(0.0, window_h - float(safe.end.y)) * size.y / window_h
-	var top_inset: float = maxf(0.0, float(safe.position.y)) * size.y / window_h
+	# The phone's safe area in viewport units (mobile_layout.gd: the whole view off the phone,
+	# where the display's safe area is the desktop's or, headless, empty).
+	var safe: Rect2 = Layout.safe_rect(get_viewport())
+	var bottom_inset: float = maxf(0.0, size.y - safe.end.y)
+	var top_inset: float = maxf(0.0, safe.position.y)
 	var width: float = minf(size.x - 32.0, 900.0)
 	_panel.custom_minimum_size = Vector2(width, 0)
 	_panel.reset_size()
