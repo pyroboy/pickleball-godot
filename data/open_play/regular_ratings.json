@@ -1,48 +1,48 @@
 {
 	"version": 1,
 	"placeholder": true,
-	"source": "tools/round_robin.sh games rr_g1,rr_g2,rr_g3,rr_g4,rr_g5,rr_g6, seed 1, 180 s, 2026-11-27",
-	"level": "Easy",
+	"source": "tools/round_robin.sh LEVELS=1 games rrl_g4,rrl_g5,rrl_g6, seed 1, 180 s, 2026-11-27: levels did not separate (null p 0.29); placeholder by level",
+	"level": "per player",
 	"points": {
 		"mara": [
-			4,
-			11
+			10,
+			1
 		],
 		"dex": [
-			9,
-			10
+			4,
+			2
 		],
 		"lito": [
-			9,
-			8
+			2,
+			4
 		],
 		"june": [
-			9,
-			7
+			8,
+			1
 		],
 		"rafa": [
-			8,
-			10
+			1,
+			8
 		],
 		"pia": [
-			11,
-			4
+			1,
+			10
 		]
 	},
 	"ratings": {
-		"mara": 3.0,
-		"dex": 3.0,
+		"mara": 3.5,
+		"dex": 3.5,
 		"lito": 3.0,
 		"june": 3.0,
-		"rafa": 3.0,
-		"pia": 3.0
+		"rafa": 2.5,
+		"pia": 2.5
 	},
 	"spread_ci": {
-		"mara": 2.1,
-		"dex": 2.2,
-		"lito": 1.9,
-		"june": 2.5,
-		"rafa": 2.4,
-		"pia": 2.1
+		"mara": 2.0,
+		"dex": 2.0,
+		"lito": 1.7,
+		"june": 1.7,
+		"rafa": 1.0,
+		"pia": 1.0
 	}
 }
