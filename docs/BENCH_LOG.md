@@ -2759,3 +2759,25 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against swarm_base2 IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the court board's rule switch, reign card, daily lines, Tournament entry, tab bar option and the top bar's badge / Locker frame are not created under autoplay. Budget numbers from this run are not usable: scoped tick 4.00 ms and worst tick mean 37.7 ms with the Mac at load average ~3 from other sessions' tests running outside the lock (base 2.67 ms); nothing in this package runs in the match tick. Stop here: one deterministic seed answers the identity question; no switch-on bench (the Challenge rule only reorders the rack between matches, covered by tools/open_play_tests.gd and tools/court_board_s4_test.gd).
+## 2026-11-27 07:40 · s4locks_off · bench
+- Objective: shot locks off: all-AI play identical
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against the swarm base (logs/bench_swarm_base2.pose.jsonl.gz, the only base reference on the integration tree; bench_swarm_base.pose.jsonl is not there) IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: s4-trials-locks (commit() keys only on your own raws, lock_options, withheld_style on the human launch sites, ShotTrial only with the tree meta, drill feeds inside the physics tick) leaves all-AI play unchanged. Budget: scoped tick 2.67 ms (budget 3, OK), worst tick mean 7.4 / p90 8.4 ms (over 6 ms, as on the base). Serial run under the team lock. Stop here: one deterministic seed answers it.
+
+## 2026-11-27 07:45 · s4locks_hs_off / s4locks_hs_on · human_seat_bench (logged by hand)
+- Objective: gameplay.shot_locks on: how many of your strokes lose a style, and what moves (the all-AI bench has no human seat). Keep the switch default off either way; the numbers go to the package note.
+- Seeds: 1 × 180 s each (seed 1, Easy, --pin-settings: the book reads as fresh, every pose-file style locked), run back to back on the same tree under the team lock. One seed: the question is "does withholding fire and what does it touch", not a rate.
+- Data:
+  - off: human serves 1, hits 5, misses 1, errors 0, faults 0; points 0-8; mean 3.88 shots per rally; endings UNCOVERED 4, FORCED_ERROR 1, WINNER 2, UNFORCED_ERROR 1; human seat 17.4 ms/s of rally (human.update worst 4.02 ms); shot_withheld notes 0.
+  - on: human serves 1, hits 20, misses 1, errors 0, faults 0; points 0-8; mean 8.63 shots per rally; endings UNCOVERED 4, FORCED_ERROR 1, WINNER 1, UNFORCED_ERROR 2; human seat 25.9 ms/s of rally (human.update worst 6.21 ms, more of it because the rallies ran longer: 112 s vs 99 s of rally, 20 vs 5 hits); shot_withheld notes 19 of 20 hits: DEEP_RETURN 18, BLOCK 1.
+- Verdict: Withholding fires and only on your seat: 19 of 20 human strokes played their plain parent (DEEP_RETURN x18, BLOCK x1). The rally then went its own way (5 -> 20 human hits, 3.9 -> 8.6 shots per rally, still 0-8): one seed of a chaotic rally cannot say whether the plain return is better or worse, so this is "what moved", not a strength verdict. Per-stroke cost of the switch is one settings read and, when on, one profile stat + copy per stroke capture (no new hot spot: human.update ms/call 0.62 -> 0.95 follows the longer held/swing phases of 4x the hits). Switch stays off by default. Inconclusive on feel: the phone (a person) judges whether a locked DEEP_RETURN read as weaker.
+
+
+## 2026-11-27 07:50 · s4locks_rf_off · bench
+- Objective: review fixes (pause menu, MATCH COMPLETE rewards once): all-AI play identical with locks off
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against logs/bench_swarm_base2.pose.jsonl.gz IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as before: the review fixes (pause menu hides Practice drills during a ShotTrial, MATCH COMPLETE rewards once per finish) are UI only. Budget: scoped tick 2.66 ms (budget 3, OK), worst tick mean 8.0 / p90 8.3 ms (over 6 ms, as on the base). Serial run under the team lock. Stop: one deterministic seed answers it; no human-seat rerun since no gameplay file changed.

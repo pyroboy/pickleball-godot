@@ -86,7 +86,8 @@ func _build() -> void :
 	UiTheme.make_primary(_resume_button)
 	_reset_button = _add_button(_main_list, _reset_caption(), _on_reset_requested)
 	_photo_button = _add_button(_main_list, "Photo mode", _on_photo_mode)
-	_add_button(_main_list, "Practice drills", _on_practice)
+	# A shot trial runs its own drill (leave from its coach card): no drills picker then.
+	if not _shot_trial_active(): _add_button(_main_list, "Practice drills", _on_practice)
 	_view_button = _add_button(_main_list, _view_caption(), _on_court_view)
 	_settings_button = _add_button(_main_list, "Settings", _on_settings)
 	_pose_button = _add_button(_main_list, "Pose Studio", _on_pose_editor)
@@ -319,6 +320,10 @@ func _on_confirm_accepted() -> void :
 				get_tree().change_scene_to_file(TITLE_SCENE)
 		"quit":
 			get_tree().quit()
+
+func _shot_trial_active() -> bool:
+	var game = get_tree().current_scene
+	return game != null and game.get_node_or_null("ShotTrial") != null
 
 func _is_practice() -> bool:
 	var game = get_tree().current_scene
