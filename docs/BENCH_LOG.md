@@ -2669,3 +2669,31 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: Pass, swarm/integration with s3-match-core, s3-saving and s3-progress-model merged loads the match and plays 20 s with 0 script errors (all switches at their defaults). Compile check only: no pose_diff (the reference is a 60 s run). Stop here: one deterministic seed answers it.
+
+## 2026-11-27 05:30 · rrl_g4+rrl_g5+rrl_g6 · round_robin
+- Objective: Do the three AI levels (Pia/Rafa 0, Lito/June 1, Dex/Mara 2) separate the regulars' ratings by more than the fit's interval (null test p < 0.05 and a level interval excluding 3.0)? Yes: write fitted ratings per level; no: placeholders 2.5 / 3.0 / 3.5 by level, placeholder true. Sized: ~64 rallies to see a 25-point share gap, about 4-8 a game, so one batch decides only if the effect is large
+- Seeds: 1 × 180 s · wall 92 s
+- Data:
+  - rrl_g4: mara+june 7 - 0 rafa+pia (rallies won, styles [2, 0, 4, 0], levels [2, 0, 1, 0])
+  - rrl_g5: mara+dex 3 - 1 lito+pia (rallies won, styles [2, 3, 1, 0], levels [2, 1, 2, 0])
+  - rrl_g6: dex+lito 1 - 1 june+rafa (rallies won, styles [1, 4, 3, 0], levels [2, 1, 1, 0])
+  - levels fit · games [4, 5, 6] · 13 rallies (13 with a level gap between the teams) · k 0.490 · ridge 0.1 · fitted spread 2.09
+  - L0 (rafa, pia): rallies won 2 of 20  fit 2.00  95% -0.79 to 1.17  (+-1.0)
+  - L1 (lito, june): rallies won 10 of 15  fit 2.91  95% 3.00 to 6.34  (+-1.7)
+  - L2 (mara, dex): rallies won 14 of 17  fit 4.09  95% 2.29 to 6.39  (+-2.0)
+  - mara  level 2 style 2  won  10 lost   1
+  - dex   level 2 style 1  won   4 lost   2
+  - lito  level 1 style 3  won   2 lost   4
+  - june  level 1 style 4  won   8 lost   1
+  - rafa  level 0 style 0  won   1 lost   8
+  - pia   level 0 style 0  won   1 lost  10
+  - intervals excluding 3.0: L0 · null test: spread >= 2.09 in 29% of 400 coin-flip round robins
+  - levels do not separate -> placeholders by level L0 2.5, L1 3.0, L2 3.5
+- Verdict: Stop: placeholders by level (rafa, pia 2.5 · lito, june 3.0 · dex, mara 3.5; "placeholder": true in data/open_play/regular_ratings.json). bench_settings ai_levels [2,0,1,0] / [2,1,2,0] / [2,1,1,0]: the pins reach every actor, actor 0 included; 0 script errors. The levels do order play: the team with the higher level sum won 11 of 13 rallies (one-sided sign p 0.011; likelihood-ratio null p 0.01 on the unclamped fit, printed as information), and level 0 lost 18 of 20 rallies it played. But the planned rule does not pass (null p 0.29 on the clamped spread, which the 2.0 floor and the mean-3.0 constraint cap), and levels 1 and 2 are not told apart: unclamped fit L0 0.13 / L1 4.57 / L2 4.29, L1 above L2, intervals overlapping. In this fit's units (1.0 gap = 62% of rallies) Easy against Medium is a 4-point gap, outside 2.0-8.0 around 3.0, so a fitted write would clamp L0 to 2.0 and mis-order L1. No second batch: games 1-3 have equal level sums on both teams (no level contrast), and games 4-6 are deterministic at seed 1, so no run inside the tool can change the decision. Wall 92 s. Only these 13 rallies (games 4-6) decide; logs/bench_rrl_g4..6.
+
+## 2026-11-27 05:32 · s3levels_off · bench
+- Objective: s3-regular-levels with defaults (ratings file changed, no game code): does the match play exactly as the base? keep if IDENTICAL
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the new regular_ratings.json (2.5 / 3.0 / 3.5 by level) and the LEVELS mode of tools/round_robin.sh do not touch the match; the ratings feed only open play's drawn sit-out scores. Budget: scoped tick 2.65 ms (budget 3, OK), worst tick mean 7.9 / p90 8.2 ms (over 6 ms, as on the base). The switch-on runs are the rrl_g4..6 round robin above (gameplay.ai_skill_per_player=true with per-actor level pins). Serial run under the team lock.
