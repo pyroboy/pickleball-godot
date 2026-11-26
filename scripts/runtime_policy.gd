@@ -3,6 +3,9 @@ extends RefCounted
 
 static var mobile_runtime: bool = OS.has_feature("mobile") or OS.has_feature("android") or OS.has_feature("ios") or OS.get_cmdline_user_args().has("--mobile-runtime")
 static var developer_tools: bool = not mobile_runtime
+## Beta (TestFlight) build: the export sets the "beta" custom feature. Custom features only exist
+## in an export, so headless tests and Mac runs reach a beta build with the "--beta" user arg.
+static var beta_build: bool = OS.has_feature("beta") or OS.get_cmdline_user_args().has("--beta")
 ## Benchmark harness flags (user args after "--"): --autoplay, --doubles, --seed=N
 static var autoplay: bool = OS.get_cmdline_user_args().has("--autoplay")
 static var bench_doubles: bool = OS.get_cmdline_user_args().has("--doubles")

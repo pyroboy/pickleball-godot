@@ -2276,3 +2276,16 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Deterministic: pose_diff against swarm_base says IDENTICAL. IDENTICAL is the proof used for hard limit 3.
+
+## 2026-11-27 02:07 · s1_foundation_off · bench
+- Objective: s1-foundation defaults: does the new play-log recorder, signals and lesson hook leave the match unchanged? IDENTICAL to swarm_base = keep; any diff = find and fix before commit
+- Seeds: 1 × 60 s · wall 2 s
+- Stopped: 1 script errors
+- Verdict: Stopped. A parse error in game.gd (an indent in the new human_shot_chosen emit); fixed and run again as the next entry.
+
+## 2026-11-27 02:08 · s1_foundation_off · bench
+- Objective: s1-foundation defaults: does the new play-log recorder, signals and lesson hook leave the match unchanged? IDENTICAL to swarm_base = keep; any diff = find and fix before commit
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base: IDENTICAL within 1.00 mm; points, rally, serves unchanged (3 points, 4 serves, 0 faults). Budget: scoped tick cost 2.69 ms (base 2.66, budget 3 ms, OK), worst tick mean 7.7 / p90 8.5 ms (base 8.0 / 8.4, over the 6 ms budget as before); a headless pause-menu test ran beside part of this run, so read the timing as 'no worse'. No switch-on run: nothing in this package has a switch; the play-log recorder is never added under --autoplay and the controls lesson needs the controls_lesson tree meta, so the bench cannot reach either.

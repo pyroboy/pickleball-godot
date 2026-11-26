@@ -1,0 +1,200 @@
+extends SceneTree
+## Player profile, play log and play-log recorder checks. Works only in user://s1_tests/profile/
+## (never the real user://profile.cfg or play_log.jsonl) and deletes that folder at the end.
+## Run: godot --headless --path . -s tools/player_profile_tests.gd
+
+const PlayerProfile = preload("res://scripts/player_profile.gd")
+const BuildInfo = preload("res://scripts/build_info.gd")
+const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+const Recorder = preload("res://scripts/play_log_recorder.gd")
+const TEST_ROOT := "user://s1_tests/profile/"
+
+var _fails := 0
+var _checks := 0
+
+class FakeServe extends Node:
+	signal serve_launched(team: int)
+
+class FakePlayer extends Node:
+	var team_id := 0
+
+class FakeGame extends Node:
+	signal match_finished(winner_team: int, score: Array)
+	var game_serve: FakeServe
+	var player_left: FakePlayer
+	var pose_studio_from_title := false
+	var controls_lesson_active := false
+	var doubles_mode := false
+	var score_left := 0
+	var score_right := 0
+	func _is_practice() -> bool: return false
+
+func _check(cond: bool, label: String) -> void:
+	_checks += 1
+	if not cond: _fails += 1
+	print("PASS  " if cond else "FAIL  ", label)
+
+func _initialize() -> void:
+	_wipe()
+	PlayerProfile.root = TEST_ROOT
+	_founder_tests()
+	_heard_from_tests()
+	_play_log_tests()
+	_build_info_tests()
+	await _recorder_tests()
+	_wipe()
+	print("%d/%d checks passed" % [_checks - _fails, _checks])
+	quit(1 if _fails > 0 else 0)
+
+func _wipe() -> void:
+	_remove_dir("user://s1_tests/profile")
+	DirAccess.remove_absolute("user://s1_tests")   # only if empty
+
+func _remove_dir(path: String) -> void:
+	var d := DirAccess.open(path)
+	if d == null: return
+	for f in d.get_files(): d.remove(f)
+	for sub in d.get_directories(): _remove_dir(path.path_join(sub))
+	DirAccess.remove_absolute(path)
+
+func _reset_session() -> void:
+	PlayerProfile._session_started = false
+	PlayerProfile.first_serve_logged = false
+	PlayerProfile.last_match_end_msec = -1
+
+func _clear_log() -> void:
+	if FileAccess.file_exists(PlayerProfile.play_log_path()): DirAccess.remove_absolute(PlayerProfile.play_log_path())
+
+func _founder_tests() -> void:
+	_check(PlayerProfile.profile_path() == TEST_ROOT + "profile.cfg" and PlayerProfile.play_log_path() == TEST_ROOT + "play_log.jsonl", "paths sit under the test root")
+	_reset_session()
+	PlayerProfile.start_session()
+	var cfg := ConfigFile.new()
+	_check(cfg.load(PlayerProfile.profile_path()) == OK, "profile.cfg written by start_session")
+	var first: int = int(cfg.get_value("founder", "first_played", -1))
+	_check(first > 0 and int(cfg.get_value("founder", "first_build", -1)) == BuildInfo.BUILD, "founder record: first_played and first_build")
+	_check(int(cfg.get_value("meta", "format", -1)) == PlayerProfile.FORMAT_VERSION, "format number in profile.cfg")
+	PlayerProfile.start_session()   # same process: no second session line
+	_check(PlayerProfile.read_play_log().size() == 1, "start_session is idempotent per process")
+	# A later process (flag reset) with a different stored value: never overwritten.
+	cfg.set_value("founder", "first_played", 12345)
+	cfg.save(PlayerProfile.profile_path())
+	_reset_session()
+	PlayerProfile.start_session()
+	cfg = ConfigFile.new(); cfg.load(PlayerProfile.profile_path())
+	_check(int(cfg.get_value("founder", "first_played", -1)) == 12345, "founder record kept on a second start_session")
+	var log: Array = PlayerProfile.read_play_log()
+	_check(log.size() == 2 and str(log[1].get("event")) == "session", "a new session appends one session line")
+
+func _heard_from_tests() -> void:
+	_check(not PlayerProfile.heard_from_answered(), "heard_from unanswered at first")
+	PlayerProfile.record_heard_from("club")
+	_check(PlayerProfile.heard_from_answered() and PlayerProfile.get_value("heard_from") == "club", "heard_from round trip")
+	var last: Dictionary = PlayerProfile.read_play_log().back()
+	_check(last.get("event") == "heard_from" and last.get("answer") == "club", "heard_from logged")
+	PlayerProfile.set_value("lesson_done", true)
+	_check(PlayerProfile.get_value("lesson_done", false) == true and PlayerProfile.get_value("missing", 7) == 7, "get_value / set_value with fallback")
+	var cfg := ConfigFile.new(); cfg.load(PlayerProfile.profile_path())
+	_check(int(cfg.get_value("meta", "format", -1)) == PlayerProfile.FORMAT_VERSION and int(cfg.get_value("founder", "first_played", -1)) == 12345, "set_value keeps format and founder record")
+
+func _play_log_tests() -> void:
+	_clear_log()
+	PlayerProfile.append_play({"event": "test", "n": 1})
+	var f := FileAccess.open(PlayerProfile.play_log_path(), FileAccess.READ_WRITE)
+	f.seek_end(); f.store_line("{not json"); f.store_line("[1, 2]"); f.close()
+	PlayerProfile.append_play({"event": "test", "n": 2})
+	var log: Array = PlayerProfile.read_play_log()
+	_check(log.size() == 2 and int(log[0].n) == 1 and int(log[1].n) == 2, "append/read play log skips bad lines")
+	var all_ok := true
+	for e in log:
+		all_ok = all_ok and int(e.get("v", -1)) == PlayerProfile.FORMAT_VERSION and int(e.get("build", -1)) == BuildInfo.BUILD and int(e.get("unix", 0)) > 0 and str(e.get("date", "")).contains("T")
+	_check(all_ok, "every log line has v, build, unix and date")
+
+func _build_info_tests() -> void:
+	var text := FileAccess.get_file_as_string("res://export_presets.cfg")
+	var seen := 0
+	var ok := true
+	for line in text.split("\n"):
+		if line.begins_with("application/short_version="):
+			seen += 1; ok = ok and line.get_slice("=", 1).strip_edges().trim_prefix("\"").trim_suffix("\"") == BuildInfo.VERSION
+		elif line.begins_with("application/version="):
+			seen += 1; ok = ok and int(line.get_slice("=", 1).strip_edges().trim_prefix("\"").trim_suffix("\"")) == BuildInfo.BUILD
+	_check(seen >= 2 and ok, "BuildInfo matches every preset in export_presets.cfg (%d values)" % seen)
+	_check(BuildInfo.label() == "%s (%d)" % [BuildInfo.VERSION, BuildInfo.BUILD], "BuildInfo.label()")
+
+func _make_game() -> FakeGame:
+	var g := FakeGame.new()
+	g.game_serve = FakeServe.new(); g.add_child(g.game_serve)
+	g.player_left = FakePlayer.new(); g.add_child(g.player_left)
+	root.add_child(g)
+	return g
+
+func _match_entries() -> Array:
+	return PlayerProfile.read_play_log().filter(func(e): return e.get("event") == "match")
+
+func _recorder_tests() -> void:
+	_clear_log()
+	_reset_session()
+	PlayerProfile.last_match_end_msec = Time.get_ticks_msec()   # a match ended just now
+	await create_timer(0.5).timeout
+	var g := _make_game()
+	var rec := Recorder.new(); g.add_child(rec); rec.setup(g)
+	g.game_serve.serve_launched.emit(0)
+	g.game_serve.serve_launched.emit(1)   # later serves of the same match change nothing
+	g.score_left = 11; g.score_right = 6
+	g.match_finished.emit(0, [11, 6])
+	var m: Array = _match_entries()
+	_check(m.size() == 1, "finished match writes one entry")
+	if m.size() == 1:
+		var e: Dictionary = m[0]
+		_check(e.ended == "finished" and e.result == "win" and e.mode == "singles" and int(e.score[0]) == 11 and int(e.score[1]) == 6, "finished entry: ended, result, mode, score")
+		_check(e.minutes is float and float(e.minutes) >= 0.0 and int(e.match_id) > 0, "finished entry: minutes and match_id")
+		_check(e.first_serve_s != null and float(e.first_serve_s) > 0.0, "first match of the process has first_serve_s")
+		_check(e.between_s != null and absf(float(e.between_s) - 0.5) < 0.3, "between_s measured from the last match end")
+	# Rematch: a new match at the next serve; quitting writes a quit entry.
+	g.doubles_mode = true
+	g.game_serve.serve_launched.emit(0)
+	g.score_left = 3; g.score_right = 4
+	g.queue_free()
+	await process_frame
+	await process_frame
+	m = _match_entries()
+	_check(m.size() == 2, "quit on free writes one more entry")
+	if m.size() == 2:
+		var q: Dictionary = m[1]
+		_check(q.ended == "quit" and q.result == "none" and q.mode == "doubles" and int(q.score[1]) == 4, "quit entry: ended, result none, mode, score")
+		_check(q.first_serve_s == null and q.between_s != null, "second match: no first_serve_s, has between_s")
+	# Backgrounded, then finished: two entries with the same match_id.
+	_clear_log()
+	g = _make_game()
+	rec = Recorder.new(); g.add_child(rec); rec.setup(g)
+	g.game_serve.serve_launched.emit(0)
+	rec.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	rec.notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	g.match_finished.emit(1, [9, 11])
+	m = _match_entries()
+	_check(m.size() == 2 and m[0].ended == "backgrounded" and m[1].ended == "finished" and int(m[0].match_id) == int(m[1].match_id) and m[1].result == "loss", "backgrounded once, then finished with the same match_id")
+	g.free()
+	# Pose Studio from the title: nothing.
+	_clear_log()
+	g = _make_game(); g.pose_studio_from_title = true
+	rec = Recorder.new(); g.add_child(rec); rec.setup(g)
+	g.game_serve.serve_launched.emit(0); g.match_finished.emit(0, [11, 0]); g.free()
+	_check(_match_entries().is_empty(), "nothing written for Pose Studio from the title")
+	# Autoplay (bench): no write at all.
+	_clear_log()
+	_reset_session()
+	var was: bool = RuntimePolicy.autoplay
+	RuntimePolicy.autoplay = true
+	g = _make_game()
+	rec = Recorder.new(); g.add_child(rec); rec.setup(g)
+	g.game_serve.serve_launched.emit(0); g.match_finished.emit(0, [11, 0])
+	PlayerProfile.append_play({"event": "x"}); PlayerProfile.set_value("lesson_done", false); PlayerProfile.record_heard_from("friend")
+	g.free()
+	RuntimePolicy.autoplay = was
+	_check(not FileAccess.file_exists(PlayerProfile.play_log_path()), "autoplay writes no play log")
+	_check(PlayerProfile.get_value("lesson_done") == true and PlayerProfile.get_value("heard_from") == "club", "autoplay leaves profile.cfg alone")
+	# A tool script never writes the real user:// files (checked without touching them).
+	PlayerProfile.root = "user://"
+	_check(not PlayerProfile._writes_allowed(), "tool scripts never write the real user:// profile or log")
+	PlayerProfile.root = TEST_ROOT
