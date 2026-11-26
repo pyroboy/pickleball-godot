@@ -2324,3 +2324,9 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Timing only: switch on, no frame log. IDENTICAL to s1_kline_off. Serial scoped tick 2.87 ms (budget 3 ms, OK; off 2.89), worst tick p90 8.6 ms (over 6 ms as on the base; off 11.2 ms, run-to-run noise). The rule is read only on a serve bounce, no per-tick cost.
+## 2026-11-27 02:06 · s1pcv_off · bench
+- Objective: photo mode safe-area and re-place fix is visual only: IDENTICAL to swarm_base keeps it, anything else means find what play reads
+- Seeds: 1 × 60 s · wall 12 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base says IDENTICAL (within 1.00 mm), points and serves unchanged: the photo mode layout fix (safe area via mobile_layout.gd, re-place after the first layout) is visual only.
