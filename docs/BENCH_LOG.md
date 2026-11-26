@@ -2415,3 +2415,37 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Expected and stop at one seed. IDENTICAL to swarm_base within 1.00 mm with --set=gameplay.aim_speed=1; points, serves and rally length unchanged; 0 script errors. Aim focus only runs for a solo human seat and the bench seat is AI, so the all-AI bench cannot see Real speed. The real switch-on check is the scripted human-seat run (s2-checks, wave 2, needs --hp-aim). Budget: scoped tick 2.69 ms (budget 3, OK), worst tick mean 7.7 / p90 8.5 ms (over 6 ms, as on the base).
+## 2026-11-27 03:10 · s2core_off · bench
+- Objective: formats and lineup hooks off play as today (IDENTICAL to swarm_base keeps it; anything else means find what play reads)
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: with gameplay.match_format at 0 and no open play lineup, the formats and lineup hooks do not move play. Budget: scoped tick 2.68 ms (budget 3, OK; base 2.66), worst tick mean 7.8 / p90 8.4 ms (over 6 ms, as on the base 8.0 / 8.4).
+
+## 2026-11-27 03:11 · s2core_so7 · bench
+- Objective: how long does an all-AI game to 7 take in Side-out to 7, and what moves (points, side-outs, faults, rally length)? Keep the format available if it ends a game cleanly in well under a To 11 game
+- Seeds: 1 × 600 s · wall 90 s
+- Data:
+  - Points 17 (ball_in_net 11, out_of_bounds 2, double_bounce 2, body_hit 1, kitchen_volley 1) | rally 21.4s, between 9.3s, serve wait 0.8s | serves 17, faulted at the hit 0
+- Verdict: Keep (format works). The game ended cleanly at 7-2 (match_summary format sideout7) at tick 15898 = 8.8 game minutes, 17 rallies, 4 side-outs, ends changed at 4, 0 script errors. Faults: ball_in_net 11, out 2, double bounce 2, body hit 1, kitchen volley 1; mean 19.8 shots a rally. Same seed To 11 (s2core_c11_long) was only 8-6 after 20 game minutes, so Side-out to 7 is well under half a To 11 game here. Rally length is not a format effect (the AI plays the same; the paths split at the first end change). Budget: scoped tick 2.70 ms (OK), worst tick mean 7.7 / p90 8.7 ms (over 6 ms as on the base). One seed: one game, so the minutes are an example, not a mean.
+
+## 2026-11-27 03:13 · s2core_r7 · bench
+- Objective: how long does an all-AI game to 7 take in Rally scoring to 7, and what moves (points, side-outs, faults, rally length)? Keep the format available if it ends a game cleanly and shorter than Side-out to 7
+- Seeds: 1 × 600 s · wall 90 s
+- Data:
+  - Points 18 (ball_in_net 7, body_hit 5, double_bounce 3, out_of_bounds 3) | rally 22.2s, between 9.1s, serve wait 0.8s | serves 19, faulted at the hit 0
+- Verdict: Stopped, recalibrated. Rally scoring worked (18 rallies, each scored: 9-9 at 600 s, the game in deuce), so the objective (game minutes to match_over) was not reached; re-run on the same seed longer as s2core_r7_long instead of adding seeds. Budget: scoped tick 2.71 ms (OK), worst tick mean 7.4 / p90 8.7 ms (over 6 ms as on the base).
+
+## 2026-11-27 03:17 · s2core_r7_long · bench
+- Objective: recalibrated s2core_r7: same seed run long enough to reach match_over (600 s stopped at 9-9 in deuce); how many game minutes does Rally scoring to 7 take?
+- Seeds: 1 × 1200 s · wall 176 s
+- Data:
+  - Points 22 (ball_in_net 9, body_hit 5, double_bounce 4, out_of_bounds 4) | rally 21.1s, between 8.9s, serve wait 0.8s | serves 22, faulted at the hit 0
+- Verdict: Keep (format works). Rally scoring to 7 ended 12-10 (match_summary format rally7) at tick 20205 = 11.2 game minutes after 22 rallies, 16 serve changes, 0 script errors; 7-7 came after 14 rallies and the deuce ran 8 more. Faults: ball_in_net 9, body hit 5, double bounce 4, out 4; mean 19.4 shots a rally. On this seed it ran longer than Side-out to 7 (8.8 min, 7-2) because of the deuce, and still well under To 11 (8-6 after 20 min). One seed, one game each: which short format is faster is not settled here; that is the testers' call (hand-off). Budget: scoped tick 2.69 ms (OK), worst tick mean 7.4 / p90 8.6 ms (over 6 ms as on the base).
+
+## 2026-11-27 03:20 · s2core_c11_long · bench
+- Objective: base for the short-game benches: how many game minutes does today's To 11 all-AI game take on seed 1 (the format the short games are compared with)?
+- Seeds: 1 × 1200 s · wall 179 s
+- Data:
+  - Points 29 (ball_in_net 18, double_bounce 6, out_of_bounds 2, momentum 2, body_hit 1) | rally 31.0s, between 9.0s, serve wait 0.8s | serves 30, faulted at the hit 0
+- Verdict: Base for the short-game benches. Today's To 11 on seed 1 was 8-6 (simulated from the logged winners with the ledger rules) after 29 rallies and 20 game minutes, no match_over: an Easy all-AI To 11 game takes over 20 minutes here. Faults: ball_in_net 18, double bounce 6, out 2, momentum 2, body hit 1; rally 31.0 s, mean 28.9 shots. Budget: scoped tick 2.69 ms (OK), worst tick mean 7.3 / p90 8.4 ms (over 6 ms as on the base).

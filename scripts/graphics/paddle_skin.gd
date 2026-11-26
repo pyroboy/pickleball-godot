@@ -80,7 +80,11 @@ static func attach(player) -> Node3D:
 	if host == null: return null
 	var skin_name: = "PaddleSkin_%d" % player.get_instance_id()
 	var existing: Node = host.get_node_or_null(skin_name)
-	if existing != null: existing.queue_free()
+	if existing != null:
+		# A rebuild: out of the tree now so the new skin keeps the name and the old design
+		# no longer counts as taken.
+		host.remove_child(existing)
+		existing.queue_free()
 	var id: = _pick_design(player, host)
 	if id == "": return null
 	var skin: Node3D = (load("res://scripts/graphics/paddle_skin.gd") as GDScript).new()
@@ -91,6 +95,11 @@ static func attach(player) -> Node3D:
 	skin.set_meta("paddle_design", id)
 	host.add_child(skin)
 	return skin
+
+## One player's paddle again, after its card rig changed look (open play lineups): the new
+## rig's "paddle" meta is read as on the first build. Visual only.
+static func refresh(player) -> Node3D:
+	return attach(player)
 
 static func designs() -> Dictionary:
 	if _data.is_empty():

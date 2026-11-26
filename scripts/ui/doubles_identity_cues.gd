@@ -26,7 +26,7 @@ func setup(owner)->void:
 		var label:=Label3D.new();label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.no_depth_test=false
 		label.font_size=TAG_FONT_SIZE;label.pixel_size=TAG_PIXEL;label.outline_size=9;label.outline_modulate=Color("102538")
 		label.modulate=Color("c9e7ff") if actor.team_id==0 else Color("ffc9c2")
-		var base:String="YOU" if human else "PARTNER" if actor.team_id==0 else "OPP 1" if actor.actor_id==1 else "OPP 2"
+		var base:String=_default_tag(actor)
 		label.text=base
 		label.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF;add_child(label)
 		# Both tag texts are built once: no per-frame string work.
@@ -64,6 +64,23 @@ func _update_cues()->void:
 			above=rect.size.x>0.0 and (rect.grow(margin).intersects(controls.stick_zone) or rect.grow(margin).intersects(controls.hit_zone))
 		row.above=above
 		row.label.global_position=Vector3(at.x,at.y+TAG_HEAD_HEIGHT,at.z) if above else feet
+
+static func _default_tag(actor)->String:
+	return "YOU" if not actor.is_ai else "PARTNER" if actor.team_id==0 else "OPP 1" if actor.actor_id==1 else "OPP 2"
+
+## Open play (game.gd apply_lineup): {actor_id: name}. Rebuilds the two tag strings and half
+## widths once for every actor; an actor not named (and you) keeps YOU / PARTNER / OPP 1 / OPP 2.
+func set_names(names:Dictionary)->void:
+	for row in rows:
+		var actor=row.actor
+		var base:String=_default_tag(actor)
+		if actor.is_ai and names.has(actor.get_actor_id()):
+			var named:String=str(names[actor.get_actor_id()]).strip_edges().to_upper()
+			if not named.is_empty():base=named
+		row.names=[base,base+" · SERVE"]
+		row.half_w=[_half_width(row.label,base),_half_width(row.label,base+" · SERVE")]
+		row.serving=-1   # the next update writes the label text
+		row.label.text=base
 
 ## Half the tag's width in metres (font metrics x pixel size), plus its outline.
 static func _half_width(label:Label3D,text:String)->float:

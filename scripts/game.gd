@@ -2,6 +2,7 @@ extends Node3D
 const WristReach = preload("res://scripts/paddle_wrist_reach.gd")
 const PaddleDimensions = preload("res://scripts/paddle_dimensions.gd")
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
 
 
 
@@ -23,6 +24,18 @@ signal match_reset(score_before: Array)
 ## The controls lesson runs this match (tree meta "controls_lesson", set by the menu).
 var controls_lesson_active := false
 var _match_over_seen := false
+## The format this game is played in (scripts/match_format.gd), read when a match starts.
+var match_format_id := MatchFormat.CLASSIC
+## Open play (tree meta "open_play_lineup", doubles only): the three AI seats are regulars
+## from scripts/open_play/open_play_court.gd. Lineup: {"format": int, "actors": {1: {"id",
+## "name", "look", "style"}, 2: {...partner}, 3: {...}}}. Actor 0 keeps your own look and name.
+var open_play_active := false
+var open_play_node: Node = null
+var lineup: Dictionary = {}
+var identity_cues: Node = null
+var _open_play_is_open := false      # open_play_node has is_open() (checked once)
+var _open_play_back := false         # open_play_node has handle_back() (checked once)
+var _serves_this_match := 0
 
 
 var score_left: = 0
@@ -205,6 +218,9 @@ func get_human_actor() -> CharacterBody3D:
 func actor_label(actor) -> String:
 	if actor == null: return "Player"
 	if not actor.is_ai: return "You"
+	if open_play_active:
+		var who: String = _lineup_name(actor.actor_id)
+		if not who.is_empty(): return who
 	var human = get_human_actor()
 	if human != null and actor.team_id == human.team_id: return "Partner"
 	return "Opponent %d" % (get_team_players(actor.team_id).find(actor) + 1)
@@ -383,12 +399,21 @@ func _setup_game() -> void :
 			actor.setup(team, bounds, color, Vector3(-1.5 if team == 0 else 1.5, 1.0, 7.05 if team == 0 else -3.0), true, identity[0], team, team)
 			actor.name = "PlayerActor%d" % identity[0]
 			register_player(actor)
+		if get_tree().has_meta("open_play_lineup"):
+			var meta_lineup: Variant = get_tree().get_meta("open_play_lineup")
+			get_tree().remove_meta("open_play_lineup")
+			if _valid_lineup(meta_lineup):
+				open_play_active = true
+				lineup = (meta_lineup as Dictionary).duplicate(true)
+		match_format_id = _read_match_format()
 		doubles_controller = preload("res://scripts/match_doubles_controller.gd").new()
-		var doubles_setup_ok: bool = doubles_controller.setup(self)
+		var doubles_setup_ok: bool = doubles_controller.setup(self, [], MatchFormat.target(match_format_id), match_format_id)
 		assert(doubles_setup_ok, "Doubles roster/service configuration failed")
 		team_coordination = preload("res://scripts/team_coordination_bridge.gd").new()
 		var coordination_setup_ok: bool = team_coordination.setup(self)
 		assert(coordination_setup_ok, "Doubles coordination configuration failed")
+	else:
+		match_format_id = _read_match_format()
 	match_ai_seed = int(get_tree().get_meta("match_ai_seed")) if get_tree().has_meta("match_ai_seed") else randi()
 	for actor in get_players():
 		if actor.is_ai:
@@ -468,6 +493,10 @@ func _setup_game() -> void :
 		var identities = preload("res://scripts/ui/doubles_identity_cues.gd").new()
 		add_child(identities)
 		identities.setup(self)
+		identity_cues = identities
+		if open_play_active:
+			apply_lineup(lineup)
+			_start_open_play_node()
 
 
 	input_handler = _InputHandler.new()
@@ -658,6 +687,7 @@ func _apply_setting(key: String, value: Variant) -> void :
 	var styles = preload("res://scripts/ai_playing_styles.gd")
 	for actor_id in styles.SETTINGS:
 		if key == styles.SETTINGS[actor_id]:
+			if open_play_active: return   # the regulars keep their own styles
 			var actor = get_player_by_actor_id(actor_id)
 			if actor != null and actor.is_ai: actor.ai_brain.set_playing_style(int(value))
 			return
@@ -943,6 +973,7 @@ func _perform_serve(charge_ratio: float) -> void :
 	game_serve.perform_serve(charge_ratio)
 
 func _on_serve_launched(_team: int) -> void :
+	_serves_this_match += 1
 	_set_game_state(GameState.PLAYING)
 
 
@@ -1623,21 +1654,27 @@ func _on_point_scored(winning_team: int) -> void :
 	ai_serve_timer = 0.0
 	_last_volley_player = -1
 
+	var rally_point: bool = MatchFormat.rally_scoring(match_format_id)   # a side-out here also scores
 	if doubles_mode:
 		scoreboard_ui.update_score(score_left, score_right)
 		scoreboard_ui.set_state_text(_format_serve_call())
-	elif winning_team == serving_team:
-		if winning_team == 0:
-			score_left += 1
-		else:
-			score_right += 1
-		scoreboard_ui.update_score(score_left, score_right)
-		scoreboard_ui.set_state_text("Point! %d - %d" % [score_left, score_right])
 	else:
-		serving_team = winning_team
-		scoreboard_ui.set_state_text("Sideout · %s serves" % hud.team_name(winning_team))
+		var singles: Dictionary = MatchFormat.apply_singles_point({"scores": [score_left, score_right], "serving_team": serving_team}, winning_team, match_format_id)
+		score_left = int(singles.scores[0])
+		score_right = int(singles.scores[1])
+		serving_team = int(singles.serving_team)
+		side_out = bool(singles.side_out)
+		if singles.point_scored:
+			scoreboard_ui.update_score(score_left, score_right)
+		if singles.point_scored and side_out:
+			scoreboard_ui.set_state_text(MatchFormat.WORDS.singles_point_serve % [score_left, score_right, hud.team_name(winning_team)])
+		elif singles.point_scored:
+			scoreboard_ui.set_state_text("Point! %d - %d" % [score_left, score_right])
+		else:
+			scoreboard_ui.set_state_text("Sideout · %s serves" % hud.team_name(winning_team))
 
-	if maxi(score_left, score_right) >= 11 and absi(score_left - score_right) >= 2:
+	# Doubles: the ledger decided (its format's target); singles: the format's target, win by 2.
+	if (match_over if doubles_mode else MatchFormat.is_over(score_left, score_right, match_format_id)):
 		ball.freeze = true
 		ball.linear_velocity = Vector3.ZERO
 		ball.angular_velocity = Vector3.ZERO
@@ -1646,14 +1683,14 @@ func _on_point_scored(winning_team: int) -> void :
 		_note_match_over()
 		var low_m: Array = []
 		for p in get_players(): low_m.append([p.get_actor_id(), snappedf(float(p.stamina.seconds_low), 0.1)])
-		PerfMonitor.note("match_summary", {"score": [score_left, score_right], "winner": match_winner, "difficulty": ai_difficulty, "seconds_low": low_m})
+		PerfMonitor.note("match_summary", {"score": [score_left, score_right], "winner": match_winner, "difficulty": ai_difficulty, "seconds_low": low_m, "format": MatchFormat.log_key(match_format_id)})
 		_clear_finished_match_controls(presentations)
 		scoreboard_ui.show_rally_result(winning_team, side_out, true)
 		if court_audio: court_audio.play_point_cue(winning_team, side_out, true)
 		scoreboard_ui.set_state_text("%s · %d - %d\nChoose Rematch to play again" % ["%s win%s!" % [hud.team_name(match_winner), "" if hud.team_name(match_winner) in ["You", "Opponents"] else "s"], score_left, score_right])
 		return
 	scoreboard_ui.show_rally_result(winning_team, side_out)
-	if court_audio: court_audio.play_point_cue(winning_team, side_out, false)
+	if court_audio: court_audio.play_point_cue(winning_team, side_out and not rally_point, false)
 	if not _try_fast_point_transition(): between_point_controller.begin(presentations)
 
 ## Emits match_finished once per false -> true change of match_over.
@@ -1724,6 +1761,96 @@ func request_fast_point_reset(expected_generation: int) -> bool:
 func request_rematch() -> void :
 	if not match_over or _is_practice(): return
 	_reset_match()
+
+# ------------------------------------------------------------------ open play hooks
+const OPEN_PLAY_MATCH_PATH := "res://scripts/open_play/open_play_match.gd"
+const LINEUP_SEATS := [1, 2, 3]   # 2 is your partner; 1 and 3 the opponents; 0 stays you
+
+## The format for the game about to start: the open play lineup's, else the setting.
+func _read_match_format() -> int:
+	if open_play_active and lineup.has("format"): return MatchFormat.valid(lineup.format)
+	return MatchFormat.current()
+
+static func _lineup_actor(l: Dictionary, actor_id: int) -> Variant:
+	var actors: Variant = l.get("actors", null)
+	if not actors is Dictionary: return null
+	if (actors as Dictionary).has(actor_id): return actors[actor_id]
+	return (actors as Dictionary).get(str(actor_id), null)
+
+static func _valid_lineup(l: Variant) -> bool:
+	if not l is Dictionary: return false
+	if (l as Dictionary).has("format") and not (l.format is int and int(l.format) in [MatchFormat.CLASSIC, MatchFormat.SIDEOUT_7, MatchFormat.RALLY_7]): return false
+	var looks: Dictionary = PixelCardRig._load_meta().get("profiles", {})
+	var styles = preload("res://scripts/ai_playing_styles.gd")
+	for actor_id in LINEUP_SEATS:
+		var entry: Variant = _lineup_actor(l, actor_id)
+		if not entry is Dictionary: return false
+		if not entry.get("name", null) is String or str(entry.name).strip_edges().is_empty(): return false
+		if not looks.has(str(entry.get("look", ""))): return false
+		if not entry.get("style", null) is int or styles.valid_id(entry.style) != int(entry.style): return false
+	return true
+
+func _lineup_name(actor_id: int) -> String:
+	var entry: Variant = _lineup_actor(lineup, actor_id)
+	return str(entry.get("name", "")) if entry is Dictionary else ""
+
+## Puts a lineup on court: styles, looks (cards and paddle rebuilt only when the look
+## changes) and name tags for actors 1-3; its format is kept for the next reset. Doubles only.
+func apply_lineup(l: Dictionary) -> bool:
+	if not doubles_mode or not _valid_lineup(l): return false
+	for actor_id in LINEUP_SEATS:
+		var actor = get_player_by_actor_id(actor_id)
+		if actor == null or actor.ai_brain == null: return false
+	lineup = l.duplicate(true)
+	open_play_active = true
+	var names: Dictionary = {}
+	for actor_id in LINEUP_SEATS:
+		var entry: Dictionary = _lineup_actor(lineup, actor_id)
+		var actor = get_player_by_actor_id(actor_id)
+		actor.ai_brain.set_playing_style(int(entry.style))
+		actor.set_meta("look_id", str(entry.look))
+		_refresh_look(actor)
+		names[actor_id] = str(entry.name)
+	if identity_cues != null and identity_cues.has_method("set_names"): identity_cues.set_names(names)
+	return true
+
+## Visual only. Before the first build (PixelCardRig.attach runs deferred from player.gd)
+## the look_id meta is enough; afterwards the cards and the paddle are rebuilt in place.
+func _refresh_look(actor) -> void:
+	var host: Node = actor.get_parent()
+	var rig: Node = host.get_node_or_null("PixelCards_%d" % actor.get_instance_id()) if host != null else null
+	if rig == null or str(rig.get_meta("sprite_profile", "")) == str(actor.get_meta("look_id", "")): return
+	PixelCardRig.attach(actor)
+	preload("res://scripts/graphics/paddle_skin.gd").refresh(actor)
+
+## Open play: the next game with a new lineup, without a scene change. Only when the match
+## is over or before its first serve. Timed (PerfMonitor "open_play.lineup_swap").
+func start_next_game(l: Dictionary) -> bool:
+	if not doubles_mode or _is_practice(): return false
+	if not match_over and _serves_this_match > 0: return false
+	var began := Time.get_ticks_usec()
+	if not apply_lineup(l): return false
+	if practice_panel != null:
+		practice_panel._shown_result = false
+		practice_panel.hide()
+	_reset_match()
+	var usec := Time.get_ticks_usec() - began
+	PerfMonitor.record("open_play.lineup_swap", usec)
+	PerfMonitor.note("lineup_swap", {"usec": usec})
+	return true
+
+func _start_open_play_node() -> void:
+	if open_play_node != null or not ResourceLoader.exists(OPEN_PLAY_MATCH_PATH): return
+	var script: Variant = load(OPEN_PLAY_MATCH_PATH)
+	if not script is GDScript: return
+	var node: Variant = (script as GDScript).new()
+	if not node is Node: return
+	node.name = "OpenPlay"
+	open_play_node = node
+	_open_play_is_open = node.has_method("is_open")
+	_open_play_back = node.has_method("handle_back")
+	add_child(node)
+	if node.has_method("setup"): node.setup(self)
 
 func _reset_ball(preserve_positions: bool = false, quick_generation: int = -1) -> void :
 	if _fast_point_transition != null: _fast_point_transition.observe_reset_request(quick_generation)
@@ -1815,8 +1942,10 @@ func _reset_ball(preserve_positions: bool = false, quick_generation: int = -1) -
 func _reset_match() -> void :
 	match_reset.emit([score_left, score_right])
 	for actor in get_players(): actor.stamina.reset_match()
+	match_format_id = _read_match_format()   # a new format applies from the next game, never mid-game
+	_serves_this_match = 0
 	if doubles_mode:
-		doubles_controller.restart()
+		doubles_controller.restart(match_format_id)
 		for actor in get_players(): actor.configure_identity(actor.actor_id, actor.team_id, 0 if doubles_state.court_ends[actor.team_id] == 1 else 1)
 	match_over = false
 	match_winner = -1
@@ -2074,9 +2203,12 @@ var _tool_ball_was_frozen: bool = false
 ## editor under it) stays open but hidden. The editor then no longer counts as an open tool.
 var pose_test_active := false
 func _tool_state_active() -> bool:
-	return (is_instance_valid(mobile_pose_editor) and not pose_test_active) or (game_sound_tune != null and game_sound_tune.sound_tune_panel != null and game_sound_tune.sound_tune_panel.visible)
+	return (is_instance_valid(mobile_pose_editor) and not pose_test_active) or (game_sound_tune != null and game_sound_tune.sound_tune_panel != null and game_sound_tune.sound_tune_panel.visible) \
+		or (_open_play_is_open and is_instance_valid(open_play_node) and open_play_node.is_open())
 
 func close_active_tool() -> bool:
+	if _open_play_back and is_instance_valid(open_play_node) and open_play_node.handle_back():
+		return true
 	if movement_actions != null and movement_actions.is_open():
 		movement_actions.close_picker()
 		return true

@@ -4,8 +4,10 @@ extends Node
 ## never under --autoplay.
 ##
 ## Entry: {"event":"match","match_id":<unix msec of its first serve>,"mode":"doubles|singles|
-## practice|lesson","result":"win|loss|none","score":[l,r],"minutes":float,
-## "ended":"finished|quit|backgrounded","first_serve_s":float|null,"between_s":float|null}
+## practice|lesson|open_play","format":"eleven|sideout7|rally7","result":"win|loss|none",
+## "score":[l,r],"minutes":float,"ended":"finished|quit|backgrounded","first_serve_s":float|null,
+## "between_s":float|null}. "format" is the match's format (scripts/match_format.gd log key),
+## read at its first serve like the mode.
 ## A match backgrounded on the phone writes an entry once; if it then finishes or is quit, a
 ## second entry with the same match_id follows. Readers keep the LAST entry per match_id.
 ## A practice entry closes when practice stops (practice_stopped, ended "finished"), so the match
@@ -13,12 +15,14 @@ extends Node
 ## open match entry. A match reset (game.match_reset: pause-menu Reset) quits the open entry.
 
 const PlayerProfile = preload("res://scripts/player_profile.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
 
 var _game: Node
 var _open := false                 # a match has had its first serve and has no final entry yet
 var _match_id := 0
 var _start_msec := 0
 var _mode := ""
+var _format := ""
 var _first_serve_s: Variant = null
 var _between_s: Variant = null
 var _backgrounded_written := false
@@ -53,6 +57,7 @@ func _on_serve_launched(_team: int = -1) -> void:
 	_match_id = int(Time.get_unix_time_from_system() * 1000.0)
 	_start_msec = now
 	_mode = _current_mode()
+	_format = MatchFormat.log_key(int(_game.get("match_format_id")) if _game.get("match_format_id") != null else MatchFormat.CLASSIC)
 	_first_serve_s = null
 	if not PlayerProfile.first_serve_logged:
 		PlayerProfile.first_serve_logged = true
@@ -62,6 +67,7 @@ func _on_serve_launched(_team: int = -1) -> void:
 func _current_mode() -> String:
 	if bool(_game.get("controls_lesson_active")): return "lesson"
 	if _game.has_method("_is_practice") and _game._is_practice(): return "practice"
+	if bool(_game.get("open_play_active")): return "open_play"
 	return "doubles" if bool(_game.get("doubles_mode")) else "singles"
 
 func _on_match_finished(winner_team: int, score: Array) -> void:
@@ -85,7 +91,7 @@ func _write(ended: String, winner_team: int, score: Array) -> void:
 		var human = _game.get("player_left")
 		var team: int = int(human.team_id) if human != null and "team_id" in human else 0
 		result = "win" if winner_team == team else "loss"
-	PlayerProfile.append_play({"event": "match", "match_id": _match_id, "mode": _mode, "result": result,
+	PlayerProfile.append_play({"event": "match", "match_id": _match_id, "mode": _mode, "format": _format, "result": result,
 		"score": [int(score[0]), int(score[1])] if score.size() >= 2 and _mode != "practice" else [0, 0],
 		"minutes": snappedf((Time.get_ticks_msec() - _start_msec) / 60000.0, 0.01), "ended": ended,
 		"first_serve_s": _first_serve_s, "between_s": _between_s})

@@ -2,6 +2,7 @@ extends CanvasLayer
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
 var _game: Node
 var _panel: PanelContainer
 var _margin: MarginContainer
@@ -145,15 +146,16 @@ func _process(_delta: float) -> void:
 
 func _perf_process(_delta: float) -> void:
 	if _game == null or _picker_open: return
-	var show_result: bool = _game.match_over and not get_tree().paused and not _game._tool_state_active()
+	# Open play: the OpenPlay node shows the court board instead of MATCH COMPLETE.
+	var show_result: bool = _game.match_over and not get_tree().paused and not _game._tool_state_active() and _game.get("open_play_active") != true
 	if show_result and not _shown_result:
 		_clear()
 		_label("MATCH COMPLETE", 15, UiTheme.ACCENT, true)
 		var doubles: bool = _game.get("doubles_mode") == true
 		_label(("Your team wins!" if doubles else "You win!") if _game.match_winner == 0 else ("The other team wins this one" if doubles else "AI wins this one"), 30, UiTheme.INK, true)
 		_label("%d – %d" % [_game.score_left, _game.score_right], 40, UiTheme.GOLD, true)
-		var target: int = int(_game.doubles_state.target_score) if doubles and _game.get("doubles_state") != null else 11
-		_label("%s · first to %d, win by 2" % ["Doubles" if doubles else "Singles", target], 16, UiTheme.MUTED)
+		var fmt: int = int(_game.get("match_format_id")) if _game.get("match_format_id") != null else MatchFormat.CLASSIC
+		_label("%s · %s, %s" % ["Doubles" if doubles else "Singles", MatchFormat.display_name(fmt), MatchFormat.WORDS.win_by_two], 16, UiTheme.MUTED)
 		_button("Rematch", _rematch)
 		_button("Practice drills", open_practice)
 		_shown_result = true
