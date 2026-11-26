@@ -2337,3 +2337,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: pass. Match loads and plays 20 s with 0 script errors after merging s1-foundation, s1-guide-text, s1-kitchen-line-serve, s1-photo-clean-view (all switches at default). Compile check only, no gameplay comparison.
+
+## 2026-11-27 02:25 · s1br_off · bench
+- Objective: file logging on in project.godot: the match still plays exactly as before (IDENTICAL to swarm_base keeps it; anything else means find what play reads)
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, points and serves unchanged, 0 script errors: turning file logging on (and the new iPhone Beta preset, report screen) does not move play. No per-tick work added (the report runs on a button press only).
