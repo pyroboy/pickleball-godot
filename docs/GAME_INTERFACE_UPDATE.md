@@ -53,7 +53,7 @@ player card in the top bar.
 | 3 | Court board (home) | Court name, level and rule; who is here (name, look, style, PUPR); the paddle rack in order; Rec / Rated switch; today (games, wins, first-win bonus, daily challenge); entries for Tournament, Private game and Practice wall | PLAY (paddle in) | New. Replaces `Play`, `CourtList`, `Quests`, `King` |
 | 4 | Matchup | Both pairs: names, looks, styles, PUPR; your partner as drawn; rating at stake on a Rated court; court and rules | Tap when ready | New. Shown while the court loads |
 | 5 | Match | The existing HUD, plus name tags at the start and a RATED tag | — | — |
-| 6 | Result | Win or loss, score, who you played; PUPR change and Level bar, revealed in steps; one takeaway; best rally (Watch, Save) | ONE MORE (back to the rack) | `PostMatch`, shorter |
+| 6 | Result | Win or loss, score, who you played; PUPR change and Level bar, revealed in steps; one takeaway; longest rally as a line (Watch, Save once photo history can keep a game's longest rally: today it saves only the last one) | ONE MORE (back to the rack) | `PostMatch`, shorter |
 | 7 | You | PUPR with trend and confidence, Level, timing share, records, misses by cause, badges, Friends and World PUPR boards | — | `You`, `Trophies`, `Board`, merged |
 | 8 | Shot book | Basics always open; open shots with their badge tier; locked shots with trial-or-matches progress; "???" with a hint | Open a shot | `Shots` |
 | 9 | Shot detail | Your character playing the shot at 1× or ¼×; used, PERFECT, landed; badge tiers (looks only) | Trial, or Practise | `ShotDetail`, `Drill` |
@@ -74,7 +74,8 @@ Parked artboards, not in the small game: `Train`, `Compete`, `Profile`, `Courts`
   the Court; the board shows the current reign and your best.
 - **No waiting.** A game you are not in gets a score drawn from the players' ratings and shows
   on the board.
-- **Rec court:** the Casual assists are on and nothing counts. **Rated court:** Real speed,
+- **Rec court:** the Casual assists are on and nothing counts for PUPR (Level, records and
+  stats still move, as the north star's PUPR vs Level table says). **Rated court:** Real speed,
   counts for PUPR.
 - **The short game:** to 7, with side-out or rally scoring; Stage 2's test decides which.
 - **Private game:** your own four, difficulty and a full game to 11, one tap further. This is
@@ -163,7 +164,8 @@ title art, 30 fps menu cap).
      current build.
    - Rating name: PUPR is kept (decided 2026-11-27) as the game's own rating of play in this
      game. Search the USPTO and IPOPHL registers before its first public use. Beta 1 shows no
-     rating, so nothing depends on it yet.
+     rating, but from Stage 3 the menu's top bar, the court board and matchup (Rec courts too)
+     and the result show it, so the search is due before a Stage 3 build reaches outside testers.
    - Check what TestFlight needs for outside testers (beta review, a contact email, a privacy
      policy link).
    - Check whether photo mode's hide button already gives a clean view for screen recording.
@@ -234,6 +236,31 @@ Built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 2). What the code showed
 - **Result card:** a full-screen picture made for a screenshot (score, who you played, the
   logo, and the rating once placement is done). It needs no plugin.
 - Level; the top bar; You.
+
+Built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 3). What the code showed:
+
+- Saving: Stage 1 already kept file sharing to the "iPhone Beta" preset; Stage 3 locks it with
+  `tools/export_presets_test.gd`. Game Center and iCloud go through one interface
+  (`scripts/save/cloud_save.gd`, singleton `PixelCloud`) with a local stand-in; the plugin,
+  entitlements and Apple setup are a person's work, so "progress survives a reinstall" waits for
+  them. Headless runs no longer write the developer's real play log.
+- The court board as home is built behind `interface.court_home` (off): Stage 2 could not judge
+  partner quality, so it stays off until testers have played both entries.
+- AI skill per player is built behind `gameplay.ai_skill_per_player` (off; a Rated court turns
+  it on for its own games). Defaults and split-with-equal-levels benches are IDENTICAL to the
+  base. The Rated court's pins are one const (`scripts/open_play/court_mode.gd` `RATED_PINS`);
+  a Rec game clears them, so the split in Rec comes only from the player's saved setting.
+  `gameplay.reaction_button` is read by no code: the Reaction button idles from the timing help
+  level, so pinning that key does nothing by itself.
+- The regulars' ratings by AI level cannot be measured by the all-AI bench: Easy against
+  Medium or Hard is about a 4-point gap on the fit's scale, outside 2.0-8.0, and Medium and Hard
+  were not told apart. The ratings are placeholders by level (2.5 / 3.0 / 3.5), a product
+  choice; a measurement needs its own schedule (Medium pairs against Hard pairs) and more seeds.
+- The touch stamp fix (Stage 2's found bug) is behind `gameplay.touch_stamp_fix` (off). It is
+  not stamp-only: the touch also counts as a shot for the AI's tactics, so it changes AI play
+  and needs its own bench before it defaults on.
+- The result shows the longest rally as a line; Watch / Save wait for photo history to keep a
+  game's longest rally. Private games keep today's Rematch panel; their Level and records save.
 
 ### Stage 4: Reasons to return
 

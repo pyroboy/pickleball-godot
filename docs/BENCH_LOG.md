@@ -2711,3 +2711,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: Pass, swarm/integration with s3-home merged loads the match and plays 20 s with 0 script errors (interface.court_home at its default, off); points, rally and serves match s3w2_load exactly. Compile check only: no pose_diff (the reference is a 60 s run). Stop here: one deterministic seed answers it.
+
+## 2026-11-27 06:20 · s3_final · bench
+- Objective: Stage 3 on integration: does the game with every new switch off play exactly as the base?
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm (1800 of 1800 ticks), 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: swarm/integration at fe52560 with all seven Stage 3 packages merged and every new switch at its default (gameplay.ai_skill_per_player off, gameplay.touch_stamp_fix off, gameplay.assist_level 0, interface.court_home off, Rec court) plays exactly as the base. Budget: scoped tick 2.68 ms (budget 3, OK), worst tick mean 7.2 / p90 8.5 ms (over 6 ms, as on the base). Serial run under the team lock. Stop here: one deterministic seed answers it; no bisect needed.

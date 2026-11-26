@@ -86,3 +86,59 @@ One line per choice made where the plan was silent, with its reason.
 - Stage 2 verifier: plan corrections from s2-checks and s2-round-robin, and the Real speed and swap results, are written into Stage 2 of `docs/GAME_INTERFACE_UPDATE.md`; the code-level corrections of s2-match-core and s2-open-play-screens stay in their notes. Reason: only those two proved the plan's own text wrong; the others corrected package briefs.
 - Stage 2 verifier: the misattributed point stamp found by s2-checks is reported, not fixed. Reason: it changes what a player sees in play, so it needs its own gameplay package with a bench.
 - Lead, before Stage 3: the court board becomes the home screen only behind a switch that is off by default; the Beta 1 menu stays the entry. Reason: Stage 2's line-up check passed, but partner quality could not be judged by either harness, and the plan makes home conditional on both.
+
+## Stage 3
+
+- s3-progress-model: the rating shows two decimals. Reason: one game moves it by hundredths; one decimal would hide it.
+- s3-progress-model: provisional until 20 rated games (`SETTLE_GAMES`), settling by game count. Reason: "well over a dozen" for a doubles player with a drawn partner, and a game count is the gate's plain number.
+- s3-progress-model: your team's rating is the mean of you and your partner; singles use your own. Reason: partners are drawn, so the expected result must include them.
+- s3-progress-model: Elo scale 2.0, K 0.60 falling to 0.12 over 20 games, margin weight 0.25. Reason: a 1.0 gap expects 0.76 (the court's draw feel), placement moves about a point, the result matters far more than the score.
+- s3-progress-model: confidence = 1 - exp(-3 g / 20), from the game count only. Reason: nothing reads the clock; 0.95 at settle.
+- s3-progress-model: Level 200 + 50 per level, 40 XP a game + 4 a point + 20 a win. Reason: level 2 after about three games, level 8 after about 40.
+- s3-progress-model: a rated game left early is a rated loss with no Level XP; a Rec game left early counts for nothing. Reason: leaving must not dodge a loss.
+- s3-progress-model: on Rec, Level, records and stats move, the rating does not. Reason: the north star's PUPR vs Level table (plan corrected).
+- s3-progress-model: a record is "broken" only when an earlier non-zero record is beaten. Reason: a first game breaks nothing.
+- s3-progress-model: takeaway causes need one miss, timing lines four reads; LONG / WIDE / JUST fold into OUT; ties in the cause order. Reason: a line must rest on something the player saw.
+- s3-progress-model: the brand scan matches the name case-sensitively in string literals and also scans scenes. Reason: file paths like `pupr.gd` are not the shown name.
+- s3-progress-model: PROVISIONAL is a blue word and the mascot slot an empty framed square. Reason: colour never carries a meaning alone; the mascot is the developer's call.
+- s3-saving: data stored through `JSON.from_native`. Reason: exact types back (ints, floats, vectors); a hand edit is still caught by the checksum.
+- s3-saving: saved time, build and version sit outside the checksum. Reason: they describe the copy, not the progress.
+- s3-saving: `write` reads the tmp file back before the rename. Reason: a full phone can leave a short file without an error.
+- s3-saving: after a backup or cloud restore the main file is rewritten at once. Reason: otherwise every launch logs another restore.
+- s3-saving: the migration saves twice, and profile.cfg is migrated again when both profile.json copies are bad (`from: "profile_cfg"`). Reason: a migrated tester who never saves again would otherwise lose the founder record to one hand edit.
+- s3-saving: headless runs on the real `user://` write nothing. Reason: every agent's smoke check was writing the developer's real play log.
+- s3-saving: one plugin singleton, `PixelCloud`, for Game Center and iCloud, and `pull()` answers from the plugin's cache. Reason: one binding on the native side; the title loads the profile synchronously.
+- s3-match-core: the Rated court pins the split on, Real speed, timing help Normal, Reaction button off, movement guide, execution help, stamina tips and the focus preview off, AI reaction delay 0. Reason: no slow motion and the same help for every rated player; a slowed AI would be a hidden help.
+- s3-match-core: timing vibration, stamina bars and focus display keys are not pinned; difficulty is only the fallback level. Reason: display only, no help.
+- s3-match-core: a lineup entry without a level follows the AI difficulty live. Reason: "missing = difficulty" stays true after a change.
+- s3-match-core: with the split on, the practice launcher's own brain levels reach game.gd. Reason: that is the brain's own level; off, nothing changes.
+- s3-match-core: the touch fix records only touches the ball registered, and also counts them as shots. Reason: the point stamp must agree with the shot count; behind its switch, default off.
+- s3-match-core: `CourtMode.clear()` removes only the court's own keys, and `set_value` on an overridden key emits the value in effect. Reason: other overrides are not the court's; listeners must never apply a value not in effect.
+- s3-match-core: the RATED tag is 27 canvas units at every scale. Reason: the portrait canvas stays 720 wide, so 27 units is 14 pt on a 375 pt phone.
+- s3-match-core: the MatchStats hook is skipped under autoplay and when Pose Studio opened from the title. Reason: the bench must not change and that match is not played.
+- s3-result: misses are only your own unforced / forced error endings; faults, body hits and uncovered balls are not. Reason: the takeaway names stroke causes.
+- s3-result: with every seat AI, "you" is player_left. Reason: that is the human seat.
+- s3-result: a Restart of a rated game that had served counts as leaving early. Reason: otherwise a restart dodges a rated loss.
+- s3-result: match minutes are wall time, pauses included. Reason: no `_process` to count play time; a log figure only.
+- s3-result: the result names the placement game just played. Reason: the result is about this game.
+- s3-result: the card shows the badge whenever placement is done, the RATED tag only when this game counted. Reason: the plan's "the rating once placement is done".
+- s3-result: the result has no Back button; Court board is its way out. Reason: one main action, options above it.
+- s3-result: buttons work during the reveal and a tap elsewhere shows all. Reason: never make a returning player wait.
+- s3-result: private games keep today's Rematch panel; their Level and records save. Reason: the result screen belongs to the court loop.
+- s3-result: open play takes the saved outcome only when it was made on the same physics frame as this game's end. Reason: OpenPlay connects before MatchStats, so the frame stamp ties the outcome to the game.
+- s3-you-screen: the top bar builds its own compact rating look from `RatingBrand` words. Reason: the badge has no compact form that fits a 112-unit bar.
+- s3-you-screen: the card has two lines (You, Level and bar; then the rating). Reason: one line does not fit 375 pt beside Settings once PROVISIONAL shows.
+- s3-you-screen: You's Back is full width and quiet blue. Reason: it is the screen's only action but not a main one.
+- s3-you-screen: confidence words none yet / low / growing / good / high. Reason: the plain word for each band of `Pupr.confidence`.
+- s3-you-screen: the trend is hidden during placement; records and misses show empty states, not rows of zeros. Reason: a trend would reveal the hidden rating; rule 6.
+- s3-regular-levels: first (and only) batch = games 4-6, fit per level. Reason: only they carry a level gap; games 1-3 are level-equal and deterministic, so no further run could change the decision.
+- s3-regular-levels: the planned decision rule kept after seeing the data; placeholders 2.5 / 3.0 / 3.5 marked `placeholder: true`. Reason: no moving goalposts; half a point a level around 3.0, in the measured order.
+- s3-regular-levels: LEVELS runs log as `rrl_g<N>`. Reason: the Stage 2 style fit stays reproducible.
+- s3-home: the menu's top bar shows the player card only. Reason: the menu already has a Settings row.
+- s3-home: the beta menu now scrolls a little at 667 pt; the bar and PLAY DOUBLES stay visible at scroll 0. Reason: shrinking art or buttons would break Stage 1's checked layout.
+- s3-home: You and Settings open as children of the board, on the title and in the match. Reason: one code path, Back returns to the board, `open_play_match.gd` untouched.
+- s3-home: the Rec / Rated switch is on the board whether or not court home is on, default Rec, remembered in the profile. Reason: Rec is today's open play.
+- s3-home: the switch says Rec / Rated in the pixel font with the meaning on one line below. Reason: the full words do not fit half a row; words, not colour alone, carry the state.
+- s3-home: your own row is added to WHO IS HERE; TODAY counts every mode's finished games. Reason: you are on the court too; the day is the player's, quits do not count.
+- s3-home: the board re-reads AI level and match format after its own Settings closes. Reason: found in review; the board contradicted the game it started.
+- Stage 3 verifier: the plan's Rec "nothing counts", best rally Watch / Save and Stage 1 "Beta 1 shows no rating" lines are corrected in `docs/GAME_INTERFACE_UPDATE.md`, with a "Built" block under Stage 3; code-level corrections stay in the package notes. Reason: only those proved the plan's own text wrong.

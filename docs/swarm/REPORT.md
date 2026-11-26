@@ -160,3 +160,108 @@ Verified on `swarm/integration` at `6dfca9b` plus this verifier's commit, with a
   player (6 / 3 / 2 of 11 points in the human-seat runs). Details in `docs/swarm/packages/s2-checks.md`.
 - Small leftover: leaving the game after open play prints one more "resource still in use" at exit (the
   session court's script held by `open_play_court.session`); harmless.
+
+## Stage 3
+
+Verified on `swarm/integration` at `fe52560` plus this verifier's commit, with all seven packages merged
+(`s3-progress-model`, `s3-saving`, `s3-match-core`, `s3-result`, `s3-you-screen`, `s3-regular-levels`,
+`s3-home`); every package branch is fully merged (0 commits ahead). Package notes:
+`docs/swarm/packages/s3-*.md`. Every new switch is off by default and the defaults bench is IDENTICAL.
+
+### What was built, by plan item
+
+1. **Saving first.** `scripts/save/save_store.gd`: an envelope with format, version, build, saved time and a
+   SHA-256 checksum of the data; writes go to `.tmp`, are read back, the good main becomes `.bak`, then the
+   rename; a main that fails parse or checksum is kept as `.bad` and the backup is read; a newer version is
+   read but never saved over; `pick_copy` settles two copies (more games, then newer). `scripts/player_profile.gd`
+   now saves `profile.json` (format 2) through it, migrates the Stage 1 `profile.cfg` once (and again if both
+   copies are ever bad), restores main -> backup -> verified cloud copy with a `save_restored` play-log line,
+   and keeps every Stage 1 function. `--profile-root` / `PIXEL_PROFILE_ROOT` move the save for windowed runs;
+   headless runs no longer write the real `user://`. Game Center and iCloud: `scripts/save/cloud_save.gd`
+   (`backend()`: none / standin / ios_plugin through one `PixelCloud` singleton; push, pull, scores,
+   achievements; no network) with a local stand-in; the plugin itself is hand-off. File sharing stays on the
+   "iPhone Beta" preset only, locked by `tools/export_presets_test.gd`; `entitlements/game_center` is still
+   false in both presets. Send report also packs profile.json and its .bak / .bad. Tests: `save_store_tests`
+   (83), `player_profile_tests` (42), `export_presets_test` (7), `beta_report_test` (70).
+2. **Court board as home.** Behind `interface.court_home` (off; Settings > Beta debug > "Court board as home
+   (test)"): on, every new title opens the board (after the first-launch question), the board's Back reads
+   "Menu", Leave court returns to the board. Off: today's menu. Test: `court_home_test` (212).
+3. **AI skill per player.** Behind `gameplay.ai_skill_per_player` (off), split from your own timing help
+   (`gameplay.assist_level`: 0 follow AI difficulty = today, 1 Wide, 2 Normal, 3 Tight; Settings > Gameplay
+   "Your timing help"). game.gd routes AI timing sigma, dink margin, loose spread, execution and shot velocity
+   through `ai_level_for(actor)` and the human's timing window, PERFECT flash, Reaction button and stamina
+   through `assist_level()`; off, every expression is today's. Lineups carry a per-regular `level` and `rated`.
+   Rec / Rated court rules: `scripts/open_play/court_mode.gd` `RATED_PINS` as session overrides
+   (`Settings.set_session_override`, memory only), shown in Settings as "Set by the Rated court". RATED tag in
+   the HUD (`hud.set_rated_tag`). The regulars play at their own levels (`data/open_play/regulars.json`: Pia,
+   Rafa Easy; Lito, June Medium; Dex, Mara Hard) with placeholder ratings 2.5 / 3.0 / 3.5 from the
+   `LEVELS=1` round robin (`tools/round_robin.sh`, `tools/round_robin_fit.py --levels`). Stage 2's found bug,
+   the point stamp after a paddle touch, is fixed behind `gameplay.touch_stamp_fix` (off). Tests:
+   `ai_skill_tests` (62, child 23), `rated_tag_test` (19), `settings_keys_test` (159), `open_play_tests` (44).
+4. **Result screen and PUPR.** `scripts/progress/pupr.gd` (Elo-style, 2.0-8.0, start 3.0, five placement games
+   shown as "Placement game n of 5", provisional until 20 rated games, confidence from the game count, no clock),
+   `level.gd`, `takeaway.gd` (one own-miss cause or timing line; never forced, partner or luck),
+   `progress_book.gd` (versioned progress, records, misses, timing share, migrate). The name lives only in
+   `scripts/progress/rating_brand.gd` (`NAME`, `TAGLINE` "The Pixel Pickleball rating system");
+   `tools/rating_brand_test.gd` scans every script, scene and data file and the app title, iOS name, presets
+   and icon path. `scripts/ui/rating_badge.gd`: gold frame, the name in the pixel font, an empty `MascotSlot`
+   for the mascot art (hand-off). `scripts/progress/match_stats.gd` (signal-driven) builds each match's
+   summary and `progress_service.gd` saves it (one `progress` play-log line); a rated game left early is a
+   loss. `scripts/ui/result_screen.gd`: win / loss, score, who you played, RATED / REC tag, then in 0.4 s steps
+   (pausable tween, a tap shows all) the rating or placement line, the Level bar, ONE THING, longest rally;
+   ONE MORE docked, Court board and Result card above it; open play shows it after every game.
+   Tests: `progress_model_tests` (52), `rating_brand_test` (16), `match_stats_tests` (35),
+   `result_screen_test` (96), `open_play_screens_test` (322).
+5. **Result card.** `scripts/ui/result_card.gd`: a 9:16 picture inside the safe area with the logo, WON /
+   LOST, the score, RATED tag when it counted, both pairs, the badge once placement is done, the date and a
+   fading "Take a screenshot · tap to close". No plugin. Tested in `result_screen_test` (688x1223 frame).
+6. **Level, top bar, You.** `scripts/ui/top_bar.gd`: one PlayerCard button (You, Level n and bar, the rating
+   or Unrated, PROVISIONAL) and Settings; on the menu it shows the card only, on the board card + Settings.
+   `scripts/ui/you_screen.gd`: rating badge with placement, confidence and trend steps; Level; timing share;
+   records; misses by cause; badges and Friends / World boards as designed empty states (Stage 4 / 5). The
+   board gained the Rec / Rated switch, RATED tags on the board and matchup ("Rating at stake"), ratings on
+   every row and a TODAY card. Tests: `you_screen_test` (537), `court_home_test` (212), `title_screen_test`
+   (371), `open_play_screens_test` (322).
+
+### Checks (stage verifier, on the merged tree)
+
+| Check | Result |
+|---|---|
+| Smoke `--headless --quit-after 600` | baseline only: `ERROR: 2 resources still in use at exit` |
+| Smoke with `-- --mobile-runtime --beta` | baseline only |
+| `tools/*_tests.gd` and the logic `*_test.gd`, each with its own Run line | all exit 0, 0 failed, except the baseline `human_shot_choice_tests` (9 checks, 1 FAIL "tap/hold boundary at 0.18 s of a 0.45 s charge"); `autopose_handles_tests` 54/0 with its baseline `studio_viewport.gd:646` script error (two lines). ai_skill 62/0 (`--fixed-fps 60 -- --mobile-runtime --pin-settings`, child 23/0), backhand_serve 25, bert 29, body_hit_fx 16, digital_scoreboard 7, export_presets 7/7, fault 62 (1 known gap), flight 22, match_format 83/83, match_stats 35, open_play 44, pair_positioning 25, phone_shot_panel 24, player_profile 42/42, progress_model 52, rating_brand 16, real_speed 52/52, rule 22, save_store 83/83, settings_keys 159 (`-- --mobile-runtime`), shot_style 2834 |
+| Screen tests with `--fixed-fps 60 -- --mobile-runtime` | all exit 0, 0 failed: beta_report 70, controls_lesson 137, court_home 212, hud_guide 81, lineup_swap 69/69, open_play_screens 322, pause_menu 153, photo_clean_view 51, rated_tag 19, result_screen 96, title_screen 371, wall_drill exit 0, you_screen 537 (beta_report's "SCRIPT ERROR" hit is a PASS label; result, you, open play and wall drill print the known ObjectDB leak warning from the UI tap sound) |
+| `title_screen_test`, `beta_report_test` with `-- --mobile-runtime --beta` | both exit 0, 371 and 70 checks, 0 failed |
+| New screens at 720x1280 and 375x667 (court_home, result_screen, you_screen, open_play_screens, rated_tag, title_screen) | every action inside the viewport and safe area; smallest target 45.8 pt (ONE MORE and PLAY 54.2 pt); smallest body text 14.1 pt; the pixel font on headings, buttons and the rating's name only |
+| Windowed run (`PIXEL_PROFILE_ROOT=user://swarm_test/windowed/ tools/run_mac.sh`, 25 s, `tools/game_errors.sh`) | no errors; the one known benign warning (title menu ball camera interpolated outside physics). `proc.title_screen` 0.00 ms avg |
+| Defaults bench `s3_final` (seed 1, 60 s, Easy, serial, under the lock) + `pose_diff` vs `swarm_base` | IDENTICAL within 1.00 mm (1800 of 1800 ticks); points 3, serves 4, rally 7.0 s, 0 script errors. Scoped tick 2.68 ms (budget 3, OK); worst tick mean 7.2 / p90 8.5 ms (over 6 ms, as on the base). No bisect needed |
+| Switch-on benches (packages) | `s3core_split_same` (split on, all levels 0): IDENTICAL. `s3core_split_mixed` (split on, team B Hard): rally 15.6 s vs 7.0, points 2 vs 3, team B PERFECT 10/17 vs 4/12, mistimed > 0.3 s 1/17 vs 7/12, 0 faults. `s3core_touch_false / _true` (scripted human seat, 180 s): off 2 of 10 stamps blamed the winning team, on 0 of 9; runs diverge from rally 3 (the touch counts as a shot). LEVELS round robin `rrl_g4..6`: the higher-level team won 11 of 13 rallies, levels 1 and 2 not told apart. `s3saving_off`, `s3savingfix_off`, `s3levels_off`, `s3core_off`: IDENTICAL. Scoped tick 2.64-2.68 ms throughout, no budget rise |
+| Hard limits across `git diff swarm/stage-2..HEAD` (82 files: scripts, tools, data, docs) | no network calls (no HTTP / socket / shell_open / URL; the cloud interface is a no-op without the plugin, the stand-in writes a local file); no `print` in game scripts (prints only in tools); nothing under BodyPivot; no new `_process` / `_physics_process`: MatchStats, result screen, card, top bar, You and the board are signal-driven, the reveal and hint fades are node-bound tweens and the result delay a pausable SceneTreeTimer, so nothing ticks while paused; one `PROCESS_MODE_ALWAYS` on the Settings panel the board opens (the same as the title's settings overlay); no purchase code (none exists yet; Stage 5); no file outside the repository in the diff. Tests write only under `user://swarm_test/` and remove it |
+
+### Not checked
+
+- Anything on a phone: the real safe area of the top bar, board, result, card and You (headless the full
+  screen is safe); the result card as a real iOS screenshot; whether a tap on the result or card reaches the
+  touch controls under it; atomic rename and the Files-app view on iOS.
+- Game Center, iCloud and a reinstall: no plugin exists; only the interface's "absent" path and the stand-in run.
+  The Stage 3 gate "progress survives a reinstall" is not met until the plugin ships (hand-off).
+- A person playing: a rated game in the human seat (the screens tests play all four seats as AI, so "you" is
+  player_left), the timing help levels' feel, how many rated games placement takes to settle, whether the
+  board as home reads better than the menu.
+- A private game played to its end in the real scene (MatchStats records it in the fake-game test only).
+- Run-to-run spread of the human-seat touch-stamp runs (one seed each; wall-time aim focus).
+- The s3-saving agent's first smoke (before its headless guard) migrated this Mac's real profile.cfg into a
+  real profile.json, which it deleted; profile.cfg was never touched. One `session` line from that smoke may
+  sit in the real play_log.jsonl, as from earlier agents' smokes.
+
+### NOT DONE
+
+- Nothing in Stage 3 is silently missing. What only a person can do is in `HANDOFF.md`: the Game Center /
+  iCloud plugin, entitlements and Apple setup (and with them the reinstall gate), the mascot art, the
+  trademark search.
+- Not built, plan corrected: the result's best rally Watch / Save (`photo_history.gd` keeps only the last
+  rally); the result shows "Longest rally: N shots".
+- Not built by design: private games keep today's Rematch panel rather than the result screen (their Level
+  and records still save).
+- Measured, not settled: the regulars' ratings by level are placeholders (2.5 / 3.0 / 3.5); the all-AI bench
+  cannot measure ratings across AI levels within the bench limits.
