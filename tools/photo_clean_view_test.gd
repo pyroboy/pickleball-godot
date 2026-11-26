@@ -275,7 +275,9 @@ func _tick(delta: float) -> void:
 					_game._perform_serve(0.6)
 				return
 			_restore_prompt()
-			if _rally_path == "": print("  NOTE no rally recorded in %.0f s: replay checks skipped" % RALLY_WAIT_SECONDS)
+			# A rally can be recorded headless, so not getting one is a failure, not a skip:
+			# Stage 5's replay view depends on the replay half of this test.
+			_check(_rally_path != "" and FileAccess.file_exists(_rally_path), "a rally was recorded and written within %.0f s (%s)" % [RALLY_WAIT_SECONDS, _rally_path])
 			_pc().open(); _wait = 0.3
 		2:
 			_check(paused and _menu() != null, "pause opens")

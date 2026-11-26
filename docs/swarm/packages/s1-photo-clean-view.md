@@ -128,3 +128,18 @@ is a take with no panel at its start or end (auto-start hidden) and an upright c
 ## Outside my files
 
 - `docs/BENCH_LOG.md`: the s1pcv_off entry, appended by `tools/bench.sh`, verdict filled in.
+
+## Review fixes
+
+- Finding (should-fix, `tools/photo_clean_view_test.gd` step 1): real. When no rally was
+  recorded within 90 s the test printed a NOTE, skipped every replay check and still exited 0,
+  so the replay half (which Stage 5 depends on) could not fail. A rally records headless
+  (native recorder, about 5 s), so the fallback the brief allowed does not apply. Fixed: the
+  NOTE is now a `_check` "a rally was recorded and written within 90 s" that also checks the
+  file exists; a recording failure now fails the test (exit 1). The replay steps still jump
+  to the DONE checks after that failure so the rest of the run reports too.
+- Checks after the fix: the test `PHOTO CLEAN VIEW  51 checks, 0 failed`, exit 0 (rally 4.9 s,
+  native). Negative run (a throwaway copy with the wait cut to 0.1 s, deleted after):
+  `FAIL  a rally was recorded and written`, exit 1. Smoke: baseline line only.
+  `rule_tests`, `fault_tests`, `flight_tests`: exit 0. `pause_menu_test` (fixed-fps,
+  mobile-runtime): exit 0. No bench: only the test file changed, nothing the match loads.
