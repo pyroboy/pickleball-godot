@@ -112,3 +112,15 @@ From the worktree, `G` = the toolchain Godot, each with `< /dev/null`.
 
 - None. (`--import` also wrote .uid files for 35 untracked scripts and shaders that are not mine; I
   deleted those generated files and committed only my own.)
+
+## Review fixes
+
+| Finding | Verdict | Fix |
+|---|---|---|
+| Blocking, `you_screen.gd` TrendSteps `_draw`: `floorf(top + (1 - frac) * h / px) * px` multiplies `top` by `px` | Real. At the 120-unit box (px 4, top 8, h 100) the highest tread sat at 32 and the lowest at 132, past the 116 baseline and over the TrendWords label | The tread maths moved into two static helpers on `TrendSteps`, `step_px(height)` and `tread_ys(values, height)`, now `top + floorf((1 - frac) * h / px) * px`; `_draw` uses them. At 120: highest 8, lowest 108 (ends at 112, above the baseline row 116-120) |
+| Should-fix, `you_screen_test.gd`: the trend check only tested node size and value count | Real (it passed with the overflow) | The test calls the same helpers: for every tread `y >= 0` and `y + px <= height - px` (above the baseline), on the live Trend node at all three sizes, plus a full-range 7-value trend at heights 36-240 and the exact 8 / <= 112 positions at 120; also checks the Trend box ends above TrendWords |
+
+Rerun after the fix, from the worktree: smoke exactly the baseline line; `you_screen_test` **537 checks,
+0 failed** (was 523; 14 new); `rating_brand_test` 16/0; `progress_model_tests` 52/0; `rule_tests`
+22/0; `fault_tests` 62/0 (1 known gap); `flight_tests` 22/0; `pause_menu_test` 151/0. No bench: only
+`you_screen.gd` and its test changed, and nothing the match loads references them.

@@ -302,6 +302,11 @@ func _you_case(state: String, size: Vector2i) -> void:
 			var trend: Control = _find(you, "Trend")
 			_check(trend != null and trend.size.x > 100 and trend.size.y > 30 and (trend.values as Array).size() == (v.trend as Array).size(),
 				"%s trend drawn (%d steps)" % [tag, (v.trend as Array).size()])
+			if trend != null:
+				_check(_treads_inside(trend.values, trend.size.y), "%s treads inside the box, above the baseline (h %.0f)" % [tag, trend.size.y])
+				var words_l: Control = _find(you, "TrendWords")
+				if words_l != null:
+					_check(trend.get_global_rect().end.y <= words_l.get_global_rect().position.y + 0.5, "%s trend box ends above its words" % tag)
 			_check(_find(you, "TrendWords") != null, "%s trend in words too" % tag)
 			var tl: Label = _find(you, "TimingLine")
 			_check(tl != null and tl.text == YouScreen.WORDS.timing_line % roundi(float(v.timing_share) * 100.0), "%s '%s'" % [tag, tl.text if tl else ""])
@@ -327,8 +332,24 @@ func _you_case(state: String, size: Vector2i) -> void:
 	_check(closed[0] == 1 and not is_instance_valid(you), "%s %s closes once and frees" % [tag, "Back tap" if size.x != 375 else "_on_close"])
 
 
+## Every tread (same maths as TrendSteps._draw) starts at y >= 0 and ends above the baseline row.
+func _treads_inside(vals: Array, height: float) -> bool:
+	var px: float = YouScreen.TrendSteps.step_px(height)
+	var ys: Array = YouScreen.TrendSteps.tread_ys(vals, height)
+	if ys.size() != vals.size(): return false
+	for y in ys:
+		if float(y) < 0.0 or float(y) + px > height - px: return false
+	return true
+
+
 func _run() -> void:
 	await _wait(2)
+	# The trend's treads stay in their box at any height, for a trend that spans its full range.
+	var spread := [1.2, 3.8, 2.0, 5.5, 4.1, 1.0, 6.0]
+	for hgt in [36.0, 60.0, 90.0, 120.0, 121.0, 150.0, 240.0]:
+		_check(_treads_inside(spread, hgt), "treads inside a %.0f-unit trend box: %s" % [hgt, YouScreen.TrendSteps.tread_ys(spread, hgt)])
+	var ys120: Array = YouScreen.TrendSteps.tread_ys(spread, 120.0)
+	_check(is_equal_approx(float(ys120.min()), 8.0) and float(ys120.max()) <= 112.0, "highest tread at 8, lowest above the baseline at 120: %s" % [ys120])
 	var real_root := PlayerProfile.root
 	_check(not FileAccess.get_file_as_string("res://scripts/ui/top_bar.gd").contains(Brand.NAME)
 		and not FileAccess.get_file_as_string("res://scripts/ui/you_screen.gd").contains(Brand.NAME),

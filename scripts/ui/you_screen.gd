@@ -408,22 +408,37 @@ class TrendSteps extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		resized.connect(queue_redraw)
 
-	func _draw() -> void:
-		if values.size() < 2: return
+	## Pixel size of one step for a control this tall.
+	static func step_px(height: float) -> float:
+		return maxf(2.0, floorf(height / 30.0))
+
+	## Top y of each tread, snapped to whole pixel steps: the highest value sits at 2 px,
+	## the lowest stays above the baseline (last px row). Shared with the test.
+	static func tread_ys(vals: Array, height: float) -> Array:
+		var out: Array = []
+		if vals.size() < 2: return out
 		var lo := INF
 		var hi := -INF
-		for v in values:
+		for v in vals:
 			lo = minf(lo, float(v))
 			hi = maxf(hi, float(v))
 		var span := maxf(hi - lo, 0.1)
-		var px := maxf(2.0, floorf(size.y / 30.0))
+		var px := step_px(height)
 		var top := px * 2.0
-		var h := size.y - px * 5.0
+		var h := maxf(0.0, height - px * 5.0)
+		for v in vals:
+			out.append(top + floorf((1.0 - (float(v) - lo) / span) * h / px) * px)
+		return out
+
+	func _draw() -> void:
+		if values.size() < 2: return
+		var px := step_px(size.y)
+		var ys := tread_ys(values, size.y)
 		var step_w := floorf(size.x / float(values.size()))
 		draw_rect(Rect2(0, size.y - px, size.x, px), Color(UiTheme.BORDER, 0.8))
 		var prev_y := -1.0
 		for i in values.size():
-			var y := floorf(top + (1.0 - (float(values[i]) - lo) / span) * h / px) * px
+			var y: float = ys[i]
 			var x := float(i) * step_w
 			if prev_y >= 0.0 and prev_y != y:
 				draw_rect(Rect2(x, minf(prev_y, y), px, absf(prev_y - y) + px), UiTheme.GOLD)
