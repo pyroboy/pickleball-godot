@@ -2704,3 +2704,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: Pass, swarm/integration with s3-result, s3-you-screen and s3-regular-levels merged loads the match and plays 20 s with 0 script errors (all switches at their defaults); points, rally and serves match s3w1_load exactly. Compile check only: no pose_diff (the reference is a 60 s run). Stop here: one deterministic seed answers it.
+
+## 2026-11-27 06:19 · s3w3_load · bench
+- Objective: compile check after merging Stage 3 wave 3
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: Pass, swarm/integration with s3-home merged loads the match and plays 20 s with 0 script errors (interface.court_home at its default, off); points, rally and serves match s3w2_load exactly. Compile check only: no pose_diff (the reference is a 60 s run). Stop here: one deterministic seed answers it.
