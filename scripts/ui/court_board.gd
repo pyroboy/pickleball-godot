@@ -3,14 +3,20 @@ extends Control
 ## AI level, rule and format; who is here (six AI regulars); the paddle rack in order; who is on
 ## court; the last results of games you sat out; this game's result on top after your game.
 ## Main action PLAY (paddle in) docked at the bottom in thumb reach, a quiet Back / Leave court
-## beside it. No rating is shown this stage.
+## beside it. Stage 3 (s3-home): the top bar (player card -> You, Settings) at the top of the
+## safe area, a RATED tag on the header while the court is Rated, the regulars' rating beside
+## their style (and yours, or Unrated, on the YOU row), a TODAY card (games and wins today from
+## the play log) and the Rec / Rated switch above PLAY, remembered in the profile
+## ("open_play_rated") and applied with court.set_rated() before every draw. The rating's name
+## and tags come only from scripts/progress/rating_brand.gd. You and Settings open on the board
+## itself (its own child), so they work the same on the title and in the match.
 ##
 ## Used in two places: inside the title's `_overlay` (a child of the title Control) and on a
 ## CanvasLayer in the match (scripts/open_play/open_play_match.gd). Event-driven: no _process.
 ## Owner contract: `setup(court, options)` then add to the tree; signals `play_pressed` and
 ## `back_requested` (Back button, or `_on_close()` from the PauseController on the title).
 ## options: {"level": String, "format": int (MatchFormat id), "latest": result Dictionary or {},
-## "leave_caption": String}.
+## "leave_caption": String, "top_bar": bool (default true)}.
 
 signal play_pressed
 signal back_requested
@@ -18,16 +24,43 @@ signal back_requested
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const MatchFormat = preload("res://scripts/match_format.gd")
+const PlayerProfile = preload("res://scripts/player_profile.gd")
+const ProgressBook = preload("res://scripts/progress/progress_book.gd")
+const Brand = preload("res://scripts/progress/rating_brand.gd")
+const RatingBadge = preload("res://scripts/ui/rating_badge.gd")
+## Loaded at use time: the top bar and You preload this file (a preload here would be a cycle);
+## the settings panel names the Settings autoload, which a tool script's preload cannot see.
+const SETTINGS_PANEL_PATH := "res://scripts/ui/settings_panel.gd"
+const TOP_BAR_PATH := "res://scripts/ui/top_bar.gd"
+const YOU_SCREEN_PATH := "res://scripts/ui/you_screen.gd"
 const CARDS_META := "res://assets/pixel_cards/cards_meta.json"
 const YOU := "you"
+## The profile key that remembers the Rec / Rated switch.
+const RATED_KEY := "open_play_rated"
 
 ## Every word the board shows, in one place.
 const WORDS := {
 	"title": "OPEN PLAY",
 	"court_line": "%s · AI level %s",
+	"court_line_rated": "%s · Each regular plays at their own level",
 	"rule_line": "%s · %s, win by 2",
 	"here": "WHO IS HERE",
 	"here_note": "Six regulars, all AI, all at the same level. Their styles differ.",
+	"here_note_rated": "Six regulars, all AI, each at their own level. Their styles differ.",
+	"you_style": "Your own shots",
+	"style_rating": "%s · %s",
+	"rating": "%s %s",
+	"today": "TODAY",
+	"today_empty": "No games yet today",
+	"today_line": "%d %s · %d %s",
+	"game": "game",
+	"games": "games",
+	"win": "win",
+	"wins": "wins",
+	"rec": "Rec",
+	"rated": "Rated",
+	"rec_note": "Rec · nothing counts",
+	"rated_note": "Rated · Real speed, counts for %s",
 	"ai_tag": "AI",
 	"you_tag": "YOU",
 	"you": "You",
@@ -80,6 +113,14 @@ var _play: Button
 var _buttons: Array[Button] = []
 var _fit_pending := false
 var _busy := false
+var _top_bar: Control
+var _rated_tag: PanelContainer
+var _switch: VBoxContainer
+var _rec_button: Button
+var _rated_button: Button
+var _switch_note: Label
+var _rated := false
+var _sub: Node                       # You or Settings, opened on the board (one at a time)
 
 
 func setup(open_play_court: RefCounted, opts: Dictionary = {}) -> void:
@@ -100,12 +141,29 @@ func _ready() -> void:
 	add_child(_backdrop)
 	_column = VBoxContainer.new()
 	add_child(_column)
+	_rated = bool(PlayerProfile.get_value(RATED_KEY, false))
+	if court != null: court.set_rated(_rated)
+	if bool(options.get("top_bar", true)):
+		_top_bar = load(TOP_BAR_PATH).new()
+		_top_bar.name = "TopBar"
+		_top_bar.set_meta("own_sizes", true)
+		_top_bar.setup(you_view(), {"show_settings": true})
+		_top_bar.you_pressed.connect(open_you)
+		_top_bar.settings_pressed.connect(open_settings)
+		_column.add_child(_top_bar)
+	var header := HBoxContainer.new()
+	header.name = "Header"
+	_column.add_child(header)
 	_title = Label.new()
 	_title.text = WORDS.title
 	_title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	_title.set_meta("pixel_px", TITLE_PX)
 	UiTheme.use_pixel(_title, TITLE_PX)
-	_column.add_child(_title)
+	header.add_child(_title)
+	_rated_tag = chip(Brand.RATED_TAG, UiTheme.GOLD, UiTheme.GOLD)
+	_rated_tag.name = "RatedTag"
+	_rated_tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	header.add_child(_rated_tag)
 	_court_line = body_label("", UiTheme.INK)
 	_column.add_child(_court_line)
 	_rule_line = body_label("", UiTheme.BLUE)
@@ -117,6 +175,7 @@ func _ready() -> void:
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
+	_build_switch()
 	_dock = HBoxContainer.new()
 	_column.add_child(_dock)
 	_back = _add_button(str(options.get("leave_caption", WORDS.back)), _on_back_pressed, BUTTON_HEIGHT, QUIET_FONT_PX)
@@ -130,16 +189,74 @@ func _ready() -> void:
 	_play.grab_focus()
 
 
-func _add_button(caption: String, action: Callable, height: float, font_px: float) -> Button:
+func _add_button(caption: String, action: Callable, height: float, font_px: float, parent: Node = null) -> Button:
 	var button := Button.new()
 	button.text = caption
 	button.add_theme_font_override("font", UiTheme.pixel_font())
 	button.set_meta("height", height)
 	button.set_meta("font_px", font_px)
 	button.pressed.connect(action)
-	_dock.add_child(button)
+	(parent if parent != null else _dock).add_child(button)
 	_buttons.append(button)
 	return button
+
+
+## The Rec / Rated switch above PLAY: two segments, the chosen one filled; the line under it says
+## in words which court this is (colour never carries it alone).
+func _build_switch() -> void:
+	_switch = VBoxContainer.new()
+	_switch.name = "RatedSwitch"
+	_column.add_child(_switch)
+	var row := HBoxContainer.new()
+	row.name = "Segments"
+	_switch.add_child(row)
+	_rec_button = _add_button(WORDS.rec, func() -> void: set_rated(false), BUTTON_HEIGHT, QUIET_FONT_PX, row)
+	_rec_button.name = "Rec"
+	_rated_button = _add_button(WORDS.rated, func() -> void: set_rated(true), BUTTON_HEIGHT, QUIET_FONT_PX, row)
+	_rated_button.name = "Rated"
+	for b in [_rec_button, _rated_button]: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_switch_note = body_label("", UiTheme.INK)
+	_switch_note.name = "SwitchNote"
+	_switch.add_child(_switch_note)
+
+
+## Rec (false) or Rated (true): remembered in the profile, applied to the court now (the next
+## lineup carries it), and shown on the header, the switch and the header line.
+func set_rated(on: bool) -> void:
+	if _busy: return
+	_rated = on
+	if court != null: court.set_rated(on)
+	if bool(PlayerProfile.get_value(RATED_KEY, false)) != on: PlayerProfile.set_value(RATED_KEY, on)
+	_show_rated()
+
+
+func is_rated() -> bool:
+	return _rated
+
+
+func _show_rated() -> void:
+	if _switch == null: return
+	_rated_tag.visible = _rated
+	_switch_note.text = WORDS.rated_note % Brand.NAME if _rated else WORDS.rec_note
+	_switch_note.add_theme_color_override("font_color", UiTheme.GOLD if _rated else UiTheme.INK)
+	for pair in [[_rec_button, not _rated], [_rated_button, _rated]]:
+		var b: Button = pair[0]
+		if pair[1]: _fill_segment(b)
+		else: UiTheme.make_quiet(b, UiTheme.BLUE)
+	var data: Dictionary = court.board() if court != null else {}
+	var level: String = str(options.get("level", "Easy"))
+	_court_line.text = WORDS.court_line_rated % str(data.get("court", "")) if _rated else WORDS.court_line % [str(data.get("court", "")), level]
+	var note: Node = _body.find_child("HereNote", false, false)
+	if note is Label: (note as Label).text = WORDS.here_note_rated if _rated else WORDS.here_note
+
+
+## The chosen segment: a blue plate with dark ink (lime stays the main action's).
+static func _fill_segment(b: Button) -> void:
+	b.add_theme_stylebox_override("normal", UiTheme.button_style(UiTheme.BLUE))
+	b.add_theme_stylebox_override("hover", UiTheme.button_style(UiTheme.BLUE.lightened(0.1)))
+	b.add_theme_stylebox_override("pressed", UiTheme.button_style(UiTheme.BLUE.darkened(0.08), true))
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(state, UiTheme.PANEL)
 
 
 ## Rebuilds the sections from the court's board(). Called on setup and when shown again.
@@ -152,25 +269,92 @@ func refresh() -> void:
 		_body.remove_child(child)
 		child.queue_free()
 	var data: Dictionary = court.board() if court != null else {}
-	var level: String = str(options.get("level", "Easy"))
 	var fmt: int = int(options.get("format", MatchFormat.SIDEOUT_7))
-	_court_line.text = WORDS.court_line % [str(data.get("court", "")), level]
 	_rule_line.text = WORDS.rule_line % [str(data.get("rule", "")), MatchFormat.display_name(fmt)]
 	var names := names_by_id(data)
 	var latest: Dictionary = options.get("latest", {})
 	if not latest.is_empty(): _body.add_child(_your_game_card(latest, names))
+	_body.add_child(_today_card())
 	_build_here(data)
 	_build_rack(data, names)
 	_build_on_court(data, names)
 	_build_results(data, names)
+	if _top_bar != null: _top_bar.refresh()
+	_show_rated()
 	_queue_fit()
 
 
 func _build_here(data: Dictionary) -> void:
 	_body.add_child(heading(WORDS.here))
-	_body.add_child(body_label(WORDS.here_note, UiTheme.MUTED))
+	var note := body_label(WORDS.here_note, UiTheme.MUTED)
+	note.name = "HereNote"
+	_body.add_child(note)
+	_body.add_child(player_row(you_player(), "blue"))
 	for p in data.get("regulars", []):
-		_body.add_child(player_row(p, "blue"))
+		var row_p: Dictionary = p.duplicate()
+		row_p["rating_text"] = regular_rating_text(float(p.get("rating", 0.0)))
+		_body.add_child(player_row(row_p, "blue"))
+
+
+## TODAY: games and wins today (finished matches in the play log, today's local date), or the
+## designed empty state.
+func _today_card() -> Control:
+	var card := PanelContainer.new()
+	card.name = "Today"
+	var style := UiTheme.panel_style()
+	style.border_color = UiTheme.BLUE
+	style.border_width_left = 4
+	card.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	box.add_child(heading(WORDS.today))
+	var n := today_counts(PlayerProfile.read_play_log(), Time.get_date_string_from_system())
+	var line := body_label(today_text(n) if int(n.games) > 0 else WORDS.today_empty, UiTheme.INK if int(n.games) > 0 else UiTheme.MUTED)
+	line.name = "TodayLine"
+	box.add_child(line)
+	return card
+
+
+## {games, wins} today from play-log lines: event "match", ended "finished", date on `today`
+## ("YYYY-MM-DD", the local date; the log's date is local ISO).
+static func today_counts(log: Array, today: String) -> Dictionary:
+	var games := 0
+	var wins := 0
+	for e in log:
+		if not e is Dictionary: continue
+		if str(e.get("event", "")) != "match" or str(e.get("ended", "")) != "finished": continue
+		if not str(e.get("date", "")).begins_with(today): continue
+		games += 1
+		if str(e.get("result", "")) == "win": wins += 1
+	return {"games": games, "wins": wins}
+
+
+static func today_text(n: Dictionary) -> String:
+	var g := int(n.get("games", 0))
+	var w := int(n.get("wins", 0))
+	return WORDS.today_line % [g, WORDS.game if g == 1 else WORDS.games, w, WORDS.win if w == 1 else WORDS.wins]
+
+
+## "PUPR 3.00" for a regular (the name and the value from rating_brand.gd).
+static func regular_rating_text(rating: float) -> String:
+	return WORDS.rating % [Brand.NAME, Brand.value_text(rating)]
+
+
+## Your saved progress as ProgressBook's view (the empty view on a new player).
+static func you_view() -> Dictionary:
+	var progress: Dictionary = PlayerProfile.get_progress()
+	return ProgressBook.view(ProgressBook.empty() if progress.is_empty() else progress)
+
+
+## Your rating as a row shows it: "PUPR 3.47", or "Unrated" before placement is done.
+static func you_rating_text(view: Dictionary) -> String:
+	if bool(view.get("unrated", true)): return Brand.UNRATED
+	return WORDS.rating % [Brand.NAME, str(view.get("rating_text", Brand.value_text(float(view.get("rating", 0.0)))))]
+
+
+## The YOU row: no look yet (a YOU plate), your own shots, your rating or Unrated.
+static func you_player() -> Dictionary:
+	return {"id": YOU, "name": WORDS.you, "look": "", "style_name": WORDS.you_style, "rating_text": you_rating_text(you_view())}
 
 
 func _build_rack(data: Dictionary, names: Dictionary) -> void:
@@ -306,7 +490,8 @@ static func chip(text: String, edge: Color, ink: Color) -> PanelContainer:
 
 
 ## One player: look portrait (the head cell of the look's card atlas, team colour `team`
-## "blue" / "red"), name, style name, and an AI or YOU tag. p: {name, look, style_name, is_ai}.
+## "blue" / "red"), name, style name (and the rating beside it when p has "rating_text"), and an
+## AI or YOU tag. p: {name, look, style_name, is_ai, rating_text}.
 static func player_row(p: Dictionary, team: String) -> HBoxContainer:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
@@ -323,6 +508,9 @@ static func player_row(p: Dictionary, team: String) -> HBoxContainer:
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	text.add_child(name_label)
 	var style_text: String = str(p.get("style_name", ""))
+	var rating_text: String = str(p.get("rating_text", ""))
+	if not rating_text.is_empty():
+		style_text = rating_text if style_text.is_empty() else WORDS.style_rating % [style_text, rating_text]
 	if not style_text.is_empty():
 		var style_label := body_label(style_text, UiTheme.MUTED)
 		style_label.set_meta("body_px", SMALL_PX)
@@ -380,6 +568,7 @@ static func portrait(look: String, team: String) -> Control:
 ## Font sizes and sizes for scale s (1.0 at 720 wide), applied to a subtree once per fit.
 static func apply_sizes(node: Node, s: float) -> void:
 	for child in node.get_children():
+		if child.has_meta("own_sizes"): continue      # the top bar sizes itself
 		if child is Label:
 			if child.has_meta("pixel_px"): child.add_theme_font_size_override("font_size", UiTheme.pixel_size(float(child.get_meta("pixel_px")) * s))
 			else: child.add_theme_font_size_override("font_size", maxi(14, roundi(float(child.get_meta("body_px", BODY_PX)) * s)))
@@ -421,6 +610,9 @@ func _fit() -> void:
 	_body.add_theme_constant_override("separation", roundi(14 * s))
 	_dock.add_theme_constant_override("separation", roundi(16 * s))
 	_back.custom_minimum_size.x = roundf(BACK_WIDTH * s)
+	_switch.add_theme_constant_override("separation", roundi(6 * s))
+	(_switch.get_node("Segments") as HBoxContainer).add_theme_constant_override("separation", roundi(16 * s))
+	(_column.get_node("Header") as HBoxContainer).add_theme_constant_override("separation", roundi(16 * s))
 	apply_sizes(_column, s)
 	place_column(_column, get_viewport(), s)
 
@@ -431,7 +623,8 @@ func set_busy(busy: bool) -> void:
 
 
 func _on_play_pressed() -> void:
-	if _busy: return
+	if _busy or is_instance_valid(_sub): return
+	if court != null: court.set_rated(_rated)      # the lineup the owner draws next carries it
 	play_pressed.emit()
 
 
@@ -440,6 +633,53 @@ func _on_back_pressed() -> void:
 	back_requested.emit()
 
 
-## Back from the PauseController (title overlay contract).
+# --- You and Settings, on the board's own layer ---------------------------------------------
+
+func has_open_screen() -> bool:
+	return is_instance_valid(_sub)
+
+
+## The player card: You over the board (Back returns to the board).
+func open_you() -> void:
+	if _busy or is_instance_valid(_sub): return
+	var you: Control = load(YOU_SCREEN_PATH).new()
+	you.name = "You"
+	you.setup(you_view())
+	you.set_meta("on_close", _sub_closed)
+	_sub = you
+	add_child(you)
+
+
+## Settings: the existing SettingsPanel (its own CanvasLayer), opened by the board.
+func open_settings() -> void:
+	if _busy or is_instance_valid(_sub): return
+	var panel: Node = load(SETTINGS_PANEL_PATH).new()
+	panel.name = "Settings"
+	panel.process_mode = Node.PROCESS_MODE_ALWAYS
+	panel.set_meta("on_close", _sub_closed)
+	_sub = panel
+	add_child(panel)
+
+
+func _sub_closed() -> void:
+	_sub = null
+	if not is_inside_tree(): return
+	refresh()
+	_play.grab_focus()
+
+
+## Keyboard Escape while You is open closes it (the settings panel handles its own); without
+## this the PauseController would open the pause menu over You in the match.
+func _unhandled_input(event: InputEvent) -> void:
+	if not is_instance_valid(_sub) or not _sub.has_method("_on_close"): return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+		_sub._on_close()
+		get_viewport().set_input_as_handled()
+
+
+## Back from the PauseController (title overlay contract): an open You or Settings closes first.
 func _on_close() -> void:
+	if is_instance_valid(_sub):
+		if _sub.has_method("_on_close"): _sub._on_close()
+		return
 	back_requested.emit()

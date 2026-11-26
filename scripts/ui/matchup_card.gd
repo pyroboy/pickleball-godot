@@ -6,7 +6,11 @@ extends Control
 ## between games in the match. Event-driven: no _process. Same owner contract as the board:
 ## signals `ready_pressed` and `back_requested` (Back button, or `_on_close()`).
 ## setup(info): {"court": String, "rule": String, "format": int, "team_a": [player, player],
-## "team_b": [player, player], "ready": bool}; player = {id, name, look, style_name}.
+## "team_b": [player, player], "ready": bool, "rated": bool, "stake": String};
+## player = {id, name, look, style_name, rating_text}.
+## Stage 3 (s3-home): each player's rating beside the style (yours, or Unrated); on a Rated court
+## a RATED tag on the title and "Rating at stake" with your rating (or the placement game).
+## The rating's words come only from scripts/progress/rating_brand.gd.
 
 signal ready_pressed
 signal back_requested
@@ -14,6 +18,8 @@ signal back_requested
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const MatchFormat = preload("res://scripts/match_format.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
+const Brand = preload("res://scripts/progress/rating_brand.gd")
+const Pupr = preload("res://scripts/progress/pupr.gd")
 
 ## Every word the matchup shows, in one place.
 const WORDS := {
@@ -30,17 +36,35 @@ const WORDS := {
 	"starting": "Going on court…",
 	"back": "Back",
 	"you_style": "Your own shots",
+	"stake": "Rating at stake · %s",
+	"stake_rating": "your %s %s",
 }
 
 
 ## The matchup for the four on court (`four` from OpenPlayCourt.draw_next(), you in team_a).
 static func info_for(court: RefCounted, four: Dictionary, format: int, ready: bool) -> Dictionary:
 	var data: Dictionary = court.board()
-	var by_id := {CourtBoard.YOU: {"id": CourtBoard.YOU, "name": CourtBoard.WORDS.you, "look": "", "style_name": WORDS.you_style}}
-	for p in data.get("regulars", []): by_id[str(p.id)] = p
+	var view := CourtBoard.you_view()
+	var by_id := {CourtBoard.YOU: {"id": CourtBoard.YOU, "name": CourtBoard.WORDS.you, "look": "", "style_name": WORDS.you_style,
+		"rating_text": CourtBoard.you_rating_text(view)}}
+	for p in data.get("regulars", []):
+		var row_p: Dictionary = p.duplicate()
+		row_p["rating_text"] = CourtBoard.regular_rating_text(float(p.get("rating", 0.0)))
+		by_id[str(p.id)] = row_p
 	var team := func(ids: Array) -> Array: return ids.map(func(id): return by_id.get(str(id), {"id": str(id), "name": str(id)}))
+	var rated: bool = court.has_method("is_rated") and bool(court.is_rated())
 	return {"court": str(data.get("court", "")), "rule": str(data.get("rule", "")), "format": format,
-		"team_a": team.call(four.get("team_a", [])), "team_b": team.call(four.get("team_b", [])), "ready": ready}
+		"team_a": team.call(four.get("team_a", [])), "team_b": team.call(four.get("team_b", [])), "ready": ready,
+		"rated": rated, "stake": stake_text(view) if rated else ""}
+
+
+## "Rating at stake · your PUPR 3.47", or "Rating at stake · Placement game 2 of 5" while unrated.
+static func stake_text(view: Dictionary) -> String:
+	if bool(view.get("unrated", true)):
+		var left := clampi(int(view.get("placement_left", Pupr.PLACEMENT_GAMES)), 0, Pupr.PLACEMENT_GAMES)
+		var next := clampi(Pupr.PLACEMENT_GAMES - left + 1, 1, Pupr.PLACEMENT_GAMES)
+		return WORDS.stake % (Brand.PLACEMENT % [next, Pupr.PLACEMENT_GAMES])
+	return WORDS.stake % (WORDS.stake_rating % [Brand.NAME, str(view.get("rating_text", Brand.value_text(float(view.get("rating", 0.0)))))])
 
 const READY_HEIGHT := 104.0
 const BUTTON_HEIGHT := 88.0
@@ -84,12 +108,23 @@ func _ready() -> void:
 	add_child(backdrop)
 	_column = VBoxContainer.new()
 	add_child(_column)
+	var header := HBoxContainer.new()
+	header.name = "Header"
+	_column.add_child(header)
 	var title := Label.new()
 	title.text = WORDS.title
 	title.add_theme_color_override("font_color", UiTheme.ACCENT)
 	title.set_meta("pixel_px", TITLE_PX)
 	UiTheme.use_pixel(title, TITLE_PX)
-	_column.add_child(title)
+	header.add_child(title)
+	if bool(info.get("rated", false)):
+		var tag := CourtBoard.chip(Brand.RATED_TAG, UiTheme.GOLD, UiTheme.GOLD)
+		tag.name = "RatedTag"
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(tag)
+		var stake := CourtBoard.body_label(str(info.get("stake", "")), UiTheme.GOLD)
+		stake.name = "Stake"
+		_column.add_child(stake)
 	var rules := CourtBoard.body_label(WORDS.rules % [str(info.get("court", "")), MatchFormat.display_name(int(info.get("format", MatchFormat.SIDEOUT_7))), str(info.get("rule", ""))], UiTheme.BLUE)
 	rules.name = "Rules"
 	_column.add_child(rules)
@@ -217,6 +252,7 @@ func _fit() -> void:
 	_column.add_theme_constant_override("separation", roundi(12 * s))
 	_body.add_theme_constant_override("separation", roundi(14 * s))
 	_dock.add_theme_constant_override("separation", roundi(16 * s))
+	(_column.get_node("Header") as HBoxContainer).add_theme_constant_override("separation", roundi(16 * s))
 	_back.custom_minimum_size.x = roundf(BACK_WIDTH * s)
 	CourtBoard.apply_sizes(_column, s)
 	CourtBoard.place_column(_column, get_viewport(), s)

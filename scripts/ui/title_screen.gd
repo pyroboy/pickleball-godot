@@ -4,8 +4,13 @@ extends Control
 ## Send report (beta), Pose Studio (phone, not beta), status, progress bar, version line.
 ## Open play (Stage 2): one button under PLAY DOUBLES opens the court board; PLAY on the board
 ## shows the matchup while the court loads; "Tap when ready" enters the match.
-## Overlays (settings, Send report, first launch, court board, matchup) all go in `_overlay`
+## Overlays (settings, Send report, first launch, court board, matchup, You) all go in `_overlay`
 ## and close with `_on_close()`.
+## Stage 3 (s3-home): the top bar's player card as one compact row above the title art (You in
+## `_overlay`; Settings stays the menu's own row). With the setting `interface.court_home` on,
+## the court board is the home: it opens once the first-launch overlay (if any) has closed, and
+## every time the title opens (so Leave court returns to it); its Back reads "Menu" and shows
+## this menu. Off (default): exactly the Beta 1 menu.
 
 ## Every word the title shows, in one place.
 const WORDS := {
@@ -21,6 +26,7 @@ const WORDS := {
  "settings": "Settings",
  "send_report": "Send report",
  "pose_studio": "Pose Studio",
+ "home_back": "Menu",
  "beta_suffix": " beta",
  "loading": "Loading court resources…",
  "preparing_court": "Preparing the court…",
@@ -58,6 +64,9 @@ const PlayerProfile = preload("res://scripts/player_profile.gd")
 const OpenPlayCourt = preload("res://scripts/open_play/open_play_court.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
 const MatchupCard = preload("res://scripts/ui/matchup_card.gd")
+const TopBar = preload("res://scripts/ui/top_bar.gd")
+const YouScreen = preload("res://scripts/ui/you_screen.gd")
+const COURT_HOME_KEY := "interface.court_home"
 const OPEN_PLAY_LEVELS := ["Easy", "Medium", "Hard"]
 const NEON := Color("d2ee2c")          # Pixel Pickleball neon yellow-green (the ball)
 const CREAM := Color("f3ead2")
@@ -71,6 +80,7 @@ const MAIN_FONT_PX := 36.0
 const QUIET_FONT_PX := 27.0
 const TAG_FONT_PX := 27.0
 var _word2: Label
+var _top_bar: Control
 var _shade: TextureRect
 var _panel: PanelContainer
 var _margin: MarginContainer
@@ -171,6 +181,13 @@ func _ready() -> void :
  UiTheme.use_pixel(_word2, 36)
  _content.add_child(_word2)
  _word2.visible = false
+ # Top bar (Stage 3): the player card only; Settings is already a menu row.
+ _top_bar = TopBar.new()
+ _top_bar.name = "TopBar"
+ _top_bar.setup(TopBar.view_now(), {"show_settings": false})
+ _top_bar.you_pressed.connect(_open_you)
+ _top_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+ _content.add_child(_top_bar)
  var logo_panel: = PanelContainer.new()
  _logo_panel = logo_panel
  var paper: = StyleBoxFlat.new()
@@ -637,13 +654,41 @@ func _report_closed() -> void:
 ## First launch: the "where did you hear" question, then the lesson offer (first_launch.gd).
 func _open_first_launch() -> void:
  if not is_inside_tree() or _loading or is_instance_valid(_overlay): return
- if not FirstLaunch.should_show(): return
+ if not FirstLaunch.should_show():
+  _open_home()
+  return
  _overlay = FirstLaunch.new()
  _overlay.set_meta("on_close", _first_launch_closed)
  _overlay.set_meta("on_lesson", _start_lesson)
  add_child(_overlay)
 
 func _first_launch_closed() -> void:
+ _overlay = null
+ if is_instance_valid(_play): _play.grab_focus()
+ # Deferred: "Start the lesson" starts its load right after this callback (no board then).
+ call_deferred("_open_home")
+
+# ------------------------------------------------------------------ home and You (Stage 3)
+
+func _court_home() -> bool:
+ return bool(get_node("/root/Settings").get_value(COURT_HOME_KEY, false))
+
+## Court home on: the board over the menu (nothing else open, nothing loading).
+func _open_home() -> void:
+ if not is_inside_tree() or _loading or is_instance_valid(_overlay) or not _court_home(): return
+ _show_court_board()
+
+## The player card: You in `_overlay` (Back returns to the menu).
+func _open_you() -> void:
+ if _loading or is_instance_valid(_overlay): return
+ var you: Control = YouScreen.new()
+ you.name = "You"
+ you.setup(TopBar.view_now())
+ you.set_meta("on_close", _you_closed)
+ _overlay = you
+ add_child(you)
+
+func _you_closed() -> void:
  _overlay = null
  if is_instance_valid(_play): _play.grab_focus()
 
@@ -665,7 +710,9 @@ func _show_court_board() -> void:
  court.set_format(int(get_node("/root/Settings").get_value("gameplay.match_format", 0)))
  var board: Control = CourtBoard.new()
  board.name = "CourtBoard"
- board.setup(court, {"level": _open_play_level(), "format": _open_play_format()})
+ var opts := {"level": _open_play_level(), "format": _open_play_format()}
+ if _court_home(): opts["leave_caption"] = WORDS.home_back
+ board.setup(court, opts)
  board.play_pressed.connect(_open_play_go)
  board.back_requested.connect(_close_open_play)
  _overlay = board
