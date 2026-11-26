@@ -1,0 +1,294 @@
+extends SceneTree
+## Headless main-menu check (Beta 1 rows and first launch). Loads scenes/title.tscn with the
+## profile in user://s1_tests/title/ (deleted afterwards) and RuntimePolicy.beta_build set
+## directly, at 720x1280 and a 375x667 pt phone:
+## - every visible button inside the viewport (or reachable in the scroller), >= 44 pt, caption
+##   fits in the pixel font; body labels >= 14 pt; paired rows have equal widths;
+## - BETA tag, founder note and Send report only in beta; Pose Studio only when not beta;
+##   the version line is BuildInfo.label() (+ " beta");
+## - first launch: the question shows on a fresh profile, one tap records it in profile.cfg and
+##   play_log.jsonl, then the lesson offer; neither shows again; Back on the question = skipped;
+## - Send report opens an overlay that _on_close() removes;
+## - start_match("lesson") sets the controls_lesson meta and disables every button, then
+##   request_loading_back drains the threaded load and quits (exit 0 only when all passed).
+## Run: godot --headless --path . --fixed-fps 60 -s tools/title_screen_test.gd -- --mobile-runtime
+
+const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+const PlayerProfile = preload("res://scripts/player_profile.gd")
+const BuildInfo = preload("res://scripts/build_info.gd")
+const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
+const Layout = preload("res://scripts/ui/mobile_layout.gd")
+const FirstLaunch = preload("res://scripts/ui/first_launch.gd")
+const TITLE := "res://scenes/title.tscn"
+const TEST_ROOT := "user://s1_tests/title/"
+const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
+
+var _title: Node
+var _step := 0
+var _wait := 0.0
+var _fails := 0
+var _checks := 0
+var _size_i := 0
+
+class Driver extends Node:
+	var bench
+	func _process(delta: float) -> void: bench._tick(delta)
+
+func _initialize() -> void:
+	_remove_dir(TEST_ROOT)
+	PlayerProfile.root = TEST_ROOT
+	RuntimePolicy.beta_build = true
+	root.size = SIZES[0]
+	var d := Driver.new()
+	d.bench = self
+	d.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child.call_deferred(d)
+	_open_title()
+
+func _check(cond: bool, label: String) -> void:
+	_checks += 1
+	if not cond: _fails += 1
+	print("PASS  " if cond else "FAIL  ", label)
+
+func _open_title() -> void:
+	if is_instance_valid(_title):
+		_title.queue_free()
+	_title = (load(TITLE) as PackedScene).instantiate()
+	root.add_child.call_deferred(_title)
+	(func(): current_scene = _title).call_deferred()
+
+func _remove_dir(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path): return
+	var dir := DirAccess.open(path)
+	for f in dir.get_files(): dir.remove(f)
+	for sub in dir.get_directories(): _remove_dir(path.path_join(sub) + "/")
+	DirAccess.remove_absolute(path)
+
+func _buttons(node: Node, out: Array) -> Array:
+	for c in node.get_children():
+		if c is Button and c.is_visible_in_tree(): out.append(c)
+		_buttons(c, out)
+	return out
+
+func _labels(node: Node, out: Array) -> Array:
+	for c in node.get_children():
+		if c is Label and c.is_visible_in_tree() and c.text != "": out.append(c)
+		_labels(c, out)
+	return out
+
+func _captions(node: Node) -> Array:
+	var out: Array = []
+	for b in _buttons(node, []): out.append(b.text)
+	return out
+
+## Canvas units -> points: the window is sized in points in this test.
+func _pt_ratio(node: Node) -> float:
+	return float(root.size.x) / node.get_viewport().get_visible_rect().size.x
+
+func _fit_checks(tag: String, node: Node, area: Rect2, needs_scroll: bool, ratio: float) -> void:
+	var pixel := UiTheme.pixel_font()
+	for b in _buttons(node, []):
+		var r: Rect2 = b.get_global_rect()
+		if not needs_scroll:
+			_check(area.grow(1).encloses(r), "%s '%s' inside the screen (%s)" % [tag, b.text, r])
+		_check(b.size.y * ratio >= 44.0, "%s '%s' touch target %.1f pt" % [tag, b.text, b.size.y * ratio])
+		var font: Font = b.get_theme_font("font")
+		var fsize: int = b.get_theme_font_size("font_size")
+		var text_w: float = font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		var box: StyleBox = b.get_theme_stylebox("normal")
+		var room: float = b.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT)
+		_check(font == pixel, "%s '%s' uses the pixel font" % [tag, b.text])
+		_check(text_w <= room + 0.5, "%s '%s' caption fits (%.0f of %.0f)" % [tag, b.text, text_w, room])
+	for l in _labels(node, []):
+		var px: int = l.get_theme_font_size("font_size")
+		_check(px * ratio >= 14.0 - 0.01, "%s label '%s' %.1f pt" % [tag, l.text.left(24), px * ratio])
+		if not needs_scroll:
+			_check(area.grow(1).encloses(l.get_global_rect()), "%s label '%s' inside the screen" % [tag, l.text.left(24)])
+
+func _title_layout(tag: String) -> void:
+	var t = _title
+	var view: Rect2 = t.get_viewport().get_visible_rect()
+	var safe: Rect2 = Layout.safe_rect(t.get_viewport())
+	var ratio := _pt_ratio(t)
+	_check(view.encloses(t._panel.get_global_rect()) and safe.grow(1).encloses(t._panel.get_global_rect()), "%s panel inside viewport and safe area" % tag)
+	var needs_scroll: bool = t._content.get_combined_minimum_size().y > t._scroll.size.y + 0.5
+	_fit_checks(tag, t._content, t._scroll.get_global_rect(), needs_scroll, ratio)
+	for row in [t._mode_row, t._tool_row]:
+		var kids: Array = _buttons(row, [])
+		_check(kids.size() == 2 and absf(kids[0].size.x - kids[1].size.x) < 1.0 and absf(kids[0].global_position.y - kids[1].global_position.y) < 0.5,
+			"%s %s side by side, equal widths" % [tag, _captions(row)])
+	print("  %s buttons: %s  scroll=%s  ratio=%.3f" % [tag, _captions(t._content), needs_scroll, ratio])
+
+func _overlay_layout(tag: String) -> void:
+	var o = _title._overlay
+	var view: Rect2 = _title.get_viewport().get_visible_rect()
+	var panel: Rect2 = o._panel.get_global_rect()
+	_check(view.encloses(panel), "%s overlay panel inside viewport (%s)" % [tag, panel])
+	_fit_checks(tag, o._panel, view, false, _pt_ratio(_title))
+
+func _beta_rows(tag: String, beta: bool) -> void:
+	var t = _title
+	var caps: Array = _captions(t._content)
+	_check(("Send report" in caps) == beta, "%s Send report %s" % [tag, "shown" if beta else "hidden"])
+	_check(("Pose Studio" in caps) == (not beta), "%s Pose Studio %s" % [tag, "hidden" if beta else "shown"])
+	var tag_ok: bool = t._beta_tag != null and t._beta_tag.is_visible_in_tree() and t._beta_label.text == "BETA"
+	_check(tag_ok == beta, "%s BETA tag %s" % [tag, "shown" if beta else "absent"])
+	var founder_ok: bool = t._founder != null and t._founder.is_visible_in_tree() and "Send report" in t._founder.text
+	_check(founder_ok == beta, "%s founder note %s" % [tag, "shown" if beta else "absent"])
+	var want: String = BuildInfo.label() + (" beta" if beta else "")
+	_check(t._version.is_visible_in_tree() and t._version.text == want, "%s version line '%s'" % [tag, t._version.text])
+	for want_cap in ["PLAY DOUBLES", "Singles", "Practice", "Controls lesson", "Settings"]:
+		_check(want_cap in caps, "%s has %s" % [tag, want_cap])
+	_check(t._play_note.text.contains("You + AI partner vs 2 AI") and t._play_note.text.contains("slow-motion aiming"), "%s PLAY DOUBLES lines" % tag)
+
+func _press(node: Node, caption: String) -> bool:
+	for b in _buttons(node, []):
+		if b.text == caption:
+			b.pressed.emit()
+			return true
+	_check(false, "button '%s' found" % caption)
+	return false
+
+func _cfg_value(key: String) -> Variant:
+	var cfg := ConfigFile.new()
+	if cfg.load(PlayerProfile.profile_path()) != OK: return null
+	return cfg.get_value("profile", key, null)
+
+func _heard_lines() -> Array:
+	var out: Array = []
+	for e in PlayerProfile.read_play_log():
+		if str(e.get("event", "")) == "heard_from": out.append(e)
+	return out
+
+func _overlay_is(script: Script) -> bool:
+	var o = _title._overlay
+	return is_instance_valid(o) and o.get_script() == script
+
+func _tick(delta: float) -> void:
+	if Time.get_ticks_msec() > 150000:   # wall clock: --fixed-fps frames run faster than real time
+		print("TIMEOUT at step %d %s" % [_step, _title._loading_close_report if is_instance_valid(_title) else {}])
+		quit(1)
+		return
+	if _wait > 0: _wait -= delta; return
+	match _step:
+		0:
+			_wait = 0.4
+		1:
+			# Beta, fresh profile: the question is up.
+			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "question", "fresh profile: first-launch question shows")
+			var caps: Array = _captions(_title._overlay._panel)
+			_check(caps == ["A friend", "A club or group chat", "A creator", "A social video", "Other", "Skip"], "question answers %s" % [caps])
+			_check(_title._overlay._heading.text == "Where did you hear about Pixel Pickleball?", "question wording")
+			_title.start_match("singles")
+			_check(not _title._loading, "the menu does not start a match behind the question")
+			_size_i = 0
+		2:
+			root.size = SIZES[_size_i]; _wait = 0.3
+		3:
+			_overlay_layout("question %s" % [SIZES[_size_i]])
+			_size_i += 1
+			if _size_i < SIZES.size(): _step = 2; return
+			root.size = SIZES[0]; _wait = 0.2
+		4:
+			_press(_title._overlay._panel, "A club or group chat"); _wait = 0.2
+		5:
+			_check(str(_cfg_value("heard_from")) == "club", "answer saved in profile.cfg (%s)" % [_cfg_value("heard_from")])
+			var lines := _heard_lines()
+			_check(lines.size() == 1 and str(lines[0].get("answer")) == "club", "one heard_from line in play_log.jsonl (%s)" % [lines])
+			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "lesson", "lesson offer follows the answer")
+			if _overlay_is(FirstLaunch):
+				_check(_title._overlay._heading.text == "New here? Learn the controls in a short first match.", "lesson offer wording")
+				_check(_captions(_title._overlay._panel) == ["Start the lesson", "I know the controls"], "lesson offer buttons")
+			_size_i = 0
+		6:
+			root.size = SIZES[_size_i]; _wait = 0.3
+		7:
+			_overlay_layout("lesson offer %s" % [SIZES[_size_i]])
+			_size_i += 1
+			if _size_i < SIZES.size(): _step = 6; return
+			root.size = SIZES[0]; _wait = 0.2
+		8:
+			_press(_title._overlay._panel, "I know the controls"); _wait = 0.2
+		9:
+			_check(_title._overlay == null, "I know the controls closes the overlay")
+			_check(_cfg_value("lesson_offer_seen") == true, "lesson_offer_seen saved")
+			_check(not _title._loading, "no match started")
+			_size_i = 0
+		10:
+			root.size = SIZES[_size_i]; _wait = 0.3
+		11:
+			var tag := "beta %s" % [SIZES[_size_i]]
+			_title_layout(tag)
+			_beta_rows(tag, true)
+			_size_i += 1
+			if _size_i < SIZES.size(): _step = 10; return
+			root.size = SIZES[0]; _wait = 0.2
+		12:
+			_press(_title._content, "Send report"); _wait = 0.2
+		13:
+			_check(_overlay_is(load("res://scripts/ui/beta_report.gd")), "Send report opens the report overlay")
+			_check(_title._overlay != null and _title._overlay.get_parent() == _title, "report overlay sits on the title")
+			if _title._overlay != null: _title._overlay._on_close()
+			_wait = 0.2
+		14:
+			_check(_title._overlay == null and _title.get_children().filter(func(c): return c.get_script() == load("res://scripts/ui/beta_report.gd")).is_empty(), "_on_close() removes the report overlay")
+			# _fail clears the lesson meta and re-enables the menu.
+			set_meta("controls_lesson", true)
+			_title._fail("test")
+			_check(not has_meta("controls_lesson"), "_fail clears the controls_lesson meta")
+			_check(_title._buttons.all(func(b): return not b.disabled), "_fail re-enables every button")
+			# Second session, same profile: nothing shows again.
+			_open_title(); _wait = 0.4
+		15:
+			_check(_title._overlay == null, "answered profile: no question, no lesson offer")
+			_check(_heard_lines().size() == 1, "still one heard_from line")
+			# Not beta (developer phone build): Pose Studio, no beta rows.
+			RuntimePolicy.beta_build = false
+			_open_title(); _wait = 0.4; _size_i = 0
+		16:
+			root.size = SIZES[_size_i]; _wait = 0.3
+		17:
+			var tag := "not beta %s" % [SIZES[_size_i]]
+			_title_layout(tag)
+			_beta_rows(tag, false)
+			_size_i += 1
+			if _size_i < SIZES.size(): _step = 16; return
+			root.size = SIZES[0]; _wait = 0.2
+		18:
+			# Fresh profile again: Back on the question logs "skipped" and closes.
+			RuntimePolicy.beta_build = true
+			_remove_dir(TEST_ROOT)
+			_open_title(); _wait = 0.4
+		19:
+			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "question", "fresh profile again: question shows")
+			root.get_node("PauseController")._handle_back_request(); _wait = 0.2
+		20:
+			_check(_title._overlay == null, "Back closes the question")
+			_check(str(_cfg_value("heard_from")) == "skipped", "Back logs skipped (%s)" % [_cfg_value("heard_from")])
+			var lines := _heard_lines()
+			_check(lines.size() == 1 and str(lines[0].get("answer")) == "skipped", "skipped line in play_log.jsonl")
+			_open_title(); _wait = 0.4
+		21:
+			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "lesson", "next launch: only the lesson offer")
+			_press(_title._overlay._panel, "Start the lesson"); _wait = 0.1
+		22:
+			_check(_title._overlay == null, "Start the lesson closes the overlay")
+			_check(_cfg_value("lesson_offer_seen") == true, "the offer counts as seen")
+			_check(bool(get_meta("controls_lesson", false)), "lesson sets the controls_lesson meta")
+			_check(get_meta("local_doubles", true) == false, "lesson loads like singles")
+			_check(_title._loading and _title._buttons.all(func(b): return b.disabled), "loading disables every button")
+			_check(FirstLaunch.should_show() == false, "first launch is done for this profile")
+			_remove_dir(TEST_ROOT)
+			_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "test profile removed")
+			DirAccess.remove_absolute("user://s1_tests/")   # only when no other test folder is left
+			# Stop the threaded load cleanly: the title drains it, then quits (exit 0).
+			_check(_title.request_loading_back(), "request_loading_back accepted")
+			print("TITLE SCREEN  %d checks, %d failed" % [_checks, _fails])
+			_step = 99
+			return
+		99:
+			# On a failure, exit 1 once the load is drained (before the title's own quit).
+			if _fails > 0 and str(_title._loading_close_report.get("phase", "")) == "release_completed_coroutines":
+				quit(1)
+			return
+	_step += 1
