@@ -2470,6 +2470,7 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. pose_diff vs bench_swarm_base: IDENTICAL within 1.00 mm; points 3, serves 4, rally 7.0 s as the base; 0 script errors. Budget: scoped tick 2.65 ms (OK, budget 3), worst tick mean 8.0 / p90 8.2 ms (over 6 ms, as on the base). Menu and screens only: nothing a normal match plays changed.
+
 ## 2026-11-27 03:55 · s2partner_0 · bench
 - Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 0 All-Rounder) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3)
 - Seeds: 1 × 120 s · wall 21 s
@@ -2593,3 +2594,10 @@ Fill in each Verdict after reading the result.
   - mara 2.00 (95% -2.16 to 2.06) · dex 2.84 (0.87 to 5.36) · lito 2.89 (1.70 to 5.42) · june 3.34 (1.53 to 6.57) · rafa 2.00 (-0.67 to 4.12) · pia 4.94 (3.11 to 7.23)
   - intervals excluding 3.0: mara, pia · null test: spread >= 2.94 in 26% of 400 coin-flip round robins
 - Verdict: Correction to the rr_g4+rr_g5+rr_g6 entry: its "fit" column and "fitted spread 4.53" were artefacts of the old fit (shift to mean 3.0, then clamp, so the mean drifted to 3.615; the shut-out games 0-3 and 0-4 have no finite unpenalised optimum, so the intervals sat on the search bounds). The fit now maximises the likelihood with a weak ridge (prior sd 3.2) over {mean = 3.0, 2.0 <= r <= 8.0} jointly; checked against 40 000 random and local points on that set, none higher. Answer unchanged: the styles do not separate at Easy, every regular keeps 3.0. Two intervals (mara, pia) now exclude 3.0, but six 95% intervals on 25 rallies do that by chance in 18% of coin-flip round robins (60 simulated, 200 resamples each), and the fitted spread 2.94 is matched by coin flips 26% of the time (unpenalised likelihood ratio, p 0.12-0.20); rafa and pia share style 0 and still sit at the two ends (2.00 vs 4.94). The decision rule is now joint: an interval excludes 3.0 and the null test p < 0.05.
+
+## 2026-11-27 04:43 · s2w2_load · bench
+- Objective: compile check after merging Stage 2 wave 2
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: pass. swarm/integration with s2-open-play-screens, s2-checks and s2-round-robin merged loads the match with 0 script errors; points, serves and rally length match s2w1_load. Compile check only, no gameplay conclusion from a 20 s run.
