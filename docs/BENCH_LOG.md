@@ -2364,3 +2364,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: pass. Match loads and plays 20 s with 0 script errors after merging s1-title-beta1, s1-controls-lesson, s1-beta-report (all switches at default). Compile check only, no gameplay comparison.
+
+## 2026-11-27 02:38 · s1_final · bench
+- Objective: Stage 1 on integration: does the game with every new switch off play exactly as the base?
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, Stage 1 plays as the base. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.70 ms (budget 3, OK; base 2.66), worst tick mean 8.1 / p90 8.4 ms (over 6 ms, as on the base 8.0 / 8.4). Headless tool tests ran beside it, so the timing reads "no worse", not exact. No bisect needed.

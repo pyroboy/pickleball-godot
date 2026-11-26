@@ -112,9 +112,11 @@ Rebuild `scripts/ui/title_screen.gd` as rows, without touching its loading and e
 (`start_match`, `_enter_match`, `MatchEntryGate`, settings overlay, safe area, 3D menu backdrop,
 title art, 30 fps menu cap).
 
-1. **Beta flag:** `static var beta_build := OS.has_feature("beta")` in `scripts/runtime_policy.gd`;
-   the TestFlight export sets the `beta` custom feature (in the scratch export copy, so the
-   developer's own phone builds keep Pose Studio). Before the first upload, settle two names:
+1. **Beta flag:** `static var beta_build := OS.has_feature("beta")` in `scripts/runtime_policy.gd`,
+   also true with the `--beta` user arg (custom features exist only in an export, so Mac and
+   headless runs need it). The TestFlight export uses the committed preset "iPhone Beta"
+   (`custom_features="beta"`, `runnable=false`); preset "iPhone" stays the developer's own build
+   with Pose Studio and no file sharing. Before the first upload, settle two names:
    the bundle id (`com.arjomagno.arjostylepickleball.ios` in `export_presets.cfg`), which
    cannot change once the app exists on the store, and the project name (`project.godot` says
    "Pickleball Game", the iPhone name says "Pixel Pickleball"). A new bundle id is a new app on
@@ -132,18 +134,26 @@ title art, 30 fps menu cap).
    follow a TestFlight update. iCloud comes later (it needs a plugin); until then testers are
    told not to delete the app. On first launch the game asks where the player heard about it
    (a friend, a club or group chat, a creator, a social video, other) and logs the answer.
+   The match entries come from a `PlayLog` child of the match scene; the title calls
+   `PlayerProfile.start_session()` so the founder record exists before any match. Nothing is
+   written under `--autoplay` (the bench) or from a tool script on the real `user://`.
 4. **Send report:** new `scripts/ui/beta_report.gd` packing `user://perf.jsonl`, the log's
    errors, the 3 newest rallies (`user://rallies`), `device.txt` and the play log into one zip
    (`ZIPPacker`) in `user://reports/`, with one consent line ("this report holds your device
    model and your last rallies"), then telling the tester how to share it from the Files app.
-   Export: `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` in
-   `export_presets.cfg` `additional_plist_content`.
+   Export: `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` come from Godot's own
+   preset options `user_data/accessible_from_itunes_sharing` and
+   `user_data/accessible_from_files_app` (not `additional_plist_content`, which would duplicate
+   the keys), on only in the "iPhone Beta" preset. The report needs
+   `debug/file_logging/enable_file_logging=true` in `project.godot` (off on mobile by default),
+   or it has no errors to read.
 5. **Controls and their lesson,** before the first testers outside the friends group.
    `docs/CONTROLS_PLAN.md` is the controls design (tap = touch shot, hold = power shot, flick =
    where). Tap and flick are in the code (`scripts/human_shot_choice.gd`,
    `scripts/ui/mobile_controls.gd`), while the in-game guide text (`scripts/ui/hud.gd`) still
-   describes the older spin buttons. First confirm which controls ship in Beta 1 and make the
-   guide text match. Then build the lesson: a first match that teaches move, hit, aim and serve
+   describes the older spin buttons (and the desktop guide said "E / Q Edit poses", which is F2,
+   and advertised Q / E spin keys that do not change a match shot under tap / hold). First
+   confirm which controls ship in Beta 1 and make the guide text match. Then build the lesson: a first match that teaches move, hit, aim and serve
    by doing, in place of the Controls paragraph (controls plan, section 6, Learnability).
 6. **Before outside testers:**
    - Watch three people play with no help, one of them an older player, and note where each
@@ -157,10 +167,16 @@ title art, 30 fps menu cap).
    - Check what TestFlight needs for outside testers (beta review, a contact email, a privacy
      policy link).
    - Check whether photo mode's hide button already gives a clean view for screen recording.
-     If it does, testers can post replays now.
+     Checked in code (`tools/photo_clean_view_test.gd`): it works, with gaps. After HIDE only the
+     picture and the logo (none with LOGO off) are drawn, also while a saved rally plays; the
+     panel is in the first and last frames of a take, so testers trim both ends. Stage 5's
+     replay view is not needed for first posts; it adds an auto-hidden start and an upright
+     crop. The iOS side (status bar, recording indicator) is a phone check.
    - Close the known rule gap: a serve landing on the far half of the kitchen line counts as
      good today (`docs/ROADMAP.md`, Gameplay v2 G0). This is a gameplay change: rule tests, and
-     a bench under `docs/BENCH_RULES.md`.
+     a bench under `docs/BENCH_RULES.md`. Built behind `gameplay.serve_kitchen_line_short`
+     (off); the bench cannot see it (serves land about 4.5 m deep, the human aim is clamped to at
+     least 2.6 m), so only flight error reaches the line.
 7. **Verify:** headless smoke check; `tools/run_mac.sh` and `tools/game_errors.sh`; a run with
    `--mobile-runtime` and the `beta` feature; `proc.title_screen` cost in
    `python3 tools/perf_report.py`; no bench (menu only); a phone build to check the Files app.
