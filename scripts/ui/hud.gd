@@ -19,6 +19,31 @@ const DEMO_CUES: = {"SOFT": "Soft dink · watch the angle", "POPUP": "Loose dink
 	"HIGH_POPUP": "High popup · overhead chance", "SMASH": "Smash · block and reset", 
 	"SPEED_UP": "Speed-up · compact block", "RESET": "Soft reset · recover"}
 
+## Guide panel words, all in one place. A guide is a scoring section, a blank line, then the
+## controls; the doubles guide swaps the first section (split on the first "\n\n").
+## controls_phone / controls_desktop describe the live tap / hold controls
+## (human_shot_choice.gd ENABLED); *_classic are the older spin-button controls, shown
+## only when ENABLED is false.
+const HumanShotChoice = preload("res://scripts/human_shot_choice.gd")
+const GUIDE := {
+	"title": "Make your next shot",
+	"back": "Back to game",
+	"singles_scoring_phone": "SINGLES SCORING\nOnly the server can score. The scoreboard ball marks that player. Win while receiving for a Sideout: serve changes, score stays. Right at 0/even, left at odd. First to 11, win by 2.",
+	"singles_scoring_desktop": "SINGLES SCORING\nOnly the server can score. The ball in the scoreboard marks that player. Win a rally while receiving to get a Sideout: the serve changes, the score does not. Serve right at 0/even, left at odd. First to 11, win by 2.",
+	"doubles_scoring": "DOUBLES SCORING\nOnly the serving team scores. The call is serving score, receiving score, then server 1 or 2. Start at 0-0-2: the opening team has one server before the first sideout. After that, both teammates serve before a sideout. Follow the HUD for the server. Serve to the correct receiver in the diagonal service court. Let both the serve and its return bounce. First to %d, win by 2.",
+	"controls_phone": "MOVE\nDrag the left stick to move. Get into reach of the ball.\n\nTAP FOR TOUCH\nTap HIT for a soft shot that lands short. Where you stand picks it: a dink at the kitchen, a reset in midcourt, a drop from the back. On a high ball it is a block.\n\nHOLD FOR POWER\nHold HIT for a hard shot that lands deep: a drive, a speed-up on a high ball, a smash overhead. Hold longer to hit harder. HOLD: STEP IN means hold to step under the ball for a smash.\n\nAIM\nDrag while you hold HIT to move the landing target. The left stick still moves you. Let go to swing.\n\nSWIPE\nSwipe HIT quickly to send a soft shot to that side. A long, fast swipe is a fast dink.\n\nTHE PAD WORDS\nHIT shows what this ball will get: TAP DINK on top, HOLD DRIVE under it. After you hit, the shot's name pops up: green for touch, orange for power. Spin is automatic.\n\nSERVE\nTurn the small wheel to pick a serve. Hold HIT, drag to aim in the diagonal service box, then let go. The ring counts down to contact.\n\nCANCEL\nWhile holding, drag into the CANCEL circle and let go. Drag back out to keep aiming. Pause also cancels a held touch.\n\nTIMING\nA ring closes around HIT as the ball comes. Let go when it turns green and says RELEASE. Yellow or red: too much power for a low ball. MOVE CLOSER: you are out of reach.",
+	"controls_desktop": "MOVE\nWASD / arrow keys move your player. Let the serve bounce before returning it.\n\nTAP FOR TOUCH\nTap Space for a soft shot that lands short. Where you stand picks it: a dink at the kitchen, a reset in midcourt, a drop from the back. On a high ball it is a block.\n\nHOLD FOR POWER\nHold Space for a hard shot that lands deep: a drive, a speed-up on a high ball, a smash overhead. Hold longer to hit harder. Spin is automatic.\n\nAIM\nWhile holding Space in reach, let go of directions to plant your feet. Then WASD / arrows move the landing marker. Release Space to swing. Movement returns at contact.\n\nSERVE\nHold Space and use WASD / arrows to aim in the diagonal service box. [ / ] also aim left or right. R / F raise or lower the arc. Release Space to serve.\n\nREAD THE CONTACT POINT\nPink: move into reach. Purple: load your swing. Blue: contact is close.\n\nTIMING RING\nRelease Space as the outer ring meets the center. You still need to be within paddle reach.\n\nP  Camera     X  Difficulty     N  Indicators\nF2  Edit poses     M  Sound tuning\nQ / E  Spin and drop in practice drills\nEscape closes the active panel, then pauses.",
+	"controls_phone_classic": "MOVE & PREPARE\nDrag the left stick to move. Hold the right button to build power while getting into reach.\n\nAIM THE LANDING TARGET\nHold and drag HIT with your right thumb to move the landing target. The left stick always moves your player, including while aiming. Release HIT to lock your target and commit the swing; contact still depends on timing and reach.\n\nSERVE\nBefore serving, rotate the small middle wheel to choose a serve type. Hold HIT to charge and drag HIT to aim in the diagonal service box. Release HIT to commit the serve. The timing ring then counts down to paddle contact.\n\nSPIN & DROP\nHold Topspin, Slice or Drop outside the upper-left of HIT, drag to aim, then release to commit that shot. HIT prepares Flat. Each button uses the same charge and paddle-contact timing. Drop is for rallies; serves stay normal.\n\nCANCEL\nDrag into the separate CANCEL circle, then release to cancel. Drag out of CANCEL to resume aiming. Pause, backgrounding and opening a panel also cancel held touches safely.\n\nTIMING\nOn Easy, release as the ring reaches HIT. You still need to reach the incoming ball.",
+	"controls_desktop_classic": "MOVE INTO REACH\nWASD / arrow keys move your player. Let the serve bounce before returning it.\n\nCHARGE & RELEASE\nHold Space to prepare and build power. Keep moving to reach the ball. When in reach, let go of directions to plant your feet. Then WASD / arrows move the landing marker left, right, short or deep. Release Space to lock the marker and swing. Movement returns at contact.\n\nSERVE PLACEMENT\nHold Space and use WASD / arrows to move the landing marker within the diagonal service box. [ / ] also aim left or right. R / F adjust the arc while holding Space.\n\nREAD THE CONTACT POINT\nPink: move into reach. Purple: load your swing. Blue: contact is close.\n\nEASY-MODE TIMING RING\nRelease Space as the outer ring meets the center. You still need to be within paddle reach.\n\nP  Camera     X  Difficulty     N  Indicators\nE / Q  Edit poses     M  Sound tuning\nEscape closes the active panel, then pauses.",
+	# Classic only: what Q / E add to the desktop guide once the spin keys are live.
+	"classic_spin_keys": ["E / Q  Edit poses", "Q  Cycle spin: Flat / Topspin / Slice\nE  Drop shot (rallies)     F2  Edit poses"],
+	"classic_drop_section": ["SERVE PLACEMENT", "DROP SHOTS\nE selects Drop for rallies. Aim the marker inside the kitchen. Q returns to Flat, then cycles spin. Serves stay normal.\n\nSERVE PLACEMENT"],
+	"hint_move": "MOVE  ·  WASD / arrows  ·  Tap SPACE soft  ·  Hold SPACE power",
+	"hint_move_classic": "MOVE  ·  WASD / arrows  ·  Hold SPACE to prepare  ·  Q Spin  E Drop",
+	"hint_spin_keys_narrow": "WASD  Move    SPACE  Hit    Q  Spin    E  Drop",
+	"hint_spin_keys_wide": "WASD / arrows  Move    SPACE  Hit    Q  Spin    E  Drop    ESC  Pause",
+}
+
 var score: Label
 var state: Label
 var difficulty: Label
@@ -59,7 +84,6 @@ var _pause_button: Button
 var _toolbar_icons: Array[Control] = []
 var _toolbar_captions: Array[Label] = []
 var _pose_button: Button
-var _desktop_guide_text: = ""
 var _guide_instructions: Label
 var _spin_label: Label
 var _locked_spin_label: Label
@@ -622,7 +646,7 @@ func _build_toolbar() -> void :
 	content.add_theme_constant_override("separation", 16)
 	_guide_scroll.add_child(content)
 	var title: = Label.new()
-	title.text = "Make your next shot"
+	title.text = GUIDE.title
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_font_override("font", _font_bold)
 	content.add_child(title)
@@ -630,23 +654,33 @@ func _build_toolbar() -> void :
 	_guide_instructions = instructions
 	instructions.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	instructions.add_theme_font_size_override("font_size", 18)
-	instructions.text = "SINGLES SCORING\nOnly the server can score. The ball in the scoreboard marks that player. Win a rally while receiving to get a Sideout: the serve changes, the score does not. Serve right at 0/even, left at odd. First to 11, win by 2.\n\nMOVE INTO REACH\nWASD / arrow keys move your player. Let the serve bounce before returning it.\n\nCHARGE & RELEASE\nHold Space to prepare and build power. Keep moving to reach the ball. When in reach, let go of directions to plant your feet. Then WASD / arrows move the landing marker left, right, short or deep. Release Space to lock the marker and swing. Movement returns at contact.\n\nSERVE PLACEMENT\nHold Space and use WASD / arrows to move the landing marker within the diagonal service box. [ / ] also aim left or right. R / F adjust the arc while holding Space.\n\nREAD THE CONTACT POINT\nPink: move into reach. Purple: load your swing. Blue: contact is close.\n\nEASY-MODE TIMING RING\nRelease Space as the outer ring meets the center. You still need to be within paddle reach.\n\nP  Camera     X  Difficulty     N  Indicators\nE / Q  Edit poses     M  Sound tuning\nEscape closes the active panel, then pauses."
+	instructions.text = _guide_text(false)
 	content.add_child(instructions)
 	var close: = Button.new()
-	close.text = "Back to game"
+	close.text = GUIDE.back
 	close.custom_minimum_size.y = 44
 	close.pressed.connect( func(): _guide.hide();get_viewport().gui_release_focus())
 	content.add_child(close)
 
+## The singles guide for phone (portrait) or desktop: scoring, a blank line, then controls.
+func _guide_text(phone: bool) -> String:
+	var scoring: String = GUIDE.singles_scoring_phone if phone else GUIDE.singles_scoring_desktop
+	if HumanShotChoice.ENABLED:
+		return scoring + "\n\n" + (GUIDE.controls_phone if phone else GUIDE.controls_desktop)
+	if phone: return scoring + "\n\n" + GUIDE.controls_phone_classic
+	var controls: String = GUIDE.controls_desktop_classic
+	if _spin_enabled:
+		controls = controls.replace(GUIDE.classic_spin_keys[0], GUIDE.classic_spin_keys[1]).replace(GUIDE.classic_drop_section[0], GUIDE.classic_drop_section[1])
+	return scoring + "\n\n" + controls
+
 func _toggle_guide() -> void :
-	if _desktop_guide_text.is_empty(): _desktop_guide_text = _guide_instructions.text
-	_guide_instructions.text = "SINGLES SCORING\nOnly the server can score. The scoreboard ball marks that player. Win while receiving for a Sideout: serve changes, score stays. Right at 0/even, left at odd. First to 11, win by 2.\n\nMOVE & PREPARE\nDrag the left stick to move. Hold the right button to build power while getting into reach.\n\nAIM THE LANDING TARGET\nHold and drag HIT with your right thumb to move the landing target. The left stick always moves your player, including while aiming. Release HIT to lock your target and commit the swing; contact still depends on timing and reach.\n\nSERVE\nBefore serving, rotate the small middle wheel to choose a serve type. Hold HIT to charge and drag HIT to aim in the diagonal service box. Release HIT to commit the serve. The timing ring then counts down to paddle contact.\n\nSPIN & DROP\nHold Topspin, Slice or Drop outside the upper-left of HIT, drag to aim, then release to commit that shot. HIT prepares Flat. Each button uses the same charge and paddle-contact timing. Drop is for rallies; serves stay normal.\n\nCANCEL\nDrag into the separate CANCEL circle, then release to cancel. Drag out of CANCEL to resume aiming. Pause, backgrounding and opening a panel also cancel held touches safely.\n\nTIMING\nOn Easy, release as the ring reaches HIT. You still need to reach the incoming ball." if _portrait else _desktop_guide_text
+	_guide_instructions.text = _guide_text(_portrait)
 	var game := get_parent()
 	if game != null and game.get("doubles_mode") == true:
 		var section_end := _guide_instructions.text.find("\n\n")
 		var controls := _guide_instructions.text.substr(section_end) if section_end >= 0 else ""
 		var target: int = game.doubles_state.target_score if "doubles_state" in game and game.doubles_state != null else 11
-		_guide_instructions.text = "DOUBLES SCORING\nOnly the serving team scores. The call is serving score, receiving score, then server 1 or 2. Start at 0-0-2: the opening team has one server before the first sideout. After that, both teammates serve before a sideout. Follow the HUD for the server. Serve to the correct receiver in the diagonal service court. Let both the serve and its return bounce. First to %d, win by 2." % target + controls
+		_guide_instructions.text = GUIDE.doubles_scoring % target + controls
 	_guide.visible = not _guide.visible
 	if _guide.visible:
 		# A hidden PanelContainer can retain the older font minimum while the
@@ -721,8 +755,9 @@ func set_spin_selection(mode: String, locked_mode: String = "", intent: String =
 	if not _spin_enabled:
 		_spin_enabled = true
 		_pose_button.tooltip_text = "Edit stroke and body poses · F2"
-		_guide_instructions.text = _guide_instructions.text.replace("E / Q  Edit poses", "Q  Cycle spin: Flat / Topspin / Slice\nE  Drop shot (rallies)     F2  Edit poses")
-		_guide_instructions.text = _guide_instructions.text.replace("SERVE PLACEMENT", "DROP SHOTS\nE selects Drop for rallies. Aim the marker inside the kitchen. Q returns to Flat, then cycles spin. Serves stay normal.\n\nSERVE PLACEMENT")
+		# Classic controls only: with tap / hold live, Q / E no longer change a match shot
+		# (game._perform_player_swing overrides them), so the guide keeps its own text.
+		if not HumanShotChoice.ENABLED and not _guide.visible: _guide_instructions.text = _guide_text(false)
 		_layout_desktop()
 
 func _refresh_shot_label() -> void :
@@ -1113,8 +1148,8 @@ func _layout_desktop() -> void :
 	_place(_charge_bar, Rect2(margin + 18, status_top + 103, status_width - 36, 6))
 	_place(_controls_hint, Rect2(margin + 18, status_top + status_height - 27, status_width - 36, 20))
 	_controls_hint.text = "WASD  Move    SPACE  Hit    ESC  Pause" if status_width < 560 else "WASD / arrows  Move     SPACE  Hold & release     ESC  Pause"
-	if _spin_enabled:
-		_controls_hint.text = "WASD  Move    SPACE  Hit    Q  Spin    E  Drop" if status_width < 650 else "WASD / arrows  Move    SPACE  Hit    Q  Spin    E  Drop    ESC  Pause"
+	if _spin_enabled and not HumanShotChoice.ENABLED:
+		_controls_hint.text = GUIDE.hint_spin_keys_narrow if status_width < 650 else GUIDE.hint_spin_keys_wide
 	set_aim_state(_aim_mode)
 	_controls_hint.add_theme_font_size_override("font_size", 12 if compact else 14)
 	_place(fault, Rect2(width * 0.16, height * 0.35, width * 0.68, 130))
@@ -1140,7 +1175,7 @@ func set_aim_state(mode: String) -> void :
 		"LOCKED": _controls_hint.text = "LOCKED  ·  Target set  ·  Movement returns at contact"
 		"PREPARE": _controls_hint.text = "MOVE  ·  Reach ball, then let go of directions to AIM"
 		"SERVE": _controls_hint.text = "MOVE  ·  Hold SPACE to plant & aim  ·  [ / ] also aim"
-		_: _controls_hint.text = "MOVE  ·  WASD / arrows  ·  Hold SPACE to prepare  ·  Q Spin  E Drop"
+		_: _controls_hint.text = GUIDE.hint_move if HumanShotChoice.ENABLED else GUIDE.hint_move_classic
 	if _portrait:
 		match mode:
 			"AIM": _controls_hint.text = "AIM · drag HIT sets target · left stick moves"

@@ -2276,3 +2276,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Deterministic: pose_diff against swarm_base says IDENTICAL. IDENTICAL is the proof used for hard limit 3.
+
+## 2026-11-27 02:05 · s1_guide_text_off · bench
+- Objective: s1-guide-text: hud.gd guide strings and desktop hint text only; the match loads hud.gd, so prove compile and IDENTICAL poses vs swarm_base (keep if IDENTICAL, find the gameplay read if not)
+- Seeds: 1 × 60 s · wall 13 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. 0 script errors; pose_diff against swarm_base says IDENTICAL (1800 of 1800 ticks), same points, rally and serves: the guide text is not read by gameplay.
