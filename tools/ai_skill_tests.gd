@@ -106,7 +106,7 @@ func _parent_run() -> void:
 		s.clear_session_override("gameplay.assist_level")
 	s.clear_session_override("gameplay.difficulty")
 	_check(not g.get_players()[0].is_ai, "human seat is human (stamina checks cover it)")
-	_check(g.get_node_or_null("MatchStats") == null, "no MatchStats node without scripts/progress/match_stats.gd" if not ResourceLoader.exists("res://scripts/progress/match_stats.gd") else "MatchStats node present")
+	_check((g.get_node_or_null("MatchStats") != null) == ResourceLoader.exists("res://scripts/progress/match_stats.gd"), "no MatchStats node without scripts/progress/match_stats.gd" if not ResourceLoader.exists("res://scripts/progress/match_stats.gd") else "MatchStats node present")
 	_check(not g.rated_match and g.hud._rated_tag.visible == false, "no lineup: not rated, tag hidden")
 	_touch_checks(g, false)
 	await _free_game()

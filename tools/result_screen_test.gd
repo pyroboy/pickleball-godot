@@ -1,0 +1,322 @@
+extends SceneTree
+## The result screen and the result card (docs/GAME_INTERFACE_UPDATE.md Stage 3), built from real
+## ProgressBook outcomes: layout at 720x1280 and a 375x667 pt phone (every action inside the
+## viewport and the safe area, touch targets >= 44 pt, text >= 14 pt, the pixel font only for
+## headings and buttons), the steps reveal in order and a tap reveals them all, a paused tree
+## freezes the reveal and the card's hint fade, a Rec game shows no rating change, placement shows
+## "game n of 5", the card shows the rating only after placement, the RATED tag, the dock signals.
+## Writes nothing.
+## Run: godot --headless --path . --fixed-fps 60 -s tools/result_screen_test.gd -- --mobile-runtime
+
+const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
+const Layout = preload("res://scripts/ui/mobile_layout.gd")
+const ResultScreen = preload("res://scripts/ui/result_screen.gd")
+const ResultCard = preload("res://scripts/ui/result_card.gd")
+const ProgressBook = preload("res://scripts/progress/progress_book.gd")
+const Brand = preload("res://scripts/progress/rating_brand.gd")
+const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
+
+var _fails := 0
+var _checks := 0
+
+
+func _initialize() -> void:
+	process_frame.connect(_run, CONNECT_ONE_SHOT)
+
+
+func _check(cond: bool, label: String) -> void:
+	_checks += 1
+	if not cond: _fails += 1
+	print("PASS  " if cond else "FAIL  ", label)
+
+
+func _frames(n: int) -> void:
+	for i in n: await process_frame
+
+
+func _summary(rated: bool, won := true, mode := "open_play") -> Dictionary:
+	return {"mode": mode, "rated": rated, "won": won, "left_early": false, "score": [7, 4] if won else [3, 7],
+		"target": 7, "format": 1, "partner": {"id": "lito", "name": "Lito", "rating": 3.2, "level": 1},
+		"opponents": [{"id": "mara", "name": "Mara", "rating": 3.6}, {"id": "dex", "name": "Dex", "rating": 3.8}],
+		"points_won": 7, "points_lost": 4, "misses": {"NET": 2, "EARLY": 1}, "timing": {"PERFECT": 3},
+		"longest_rally": 12, "minutes": 4.0, "date": "2026-11-27"}
+
+
+## n rated games from an empty book; returns the last outcome.
+func _outcome_after(n: int, rated := true) -> Dictionary:
+	var p := ProgressBook.empty()
+	var out: Dictionary = {}
+	for i in n:
+		var res := ProgressBook.apply_match(p, _summary(rated, i % 2 == 0))
+		p = res.progress
+		out = res.outcome
+	return out
+
+
+func _info(outcome: Dictionary, rated: bool, rec := false) -> Dictionary:
+	return ResultScreen.info_for(_summary(rated), outcome, rec)
+
+
+func _buttons(node: Node, out: Array) -> Array:
+	for c in node.get_children():
+		if c is Button and c.is_visible_in_tree(): out.append(c)
+		_buttons(c, out)
+	return out
+
+
+func _labels(node: Node, out: Array) -> Array:
+	for c in node.get_children():
+		if c is Label and c.is_visible_in_tree() and c.text != "": out.append(c)
+		_labels(c, out)
+	return out
+
+
+func _texts(node: Node) -> String:
+	var out := PackedStringArray()
+	for l in _labels(node, []): out.append(l.text)
+	return "\n".join(out)
+
+
+func _add(screen: Control, info: Dictionary) -> Control:
+	screen.setup(info)
+	root.add_child(screen)
+	return screen
+
+
+func _drop(screen: Control) -> void:
+	if is_instance_valid(screen):
+		root.remove_child(screen)
+		screen.queue_free()
+
+
+func _text_checks(tag: String, screen: Control, ratio: float) -> void:
+	var pixel := UiTheme.pixel_font()
+	var small := 999.0
+	var stray := PackedStringArray()
+	for l in _labels(screen, []):
+		small = minf(small, l.get_theme_font_size("font_size") * ratio)
+		var is_pixel: bool = l.get_theme_font("font") == pixel
+		var heading: bool = l.has_meta("pixel_px") or (l.name == "Name" and l.get_parent() != null and screen.find_child("RatingBadge", true, false) != null and screen.find_child("RatingBadge", true, false).is_ancestor_of(l))
+		if is_pixel != heading: stray.append(l.text.left(20))
+	_check(small >= 14.0 - 0.01, "%s every text >= 14 pt (smallest %.1f pt)" % [tag, small])
+	_check(stray.is_empty(), "%s pixel font on headings only (%s)" % [tag, stray])
+
+
+func _result_layout(tag: String, screen: Control) -> void:
+	var view: Rect2 = screen.get_viewport().get_visible_rect()
+	var safe: Rect2 = Layout.safe_rect(screen.get_viewport())
+	var ratio: float = float(root.size.x) / view.size.x
+	var buttons := _buttons(screen, [])
+	_check(buttons.map(func(b): return b.text) == ["Court board", "Result card", "ONE MORE"], "%s actions Court board, Result card, ONE MORE (%s)" % [tag, buttons.map(func(b): return b.text)])
+	var pixel := UiTheme.pixel_font()
+	for b in buttons:
+		var r: Rect2 = b.get_global_rect()
+		_check(view.grow(1).encloses(r) and safe.grow(1).encloses(r), "%s '%s' inside viewport and safe area (%s)" % [tag, b.text, r])
+		_check(b.size.y * ratio >= 44.0, "%s '%s' touch target %.1f pt" % [tag, b.text, b.size.y * ratio])
+		var fsize: int = b.get_theme_font_size("font_size")
+		var text_w: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+		var box: StyleBox = b.get_theme_stylebox("normal")
+		_check(b.get_theme_font("font") == pixel and text_w <= b.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT) + 0.5, "%s '%s' pixel caption fits" % [tag, b.text])
+	if buttons.size() == 3:
+		var main: Button = buttons[2]
+		_check(main.get_global_rect().end.y >= safe.end.y - 0.15 * safe.size.y, "%s ONE MORE docked at the bottom (ends %.0f of %.0f)" % [tag, main.get_global_rect().end.y, safe.end.y])
+		_check(buttons[0].get_global_rect().end.y <= main.get_global_rect().position.y + 0.5 and buttons[1].get_global_rect().end.y <= main.get_global_rect().position.y + 0.5, "%s options sit above ONE MORE" % tag)
+		_check(screen._scroll.get_global_rect().end.y <= buttons[0].get_global_rect().position.y + 0.5, "%s steps end above the dock" % tag)
+	var head: Control = screen.find_child("Head", true, false)
+	_check(head != null and view.grow(1).encloses(head.get_global_rect()), "%s head card inside the screen" % tag)
+	_text_checks(tag, screen, ratio)
+	var content: float = screen._body.get_combined_minimum_size().y
+	print("  %s ratio=%.3f steps %.0f in %.0f" % [tag, ratio, content, screen._scroll.size.y])
+
+
+func _card_layout(tag: String, card: Control) -> void:
+	var view: Rect2 = card.get_viewport().get_visible_rect()
+	var safe: Rect2 = Layout.safe_rect(card.get_viewport())
+	var ratio: float = float(root.size.x) / view.size.x
+	var frame: Rect2 = card._frame.get_global_rect()
+	_check(safe.grow(1).encloses(frame) and view.grow(1).encloses(frame), "%s picture inside the safe area (%s)" % [tag, frame])
+	_check(absf(frame.size.x / frame.size.y - 9.0 / 16.0) < 0.02, "%s picture is 9:16 (%.3f)" % [tag, frame.size.x / frame.size.y])
+	_check(_buttons(card, []).is_empty(), "%s no buttons on the picture" % tag)
+	var outside := PackedStringArray()
+	for l in _labels(card, []):
+		if not frame.grow(1).encloses(l.get_global_rect()): outside.append(l.text.left(20))
+	var logo: Control = card.find_child("Logo", true, false)
+	_check(logo != null and (logo as TextureRect).texture != null and frame.grow(1).encloses(logo.get_global_rect()), "%s logo on the picture" % tag)
+	_check(outside.is_empty(), "%s every line inside the picture (%s)" % [tag, outside])
+	_text_checks(tag, card, ratio)
+	print("  %s picture %s content %.0f" % [tag, frame.size, card._box.get_combined_minimum_size().y])
+
+
+func _tap(at: Vector2) -> void:
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.pressed = true
+	down.position = at
+	down.global_position = at
+	root.push_input(down)
+	var up := down.duplicate()
+	up.pressed = false
+	root.push_input(up)
+
+
+## Point on screen space (root.push_input takes window coordinates).
+func _to_window(control: Control, local: Vector2) -> Vector2:
+	return control.get_viewport().get_final_transform() * (control.get_global_transform_with_canvas() * local)
+
+
+func _run() -> void:
+	root.size = SIZES[0]
+	await _frames(2)
+	var placement := _outcome_after(2)
+	var placed := _outcome_after(7)
+	var rec := _outcome_after(1, false)
+	_check(bool(placement.unrated) and int(placement.placement_game) == 2, "fixture: placement game 2")
+	_check(not bool(placed.unrated) and int(placed.placement_game) == 0, "fixture: placement done after 7 games")
+
+	# --- Layout at both sizes, result and card ---------------------------------------------
+	for size in SIZES:
+		root.size = size
+		await _frames(3)
+		var screen: Control = _add(ResultScreen.new(), _info(placed, true))
+		await _frames(6)
+		_result_layout("result %s" % size, screen)
+		var card: Control = _add(ResultCard.new(), _info(placed, true))
+		await _frames(6)
+		_card_layout("card placed %s" % size, card)
+		_drop(card)
+		card = _add(ResultCard.new(), _info(placement, true))
+		await _frames(6)
+		_card_layout("card placement %s" % size, card)
+		_drop(card)
+		_drop(screen)
+	root.size = SIZES[0]
+	await _frames(3)
+
+	# --- Reveal in order ----------------------------------------------------------------------
+	var s: Control = _add(ResultScreen.new(), _info(placed, true))
+	await _frames(1)
+	var n: int = s.step_count()
+	_check(n == 4, "rated result has 4 steps: rating, level, takeaway, rally (%d)" % n)
+	var names: Array = s._steps.map(func(x): return str(x.name))
+	_check(names == ["RatingStep", "LevelStep", "TakeawayStep", "Rally"], "step order %s" % [names])
+	_check(s.revealed_count() == 0 and s._steps.all(func(x): return x.modulate.a == 0.0), "nothing revealed at first")
+	var seen: Array = []
+	var in_order := true
+	for f in 60 * 3:
+		await process_frame
+		var c: int = s.revealed_count()
+		if seen.is_empty() or seen.back() != c: seen.append(c)
+		for i in n:
+			if i >= c and s._steps[i].modulate.a > 0.0: in_order = false
+	_check(seen == [0, 1, 2, 3, 4] or seen == [1, 2, 3, 4], "steps revealed one by one in order (%s)" % [seen])
+	_check(in_order, "no step shows before its turn")
+	_check(s.all_revealed() and s._steps.all(func(x): return x.modulate.a > 0.99), "all steps shown after %.1f s" % (ResultScreen.STEP_S * n + 0.4))
+	var text := _texts(s)
+	_check(text.contains("YOU WON") and text.contains("7-4") and text.contains("With Lito") and text.contains("Against Mara & Dex"), "word, score, who you played")
+	_check(s.find_child("RatedTag", true, false) != null and text.contains(Brand.RATED_TAG), "RATED tag on a rated result")
+	_check(s.find_child("RatingBadge", true, false) != null and s.find_child("Delta", true, false) != null, "after placement: the badge and the change this game")
+	_check(text.contains("Longest rally: 12 shots"), "longest rally line")
+	_check(s._bar != null and is_equal_approx(s._bar.value, s._bar_end), "Level bar filled to its end (%.2f)" % (s._bar.value if s._bar else -1.0))
+	# Dock signals.
+	var got: Array = []
+	s.one_more.connect(func(): got.append("one_more"))
+	s.show_board.connect(func(): got.append("board"))
+	s.show_card.connect(func(): got.append("card"))
+	for b in _buttons(s, []): b.pressed.emit()
+	_check(got == ["board", "card", "one_more"], "dock signals (%s)" % [got])
+	_drop(s)
+
+	# --- A tap reveals all ----------------------------------------------------------------------
+	s = _add(ResultScreen.new(), _info(placed, true))
+	await _frames(8)
+	var head: Control = s.find_child("Head", true, false)
+	_tap(_to_window(head, head.size * 0.5))
+	await _frames(1)
+	_check(s.all_revealed() and s._steps.all(func(x): return x.modulate.a > 0.99), "a tap on the screen reveals every step at once")
+	_check(is_equal_approx(s._bar.value, s._bar_end), "the tap also fills the Level bar")
+	_drop(s)
+
+	# --- Paused tree freezes the reveal ---------------------------------------------------------
+	s = _add(ResultScreen.new(), _info(placed, true))
+	await _frames(1)
+	paused = true
+	await _frames(90)
+	_check(s.revealed_count() == 0, "paused: nothing revealed in 1.5 s (%d)" % s.revealed_count())
+	paused = false
+	await _frames(60)
+	_check(s.revealed_count() >= 1, "unpaused: the reveal goes on (%d)" % s.revealed_count())
+	_drop(s)
+
+	# --- Rec game: no rating change ---------------------------------------------------------------
+	s = _add(ResultScreen.new(), ResultScreen.info_for(_summary(false), rec, true))
+	await _frames(2)
+	s.reveal_all()
+	text = _texts(s)
+	_check(s.find_child("RecLine", true, false) != null and text.contains(Brand.NOTHING_COUNTS), "Rec: the line '%s'" % Brand.NOTHING_COUNTS)
+	_check(s.find_child("RatingStep", true, false) == null and s.find_child("Delta", true, false) == null and s.find_child("RatingBadge", true, false) == null, "Rec: no rating change")
+	_check(s.find_child("RecTag", true, false) != null and s.find_child("RatedTag", true, false) == null, "Rec: REC tag, no RATED tag")
+	_check(s.find_child("LevelStep", true, false) != null, "Rec: the Level still moves")
+	_drop(s)
+
+	# --- Placement ---------------------------------------------------------------------------------
+	s = _add(ResultScreen.new(), _info(placement, true))
+	await _frames(2)
+	s.reveal_all()
+	text = _texts(s)
+	_check(text.contains("Placement game 2 of 5"), "placement shows 'game 2 of 5'")
+	_check(s.find_child("RatingBadge", true, false) == null and s.find_child("Delta", true, false) == null, "placement: no rating value yet")
+	_drop(s)
+	var fifth := _outcome_after(5)
+	s = _add(ResultScreen.new(), _info(fifth, true))
+	await _frames(2)
+	s.reveal_all()
+	_check(s.find_child("RatingBadge", true, false) != null and _texts(s).contains("Placement done"), "game 5: placement done, the badge shows")
+	_drop(s)
+
+	# --- No outcome: no rating and Level rows -----------------------------------------------------
+	s = _add(ResultScreen.new(), ResultScreen.info_for(_summary(false), {}, true))
+	await _frames(2)
+	_check(s.step_count() == 1 and str(s._steps[0].name) == "Rally", "no outcome: only the rally line (%d steps)" % s.step_count())
+	_drop(s)
+
+	# --- Level up ------------------------------------------------------------------------------------
+	var up := {"counted": true, "rated": false, "level_before": 2, "level_after": 3, "xp_before": 230, "xp_after": 40,
+		"xp_needed": 300, "levelled_up": true, "takeaway": {"cause": "", "text": "x"}, "unrated": true}
+	s = _add(ResultScreen.new(), ResultScreen.info_for(_summary(false), up, false))
+	await _frames(60 * 2)
+	var lvl: Label = s.find_child("LevelUp", true, false)
+	_check(lvl != null and lvl.visible and lvl.text.contains("Level 3") and (s.find_child("LevelLine", true, false) as Label).text == "Level 3", "level up called out after the fill")
+	_drop(s)
+
+	# --- The card ----------------------------------------------------------------------------------
+	var card: Control = _add(ResultCard.new(), _info(placed, true))
+	await _frames(3)
+	text = _texts(card)
+	_check(card.find_child("RatingBadge", true, false) != null and text.contains(Brand.NAME), "card after placement shows the rating")
+	_check(card.find_child("RatedTag", true, false) != null, "card: RATED tag when it counted")
+	_check(text.contains("WON") and text.contains("7-4") and text.contains("You & Lito") and text.contains("Mara & Dex") and text.contains("2026-11-27"), "card: result, score, teams by name, date")
+	_check(card.hint_alpha() > 0.99 and text.contains("Take a screenshot"), "hint shown at first")
+	paused = true
+	await _frames(60 * 3)
+	_check(card.hint_alpha() > 0.99, "paused: the hint waits")
+	paused = false
+	await _frames(60 * 3)
+	_check(card.hint_alpha() < 0.01, "the hint fades after 2 s (alpha %.2f)" % card.hint_alpha())
+	var closed := [0]
+	card.closed.connect(func(): closed[0] += 1)
+	_tap(_to_window(card, card.size * 0.5))
+	await _frames(1)
+	_check(closed[0] == 1, "a tap anywhere closes the card")
+	_drop(card)
+	card = _add(ResultCard.new(), _info(placement, true))
+	await _frames(3)
+	_check(card.find_child("RatingBadge", true, false) == null and not _texts(card).contains(Brand.NAME) and not _texts(card).contains("Placement"), "card during placement: nothing about the rating")
+	_drop(card)
+	card = _add(ResultCard.new(), ResultScreen.info_for(_summary(false), rec, true))
+	await _frames(3)
+	_check(card.find_child("RatedTag", true, false) == null, "card: no RATED tag on a Rec game")
+	_drop(card)
+
+	await _frames(2)
+	print("RESULT SCREEN  %d checks, %d failed" % [_checks, _fails])
+	quit(1 if _fails > 0 else 0)
