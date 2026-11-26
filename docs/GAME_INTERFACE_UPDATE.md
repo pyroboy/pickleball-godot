@@ -196,6 +196,25 @@ No rating and no saving yet. Nothing else is designed until these are read.
   between games without the loading step; the regulars' PUPRs set from an all-AI round robin
   (bench rules apply). The minimum iPhone is named in Stage 1.
 
+Built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 2). What the code showed:
+
+- Real speed: the all-AI bench never sees it (aim focus runs only for a solo human seat), so
+  its check is the scripted human-seat run (`tools/human_seat_bench.sh`). That run kept 160 %
+  of Casual's hits at Real speed, so the 0.3 s fallback is not triggered by scripted timing;
+  whether people need it is the testers' call.
+- Partner quality: `--bench-human` cannot judge the 35-65 % share mark (its stand-in plays
+  every ball itself, uncoordinated, so the partner only gets what it leaves: 8-29 %), and the
+  scripted seat cannot either (it sends no movement, so the partner covers 83 %). The bench
+  answers misses, "neither went" and the middle hole; the share needs people.
+- Round robin: at Easy an all-AI 180 s game gives 3-7 rallies, so a style round robin within
+  the bench limits cannot separate the regulars; all six keep a placeholder 3.0
+  (`data/open_play/regular_ratings.json`). Different PUPRs need different AI levels per player
+  (Stage 3) or a far longer run budget.
+- Changing all four players between games works without a load: about 8 ms on the Mac, "Tap
+  when ready" to the next serve about 0.18 s. The phone decides whether it hitches.
+- Open play uses side-out to 7 while Settings says "To 11"
+  (`OpenPlayCourt.open_play_format`); the menu's games keep the setting.
+
 ### Stage 3: The loop
 
 - **Saving first:** a local profile with a version number, a backup copy and a checksum, so a

@@ -2601,3 +2601,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: pass. swarm/integration with s2-open-play-screens, s2-checks and s2-round-robin merged loads the match with 0 script errors; points, serves and rally length match s2w1_load. Compile check only, no gameplay conclusion from a 20 s run.
+
+## 2026-11-27 04:44 · s2_final · bench
+- Objective: Stage 2 on integration: does the game with every new switch off play exactly as the base?
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, Stage 2 plays as the base with every new switch off. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.68 ms (budget 3, OK; base 2.66), worst tick mean 7.8 / p90 8.2 ms (over 6 ms, as on the base 8.0 / 8.4). Serial run under the team lock, nothing else running. No bisect needed.
