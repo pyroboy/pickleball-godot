@@ -1,0 +1,258 @@
+extends SceneTree
+## Headless tests for the open play court model (scripts/open_play/open_play_court.gd).
+## Run: godot --headless --path . -s tools/open_play_tests.gd   (exits 1 on failure)
+
+const Court := preload("res://scripts/open_play/open_play_court.gd")
+const Styles := preload("res://scripts/ai_playing_styles.gd")
+const YOU := "you"
+
+var _fails := 0
+var _checks := 0
+
+
+func _check(cond: bool, label: String) -> void:
+	_checks += 1
+	if cond:
+		print("PASS  ", label)
+	else:
+		_fails += 1
+		print("FAIL  ", label)
+
+
+func _court(seed_value: int) -> RefCounted:
+	return Court.new(seed_value, "res://data/open_play/__missing_ratings__.json")
+
+
+func _ids(four: Dictionary) -> Array:
+	return four.team_a + four.team_b
+
+
+func _init() -> void:
+	_test_data()
+	_test_paddle_in()
+	_test_unseen_then_you()
+	_test_lineup()
+	_test_partner_spread()
+	_test_rule()
+	_test_scores()
+	_test_rating_gap()
+	_test_formats_and_seed()
+	_test_ratings_missing()
+	_test_session()
+	print("%d checks, %d failed" % [_checks, _fails])
+	quit(1 if _fails > 0 else 0)
+
+
+func _test_data() -> void:
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/pixel_cards/cards_meta.json"))
+	var profiles: Dictionary = meta.get("profiles", {}) if typeof(meta) == TYPE_DICTIONARY else {}
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/open_play/regulars.json"))
+	_check(typeof(raw) == TYPE_DICTIONARY and int(raw.get("version", 0)) == 1, "regulars.json is version 1")
+	var regs: Array = _court(1).regulars()
+	_check(regs.size() == 6, "six regulars")
+	var looks := {}
+	var ids := {}
+	var ok_style := true
+	var ok_name := true
+	var ok_ai := true
+	var ok_look := true
+	for r in regs:
+		looks[r.look] = true
+		ids[r.id] = true
+		ok_look = ok_look and profiles.has(r.look)
+		ok_style = ok_style and typeof(r.style) == TYPE_INT and r.style >= 0 and r.style < Styles.NAMES.size() \
+			and r.style_name == Styles.NAMES[r.style]
+		ok_name = ok_name and not str(r.name).strip_edges().is_empty()
+		ok_ai = ok_ai and r.is_ai == true
+	for r in raw.regulars:
+		ok_ai = ok_ai and r.get("is_ai", false) == true
+	_check(looks.size() == 6 and ok_look, "six distinct looks that exist in cards_meta.json")
+	_check(ids.size() == 6 and not ids.has(YOU), "six distinct ids, none is 'you'")
+	_check(ok_style, "valid styles with names from ai_playing_styles.gd")
+	_check(ok_name, "names non-empty")
+	_check(ok_ai, "all regulars are AI")
+	var on: Dictionary = _court(1).on_court()
+	_check(_ids(on).size() == 4 and not _ids(on).has(YOU), "a regulars' game is on court at the start")
+
+
+func _test_paddle_in() -> void:
+	var c := _court(3)
+	_check(not c.is_paddle_in(), "not in before paddle_in")
+	var before: Array = c.rack()
+	c.paddle_in()
+	c.paddle_in()
+	var after: Array = c.rack()
+	_check(c.is_paddle_in(), "is_paddle_in after paddle_in")
+	_check(after.size() == before.size() + 1 and after.back() == YOU and after.count(YOU) == 1,
+		"paddle_in puts you at the rack end once (idempotent)")
+
+
+func _test_unseen_then_you() -> void:
+	var ok := true
+	for s in 50:
+		var c := _court(100 + s)
+		c.paddle_in()
+		var games: Array = c.play_unseen_games()
+		ok = ok and games.size() >= 1 and games.size() <= 10 and c.next_game_has_you()
+		for g in games:
+			ok = ok and not (g.team_a + g.team_b).has(YOU)
+	_check(ok, "play_unseen_games terminates and then next_game_has_you (50 seeds)")
+	var lonely := _court(9)
+	_check(lonely.play_unseen_games(4).size() == 4 and not lonely.next_game_has_you(),
+		"without paddle_in it stops at max_games")
+
+
+func _test_lineup() -> void:
+	var ok := true
+	for s in 50:
+		var c := _court(200 + s)
+		c.paddle_in()
+		c.play_unseen_games()
+		var four: Dictionary = c.draw_next()
+		ok = ok and four.team_a.has(YOU) and four.team_a[0] == YOU and not four.team_b.has(YOU)
+		var lineup: Dictionary = c.lineup_for(four, 1)
+		ok = ok and lineup.format == 1 and lineup.actors.size() == 3
+		ok = ok and lineup.actors.has(1) and lineup.actors.has(2) and lineup.actors.has(3)
+		ok = ok and lineup.actors[2].id == four.team_a[1]
+		ok = ok and lineup.actors[1].id == four.team_b[0] and lineup.actors[3].id == four.team_b[1]
+		for k in lineup.actors:
+			var a: Dictionary = lineup.actors[k]
+			ok = ok and a.has("name") and a.has("look") and a.has("style") and a.id != YOU
+	_check(ok, "you are team_a; partner is actor 2, opponents 1 and 3")
+
+
+func _test_partner_spread() -> void:
+	var counts := {}
+	for s in 200:
+		var c := _court(1000 + s)
+		c.paddle_in()
+		c.play_unseen_games()
+		var four: Dictionary = c.draw_next()
+		var partner: String = four.team_a[1]
+		counts[partner] = int(counts.get(partner, 0)) + 1
+	var share := 200.0 / 6.0
+	var ok := counts.size() == 6
+	for id in counts:
+		ok = ok and counts[id] >= 1 and counts[id] <= share * 2.0
+	print("      partner counts over 200 seeds: ", counts)
+	_check(ok, "every regular is your partner at least once, none above twice its share")
+
+
+func _test_rule() -> void:
+	var split_ok := true
+	var three_ok := true
+	var losers_ok := true
+	var checked := 0
+	for s in 40:
+		var c := _court(300 + s)
+		c.paddle_in()
+		var in_a_row := {}
+		for g in 30:
+			var four: Dictionary = c.on_court()
+			var ids := _ids(four)
+			for id in in_a_row.keys():
+				if not ids.has(id): in_a_row[id] = 0
+			for id in ids:
+				in_a_row[id] = int(in_a_row.get(id, 0)) + 1
+				three_ok = three_ok and in_a_row[id] <= 2
+			var result: Dictionary
+			if c.next_game_has_you():
+				var won := (s + g) % 2 == 0
+				c.record_result(won, [7, 4] if won else [3, 7])
+				result = c.board().results.back()
+			else:
+				result = c.play_unseen_games(1)[0]
+			var winners: Array = result.team_a if result.winner == 0 else result.team_b
+			var losers: Array = result.team_b if result.winner == 0 else result.team_a
+			var nxt: Dictionary = c.on_court()
+			var rk: Array = c.rack()
+			# Winners who stay are on opposite teams.
+			var staying := winners.filter(func(id): return _ids(nxt).has(id))
+			if staying.size() == 2:
+				checked += 1
+				split_ok = split_ok and nxt.team_a.has(staying[0]) != nxt.team_a.has(staying[1])
+			# Coming off: losers to the rack end, then the two-game winners; the rack keeps the
+			# tail of that order (newcomers are taken from the front).
+			var tired := winners.filter(func(id): return not staying.has(id))
+			var off: Array = losers + tired
+			var n := mini(off.size(), rk.size())
+			losers_ok = losers_ok and rk.slice(rk.size() - n) == off.slice(off.size() - n)
+			for id in losers:
+				losers_ok = losers_ok and (rk.has(id) or not staying.has(id))
+	_check(checked > 0 and split_ok, "staying winners end on opposite teams (%d games)" % checked)
+	_check(three_ok, "nobody plays three games in a row")
+	_check(losers_ok, "losers come off to the rack end")
+
+
+func _legal(score: Array) -> bool:
+	var hi := maxi(score[0], score[1])
+	var lo := mini(score[0], score[1])
+	return score.size() == 2 and hi >= 7 and hi - lo >= 2 and (hi == 7 or hi - lo == 2)
+
+
+func _test_scores() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var ok := true
+	for format in [1, 2]:
+		for i in 500:
+			var ra := rng.randf_range(2.0, 5.0)
+			var rb := rng.randf_range(2.0, 5.0)
+			ok = ok and _legal(Court.draw_score(ra, rb, format, rng))
+	_check(ok, "draw_score is always a legal final score (to 7, win by 2) in both formats")
+
+
+func _test_rating_gap() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	for format in [1, 2]:
+		var wins := 0
+		for i in 500:
+			var sc: Array = Court.draw_score(4.0, 3.0, format, rng)
+			if sc[0] > sc[1]: wins += 1
+		print("      format %d: 1.0 better team won %d of 500" % [format, wins])
+		_check(wins >= 300, "a 1.0 rating gap wins clearly more often (format %d)" % format)
+
+
+func _test_formats_and_seed() -> void:
+	_check(Court.open_play_format(0) == 1, "open_play_format(0) == 1")
+	_check(Court.open_play_format(1) == 1 and Court.open_play_format(2) == 2, "open_play_format keeps 1 and 2")
+	_check(Court.open_play_format(7) == 1, "open_play_format(other) == 1")
+	var a := _court(77)
+	var b := _court(77)
+	a.paddle_in()
+	b.paddle_in()
+	var ga: Array = a.play_unseen_games()
+	var gb: Array = b.play_unseen_games()
+	_check(str(ga) == str(gb) and str(a.draw_next()) == str(b.draw_next()) and str(a.board()) == str(b.board()),
+		"same seed gives the same sequence")
+
+
+func _test_ratings_missing() -> void:
+	var c := _court(4)
+	var ok := true
+	for r in c.regulars():
+		ok = ok and is_equal_approx(r.rating, 3.0)
+	_check(ok, "missing ratings file gives 3.0 each")
+	var path := "user://open_play_test_ratings.json"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "ratings": {"mara": 4.25}}))
+	f.close()
+	var r2: Array = Court.new(4, path).regulars()
+	var mara: Dictionary = r2.filter(func(r): return r.id == "mara")[0]
+	var dex: Dictionary = r2.filter(func(r): return r.id == "dex")[0]
+	_check(is_equal_approx(mara.rating, 4.25) and is_equal_approx(dex.rating, 3.0), "ratings file is read, gaps fall back to 3.0")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	var board: Dictionary = c.board()
+	_check(board.court == "Court 1" and board.rule == "Winners stay and split" and board.format == 1
+		and board.games_played == 0 and board.results.is_empty() and board.regulars.size() == 6,
+		"board shows court, rule, format and an empty start")
+
+
+func _test_session() -> void:
+	Court.reset_session()
+	var s1: RefCounted = Court.current()
+	_check(s1 != null and Court.current() == s1, "current() creates the session once")
+	Court.reset_session()
+	_check(Court.current() != s1, "reset_session() starts a new court")
+	Court.reset_session()
