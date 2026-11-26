@@ -795,7 +795,9 @@ func _king_progress() -> int:
 
 func _king_flow(op: Node, court: RefCounted) -> bool:
 	_check(_king_progress() == 0, "no reign before the challenge court")
-	court.set_rule(OpenPlayCourt.RULE_CHALLENGE)
+	# The board applies its saved rule on open and on PLAY (s4-court-board), so pick Challenge the way a
+	# player does: the board's switch (it saves the rule in the test profile).
+	_check(_press(op._board, "Challenge") and court.rule() == OpenPlayCourt.RULE_CHALLENGE, "Challenge on the board sets the challenge court")
 	for n in [1, 2]:
 		if n == 1: _press(op._board, "PLAY")
 		else: _press(op._result, "ONE MORE")
@@ -817,6 +819,7 @@ func _king_flow(op: Node, court: RefCounted) -> bool:
 	await _frames(2)
 	var toast: Node = op._result.get_node_or_null(RewardToast.NODE_NAME)
 	_check(toast != null and (toast.rewards as Array).any(func(r): return str(r.get("id", "")) == "king_reign"), "the reign record as a toast after the reveal")
+	PlayerProfile.set_value(CourtBoard.RULE_KEY, OpenPlayCourt.RULE_SPLIT)
 	court.set_rule(OpenPlayCourt.RULE_SPLIT)
 	return true
 
