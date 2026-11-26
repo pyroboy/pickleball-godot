@@ -66,6 +66,10 @@ func _test_data() -> void:
 		ok_ai = ok_ai and r.is_ai == true
 	for r in raw.regulars:
 		ok_ai = ok_ai and r.get("is_ai", false) == true
+		# The loader folds a bad style into 0, so check the raw JSON (JSON numbers are floats).
+		var st: Variant = r.get("style")
+		ok_style = ok_style and (typeof(st) == TYPE_FLOAT or typeof(st) == TYPE_INT) \
+			and float(st) == floorf(float(st)) and int(st) >= 0 and int(st) < Styles.NAMES.size()
 	_check(looks.size() == 6 and ok_look, "six distinct looks that exist in cards_meta.json")
 	_check(ids.size() == 6 and not ids.has(YOU), "six distinct ids, none is 'you'")
 	_check(ok_style, "valid styles with names from ai_playing_styles.gd")
@@ -139,13 +143,21 @@ func _test_partner_spread() -> void:
 
 
 func _test_rule() -> void:
+	# Seven players (you paddled in) and the six-player court before paddle_in, where the rack
+	# runs short and a loser goes straight back on.
+	_test_rule_with(true, "7 players")
+	_test_rule_with(false, "6 players")
+
+
+func _test_rule_with(with_you: bool, label: String) -> void:
 	var split_ok := true
 	var three_ok := true
 	var losers_ok := true
 	var checked := 0
-	for s in 40:
+	for s in 200:
 		var c := _court(300 + s)
-		c.paddle_in()
+		if with_you:
+			c.paddle_in()
 		var in_a_row := {}
 		for g in 30:
 			var four: Dictionary = c.on_court()
@@ -171,17 +183,17 @@ func _test_rule() -> void:
 			if staying.size() == 2:
 				checked += 1
 				split_ok = split_ok and nxt.team_a.has(staying[0]) != nxt.team_a.has(staying[1])
-			# Coming off: losers to the rack end, then the two-game winners; the rack keeps the
-			# tail of that order (newcomers are taken from the front).
+			# Coming off: losers to the rack end, then the two-game winners. Newcomers are taken
+			# from the rack, so those of `off` still waiting sit at the rack end in that order.
 			var tired := winners.filter(func(id): return not staying.has(id))
 			var off: Array = losers + tired
-			var n := mini(off.size(), rk.size())
-			losers_ok = losers_ok and rk.slice(rk.size() - n) == off.slice(off.size() - n)
+			var waiting := off.filter(func(id): return rk.has(id))
+			losers_ok = losers_ok and rk.slice(rk.size() - waiting.size()) == waiting
 			for id in losers:
-				losers_ok = losers_ok and (rk.has(id) or not staying.has(id))
-	_check(checked > 0 and split_ok, "staying winners end on opposite teams (%d games)" % checked)
-	_check(three_ok, "nobody plays three games in a row")
-	_check(losers_ok, "losers come off to the rack end")
+				losers_ok = losers_ok and not staying.has(id)
+	_check(checked > 0 and split_ok, "staying winners end on opposite teams (%s, %d games)" % [label, checked])
+	_check(three_ok, "nobody plays three games in a row (%s)" % label)
+	_check(losers_ok, "losers come off to the rack end (%s)" % label)
 
 
 func _legal(score: Array) -> bool:

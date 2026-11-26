@@ -247,7 +247,10 @@ func _finish_game(result: Dictionary) -> void:
 
 
 ## Winners stay and split: losers come off to the rack end; winners stay unless they have now
-## played two games in a row (they come off after the losers). Newcomers come from the rack front.
+## played two games in a row (they come off after the losers). Newcomers come from the rack front,
+## skipping anyone who has just played two in a row (with six players the rack runs short and a
+## loser goes straight back on). A streak counts games in a row: it ends only when a player sits
+## out the next game, not when they walk to the rack.
 func _apply_rule(winner: int) -> void:
 	var teams := [_court.team_a, _court.team_b]
 	for id in _on_court_ids():
@@ -260,14 +263,21 @@ func _apply_rule(winner: int) -> void:
 		else:
 			stay.append(id)
 	for id in teams[1 - winner]:
-		_streak[id] = 0
 		_rack.append(id)
 	for id in tired:
-		_streak[id] = 0
 		_rack.append(id)
 	var need := 4 - stay.size()
-	var incoming := _rack.slice(0, need)
-	_rack = _rack.slice(need)
+	var incoming: Array = []
+	for id in _rack:
+		if incoming.size() < need and int(_streak.get(id, 0)) < MAX_GAMES_IN_A_ROW:
+			incoming.append(id)
+	for id in _rack:
+		# Only when too few are rested (fewer than six players): fill from the rack front.
+		if incoming.size() < need and not incoming.has(id):
+			incoming.append(id)
+	_rack = _rack.filter(func(id): return not incoming.has(id))
+	for id in _rack:
+		_streak[id] = 0
 	_stayers = stay
 	_court = _pair(stay + incoming, stay)
 

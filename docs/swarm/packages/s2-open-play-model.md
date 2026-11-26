@@ -22,10 +22,12 @@ logic and data. No screens, no game.gd, no rating, no saving (the court lives fo
   - Ratings come from `data/open_play/regular_ratings.json` if it exists (`{"version":1,"ratings":{id: float}}`),
     else 3.0 each. They only feed `draw_score` for games you are not in, and are never shown.
   - Rule, winners stay and split: after a game every player on court adds one to their run of games.
-    The losers come off to the rack end (run reset). Winners whose run is now 2 come off after the
-    losers. Staying winners each partner a newcomer drawn at random. The rest come from the rack
-    front and are paired at random. You always end up in team_a, listed first.
-- `tools/open_play_tests.gd`: 30 checks, all from the brief, plus a ratings-file read and the session lifecycle.
+    The losers come off to the rack end. Winners whose run is now 2 come off after the losers.
+    Staying winners each partner a newcomer drawn at random. Newcomers come from the rack front,
+    skipping anyone whose run is 2; only when too few are rested does the rack front fill the rest.
+    A run ends only when a player sits out a game, not when they walk to the rack. You always end
+    up in team_a, listed first.
+- `tools/open_play_tests.gd`: 33 checks (30 before the review fixes), all from the brief, plus a ratings-file read and the session lifecycle.
 
 ## Files
 
@@ -88,3 +90,29 @@ logic and data. No screens, no game.gd, no rating, no saving (the court lives fo
 
 - None. `--import` left untracked `.uid` files for existing scripts and shaders in the worktree.
   They are not mine and are not committed.
+
+## Review fixes
+
+- Blocking, three games in a row on the six-player court: real. The old `_apply_rule` reset a
+  loser's run to 0 on the way to the rack; with six players a loser goes straight back on, so a
+  player could play three or more in a row. Fixed: a run now ends only for players who sit out the
+  next game (everyone left on the rack after newcomers are taken), and newcomers are taken from the
+  rack front skipping anyone who has just played two in a row. With six players this always works:
+  two consecutive games share exactly two players, those two sit out, and the other four play.
+  Rack order is otherwise unchanged; a skipped player keeps their place.
+- Should-fix, style check could not fail: real. `_test_data` now also checks each raw
+  `regulars.json` style is a whole number inside `ai_playing_styles.gd` NAMES (the loader folds bad
+  values into 0, so the loaded value proved nothing).
+- Should-fix, rule tests only with seven players: real. `_test_rule` now runs the same loop for
+  seven players (paddled in) and for the six-player court before paddle_in, 200 seeds x 30 games
+  each. The "losers to the rack end" check now reads: those of the players coming off (losers, then
+  tired winners) who are still waiting sit at the rack end in that order. With the old code
+  swapped back in, the new six-player check fails ("nobody plays three games in a row (6 players)").
+
+Checks after the fixes:
+- `tools/open_play_tests.gd`: 33 checks, 0 failed, exit 0. Partner counts unchanged (mara 37, dex 40,
+  lito 19, june 40, pia 33, rafa 31); rating gap 432/500 side-out, 405/500 rally.
+- Smoke: only the baseline line `ERROR: 2 resources still in use at exit`.
+- `tools/rule_tests.gd`, `tools/fault_tests.gd`, `tools/flight_tests.gd`: exit 0, no FAIL lines.
+- `tools/pause_menu_test.gd -- --mobile-runtime`: 149 checks, 0 failed.
+- No bench and no new windowed run: no file the match loads changed (the model has no reader yet).
