@@ -10,10 +10,14 @@ extends Node
 ## same scene: open play's next game, Rematch, the pause menu's Restart). Practice and the controls
 ## lesson record nothing. A rated game left after its first serve and before its end (scene left,
 ## or reset mid-game) records left_early = true: a rated loss.
+## Stage 4: your own shots through ShotTracker (game.ball's actor_hit_paddle and bounced) into
+## summary.shots, plus summary.court_rule and summary.event from the lineup; mode "tournament"
+## when lineup.event is "tournament".
 
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const MatchFormat := preload("res://scripts/match_format.gd")
 const PointEnding := preload("res://scripts/point_ending.gd")
+const ShotTracker := preload("res://scripts/progress/shot_tracker.gd")
 
 ## Miss words the player can see on the stamp (shot_execution_error.gd mishit causes).
 const VISIBLE_MISS_WORDS := ["EARLY", "LATE", "MOVING", "TOO LOW TO DRIVE", "LOW STAMINA"]
@@ -29,6 +33,7 @@ var _longest := 0
 var _started_msec := 0
 var _finished := false
 var _recorded := false
+var _tracker: RefCounted = ShotTracker.new()
 ## The latest summary and outcome this node recorded ({} before).
 var last_summary: Dictionary = {}
 var last_outcome: Dictionary = {}
@@ -37,6 +42,9 @@ var last_outcome: Dictionary = {}
 func setup(owner_game: Node) -> void:
 	game = owner_game
 	_begin()
+	var ball: Variant = game.get("ball")
+	if ball is Object and ball != null:
+		_tracker.track(ball, _your_actor(), _your_team(), _you())
 	for pair in [["point_finished", _on_point_finished], ["human_timing_read", _on_timing_read],
 			["match_finished", _on_match_finished], ["match_reset", _on_match_reset]]:
 		if game.has_signal(pair[0]) and not game.is_connected(pair[0], pair[1]):
@@ -52,6 +60,7 @@ func _begin() -> void:
 	_started_msec = Time.get_ticks_msec()
 	_finished = false
 	_recorded = false
+	_tracker.reset()
 
 
 ## Practice, the open practice wall and the controls lesson never count.
@@ -64,6 +73,7 @@ func skipped() -> bool:
 
 
 func mode() -> String:
+	if str(_lineup().get("event", "")) == "tournament": return "tournament"
 	if bool(game.get("open_play_active")): return "open_play"
 	return "doubles" if bool(game.get("doubles_mode")) else "singles"
 
@@ -84,8 +94,14 @@ func _your_actor() -> int:
 	return int(you.get_actor_id()) if you != null and you.has_method("get_actor_id") else 0
 
 
+func _lineup() -> Dictionary:
+	var lineup: Variant = game.get("lineup") if game != null else null
+	return lineup if lineup is Dictionary else {}
+
+
 func _on_point_finished(ending: Dictionary) -> void:
 	if _finished or skipped(): return
+	_tracker.point_ended(ending)
 	if int(ending.get("winner", -1)) == _your_team(): _points_won += 1
 	else: _points_lost += 1
 	_longest = maxi(_longest, int(ending.get("shots", 0)))
@@ -108,6 +124,7 @@ static func miss_cause(ending: Dictionary) -> String:
 func _on_timing_read(word: String) -> void:
 	if _finished or skipped(): return
 	var w := word.to_upper().strip_edges()
+	_tracker.note_timing(w)
 	if TIMING_WORDS.has(w): _timing[w] = int(_timing.get(w, 0)) + 1
 
 
@@ -126,6 +143,7 @@ func _on_match_reset(_score_before: Array) -> void:
 
 func _exit_tree() -> void:
 	_leave_if_rated()
+	_tracker.untrack()
 
 
 func _leave_if_rated() -> void:
@@ -156,7 +174,9 @@ func build_summary(won: bool, score: Array, left_early: bool) -> Dictionary:
 		"points_won": _points_won, "points_lost": _points_lost,
 		"misses": _misses.duplicate(), "timing": _timing.duplicate(), "longest_rally": _longest,
 		"minutes": snappedf(float(Time.get_ticks_msec() - _started_msec) / 60000.0, 0.01),
-		"date": Time.get_date_string_from_system()}
+		"date": Time.get_date_string_from_system(),
+		"shots": _tracker.counts(), "court_rule": int(_lineup().get("rule", 0)),
+		"event": str(_lineup().get("event", ""))}
 
 
 ## Partner and opponents. Open play: from the lineup, with ratings and levels. Private games:

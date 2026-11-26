@@ -29,6 +29,11 @@ const S3_WORDS := {
 	"switch_note": "Test switches. AI skill per player: each AI plays its own level, and your timing help is set above. Point stamp after a touch: a paddle touch that is not a shot names its player in the point stamp. Court board as home: the open play board opens instead of the menu.",
 	"override_note": "Set by the Rated court",
 }
+## Stage 4 words: the shot locks test switch.
+const S4_WORDS := {
+	"shot_locks_label": "Lock shots until unlocked (test)",
+	"switch_note": "Lock shots: a shot the Shot book has not unlocked yet plays as its plain shot in your own play. Off, every shot plays as today and the book only records.",
+}
 var _vbox: VBoxContainer
 ## Every setting row by key: {"row": the row node, "control": its input}. Used to show a
 ## session override (the Rated court) as a disabled row with a note.
@@ -327,13 +332,15 @@ func _build_beta_debug_tab() -> ScrollContainer:
 	_checkbox_row(v, S3_WORDS.split_label, "gameplay.ai_skill_per_player")
 	_checkbox_row(v, S3_WORDS.touch_label, "gameplay.touch_stamp_fix")
 	_checkbox_row(v, S3_WORDS.court_home_label, "interface.court_home")
-	var switch_note := Label.new()
-	switch_note.name = "S3SwitchNote"
-	switch_note.text = S3_WORDS.switch_note
-	switch_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	switch_note.add_theme_font_size_override("font_size", 16)
-	switch_note.add_theme_color_override("font_color", UiTheme.MUTED)
-	v.add_child(switch_note)
+	_checkbox_row(v, S4_WORDS.shot_locks_label, "gameplay.shot_locks")
+	for pair in [["S3SwitchNote", S3_WORDS.switch_note], ["S4SwitchNote", S4_WORDS.switch_note]]:
+		var switch_note := Label.new()
+		switch_note.name = pair[0]
+		switch_note.text = pair[1]
+		switch_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		switch_note.add_theme_font_size_override("font_size", 16)
+		switch_note.add_theme_color_override("font_color", UiTheme.MUTED)
+		v.add_child(switch_note)
 	var note: = Label.new()
 	note.text = "BLUE PLAYER REACH\n\nInner cyan ring: normal reach guide.\nOuter ring: wider and extended reach guide.\n\nThe outer ring glows amber when a valid longer contact is planned. A bright arc points toward that contact.\n\nThese are ground guides. Ball height, angle, bounce rules and swing timing still determine the hit.\n\nPREPARATION BLOCKS\n\nEight colored outer blocks suggest low, mid, high or overhead preparation while Hit is held. Gray zones show the existing preparation areas.\n\nThe low display reaches the floor, but actual paddle/floor clearance is unchanged. These blocks never grant extra reach or hit permission."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

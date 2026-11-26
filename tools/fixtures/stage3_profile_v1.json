@@ -1,0 +1,113 @@
+{
+	"build": 31,
+	"checksum": "962d54448741ce155f675ad456ec298d0e623af6f59a22d1cd0f2a5dfabedca3",
+	"data": {
+		"args": [
+			"s:profile",
+			{
+				"args": [],
+				"type": "Dictionary"
+			},
+			"s:founder",
+			{
+				"args": [],
+				"type": "Dictionary"
+			},
+			"s:progress",
+			{
+				"args": [
+					"s:version",
+					"i:1",
+					"s:rating",
+					{
+						"args": [
+							"s:games",
+							"i:4",
+							"s:rating",
+							"f:3.65622687864073",
+							"s:history",
+							[
+								"f:3.37021415671352",
+								"f:3.6918048123748",
+								"f:3.3606291726236",
+								"f:3.65622687864073"
+							],
+							"s:placement_done",
+							false,
+							"s:provisional",
+							true,
+							"s:settled_at_games",
+							"i:0"
+						],
+						"type": "Dictionary"
+					},
+					"s:level",
+					{
+						"args": [
+							"s:level",
+							"i:3",
+							"s:xp",
+							"i:14",
+							"s:total_xp",
+							"i:464"
+						],
+						"type": "Dictionary"
+					},
+					"s:records",
+					{
+						"args": [
+							"s:games",
+							"i:6",
+							"s:wins",
+							"i:4",
+							"s:best_streak",
+							"i:2",
+							"s:streak",
+							"i:0",
+							"s:longest_rally",
+							"i:9",
+							"s:best_rating",
+							"f:0.0"
+						],
+						"type": "Dictionary"
+					},
+					"s:stats",
+					{
+						"args": [
+							"s:timing",
+							{
+								"args": [
+									"s:PERFECT",
+									"i:12",
+									"s:GOOD",
+									"i:6"
+								],
+								"type": "Dictionary"
+							},
+							"s:misses",
+							{
+								"args": [
+									"s:LATE",
+									"i:6",
+									"s:NET",
+									"i:3"
+								],
+								"type": "Dictionary"
+							},
+							"s:rated_games",
+							"i:4",
+							"s:rec_games",
+							"i:2"
+						],
+						"type": "Dictionary"
+					}
+				],
+				"type": "Dictionary"
+			}
+		],
+		"type": "Dictionary"
+	},
+	"format": "pixel-pickleball-save",
+	"saved_unix": 1795733705,
+	"version": 2
+}
