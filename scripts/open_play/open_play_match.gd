@@ -12,6 +12,16 @@ extends Node
 ## game.gd asks is_open() (pauses aim and tools while true) and handle_back() (Back): card ->
 ## result, result -> board, matchup -> board, board -> false (the pause menu opens).
 ## Event-driven: no _process; the layer holds nothing until a game ends.
+## Stage 4 (s4-cup-screens): the board gets {"in_match": true}; its `tournament_pressed` (when the
+## board has it) opens the Court 1 Cup: the saved one (profile key CUP_KEY, Tournament.from_dict)
+## or a new cup with the court's Rated flag and format, saved at once. The tournament screen's
+## PLAY -> play_unseen, lineup_for, the matchup with the round -> "Tap when ready" ->
+## game.start_next_game(lineup). A cup game's end (game.lineup.event == "tournament") is handled
+## before the court's: cup.record_result, play_unseen, the cup saved; when it is over the medal is
+## recorded once (ProgressService.record_event kind "medal") and the saved cup cleared. Its ONE MORE
+## opens the tournament screen. A court game on the challenge court that leaves you on top records
+## the reign (record_event kind "king_reign"). The events' rewards join the result's rewards.
+## Back: tournament -> board; a cup matchup -> the tournament screen.
 
 const OpenPlayCourt = preload("res://scripts/open_play/open_play_court.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
@@ -20,6 +30,11 @@ const MatchFormat = preload("res://scripts/match_format.gd")
 const ResultScreen = preload("res://scripts/ui/result_screen.gd")
 const ResultCard = preload("res://scripts/ui/result_card.gd")
 const ProgressService = preload("res://scripts/progress/progress_service.gd")
+const Tournament = preload("res://scripts/open_play/tournament.gd")
+const TournamentScreen = preload("res://scripts/ui/tournament_screen.gd")
+const PlayerProfile = preload("res://scripts/player_profile.gd")
+const CUP_KEY := "cup_active"
+const CUP_EVENT := "tournament"
 
 ## Every word this node adds (the screens hold their own).
 const WORDS := {
@@ -42,6 +57,11 @@ var _latest: Dictionary = {}
 var _result_info: Dictionary = {}
 var _finish_frame := -1
 var _pending_board := false
+var cup: RefCounted                  # the Court 1 Cup in play (or just finished), null before
+var _tournament: Control
+var _cup_game := false               # the lineup on court is a cup match
+var _event_rewards: Array = []       # rewards of this game's record_event calls
+var _cup_line: Dictionary = {}       # this cup game for the result: {round, won, medal}
 
 
 func setup(owner_game: Node) -> void:
@@ -53,7 +73,7 @@ func setup(owner_game: Node) -> void:
 
 func is_open() -> bool:
 	return _pending_board or is_instance_valid(_board) or is_instance_valid(_matchup) \
-		or is_instance_valid(_result) or is_instance_valid(_card)
+		or is_instance_valid(_result) or is_instance_valid(_card) or is_instance_valid(_tournament)
 
 
 ## Back: card -> result, result -> board, matchup -> board (true); on the board the pause menu
@@ -62,7 +82,10 @@ func handle_back() -> bool:
 	if is_instance_valid(_card):
 		_close_card()
 		return true
-	if is_instance_valid(_result) or is_instance_valid(_matchup):
+	if is_instance_valid(_matchup) and _cup_game:
+		_show_tournament()
+		return true
+	if is_instance_valid(_result) or is_instance_valid(_matchup) or is_instance_valid(_tournament):
 		_show_board()
 		return true
 	return false
@@ -83,18 +106,60 @@ func _level() -> String:
 
 
 func _on_match_finished(winner_team: int, score: Array) -> void:
-	if court == null or not court.next_game_has_you(): return
 	var you_team: int = int(game.player_left.team_id) if game.get("player_left") != null and "team_id" in game.player_left else 0
 	var left := int(score[0]) if score.size() > 0 else 0
 	var right := int(score[1]) if score.size() > 1 else 0
 	var ours := [left, right] if you_team == 0 else [right, left]
-	court.record_result(winner_team == you_team, ours)
-	var results: Array = court.board().get("results", [])
-	_latest = results.back() if not results.is_empty() else {}
+	var won := winner_team == you_team
+	_event_rewards = []
+	_cup_line = {}
+	var lineup: Variant = game.get("lineup")
+	_cup_game = lineup is Dictionary and str((lineup as Dictionary).get("event", "")) == CUP_EVENT
+	if _cup_game:
+		if not _record_cup_game(won, ours): return
+	else:
+		if court == null or not court.next_game_has_you(): return
+		court.record_result(won, ours)
+		var results: Array = court.board().get("results", [])
+		_latest = results.back() if not results.is_empty() else {}
+		_record_reign()
 	_finish_frame = Engine.get_physics_frames()
 	_result_info = {}
 	_pending_board = true
 	get_tree().create_timer(BOARD_DELAY_S, false).timeout.connect(_show_result)
+
+
+## Your cup match is over: into the bracket, the rest of the round drawn, the cup saved; at the
+## end the medal is recorded once and the saved cup cleared. False when there is no cup match.
+func _record_cup_game(won: bool, ours: Array) -> bool:
+	if cup == null: cup = Tournament.from_dict(PlayerProfile.get_value(CUP_KEY, {}))
+	if cup == null or cup.next_match().is_empty():
+		push_warning("open play: a cup game ended without a cup match")
+		return false
+	var nm: Dictionary = cup.next_match()
+	var was_over: bool = cup.is_over()
+	cup.record_result(won, ours)
+	cup.play_unseen()
+	# The bracket line for the fallback result (names come from the cup, the guest included).
+	_latest = {"team_a": nm.team_a, "team_b": nm.team_b, "score": ours, "winner": 0 if won else 1}
+	_cup_line = {"round": str(nm.round_id), "won": won, "medal": cup.medal()}
+	if cup.is_over() and not was_over:
+		var res: Dictionary = ProgressService.record_event({"kind": "medal", "medal": cup.medal()})
+		_event_rewards.append_array(res.get("rewards", []))
+		PlayerProfile.set_value(CUP_KEY, {})
+	elif not cup.is_over():
+		PlayerProfile.set_value(CUP_KEY, cup.to_dict())
+	return true
+
+
+## The challenge court: you are on top after this game -> the reign so far (the profile keeps
+## the longest; a record reward when an earlier best is beaten).
+func _record_reign() -> void:
+	if not court.has_method("rule") or court.rule() != OpenPlayCourt.RULE_CHALLENGE: return
+	var reign: Dictionary = court.reign()
+	if not (reign.get("team", []) as Array).has(CourtBoard.YOU): return
+	var res: Dictionary = ProgressService.record_event({"kind": "king_reign", "games": int(reign.get("games", 0))})
+	_event_rewards.append_array(res.get("rewards", []))
 
 
 func _ensure_layer() -> void:
@@ -106,7 +171,7 @@ func _ensure_layer() -> void:
 
 
 func _clear_screens() -> void:
-	for node in [_board, _matchup, _result, _card]:
+	for node in [_board, _matchup, _result, _card, _tournament]:
 		if is_instance_valid(node):
 			node.get_parent().remove_child(node)
 			node.queue_free()
@@ -114,27 +179,40 @@ func _clear_screens() -> void:
 	_matchup = null
 	_result = null
 	_card = null
+	_tournament = null
 
 
 ## This game's result: MatchStats' summary and outcome when they were recorded for this game
 ## (the same physics frame as match_finished), else the court's result without rating or Level.
 func result_info() -> Dictionary:
 	if not _result_info.is_empty(): return _result_info
-	var rec_court: bool = not court.is_rated()
-	if ProgressService.last_frame == _finish_frame and str(ProgressService.last_summary.get("mode", "")) == "open_play":
-		_result_info = ResultScreen.info_for(ProgressService.last_summary, ProgressService.last_outcome, rec_court)
-		return _result_info
+	_result_info = _base_result_info()
+	var rewards: Array = _result_info.get("rewards", [])
+	rewards.append_array(_event_rewards)
+	_result_info["rewards"] = ProgressService.sort_rewards(rewards)
+	_result_info["cup"] = _cup_line.duplicate()
+	return _result_info
+
+
+func _base_result_info() -> Dictionary:
+	var rated_game: bool = bool(cup.is_rated()) if _cup_game and cup != null else bool(court.is_rated())
+	var rec_court: bool = not rated_game
+	# MatchStats names a cup game's mode "tournament" (from the lineup's event), a court game's "open_play".
+	if ProgressService.last_frame == _finish_frame and str(ProgressService.last_summary.get("mode", "")) in ["open_play", CUP_EVENT]:
+		return ResultScreen.info_for(ProgressService.last_summary, ProgressService.last_outcome, rec_court)
 	var names: Dictionary = CourtBoard.names_by_id(court.board())
+	if _cup_game and cup != null:
+		for id in _latest.get("team_a", []) + _latest.get("team_b", []):
+			names[str(id)] = str(cup.player(str(id)).get("name", names.get(str(id), id))) if str(id) != CourtBoard.YOU else CourtBoard.WORDS.you
 	var ours: Array = _latest.get("team_a", [])
 	var theirs: Array = _latest.get("team_b", [])
 	var partner := ""
 	for id in ours:
 		if str(id) != CourtBoard.YOU: partner = str(names.get(str(id), id))
-	_result_info = {"won": int(_latest.get("winner", 1)) == 0, "score": _latest.get("score", [0, 0]),
+	return {"won": int(_latest.get("winner", 1)) == 0, "score": _latest.get("score", [0, 0]),
 		"partner": partner, "opponents": theirs.map(func(id): return str(names.get(str(id), id))),
 		"rated": false, "rec": rec_court, "outcome": {}, "longest_rally": 0,
-		"date": Time.get_date_string_from_system()}
-	return _result_info
+		"date": Time.get_date_string_from_system(), "rewards": [], "cup": {}}
 
 
 func _show_result() -> void:
@@ -145,7 +223,7 @@ func _show_result() -> void:
 	_result = ResultScreen.new()
 	_result.name = "Result"
 	_result.setup(result_info())
-	_result.one_more.connect(_on_play)
+	_result.one_more.connect(_show_tournament if _cup_game else _on_play)
 	_result.show_board.connect(_show_board)
 	_result.show_card.connect(_show_card)
 	_layer.add_child(_result)
@@ -175,13 +253,71 @@ func _show_board() -> void:
 	court.set_format(int(_setting("gameplay.match_format", 0)))
 	_board = CourtBoard.new()
 	_board.name = "CourtBoard"
-	_board.setup(court, {"level": _level(), "format": _format(), "latest": _latest, "leave_caption": WORDS.leave})
+	_board.setup(court, {"level": _level(), "format": _format(), "latest": {} if _cup_game else _latest,
+		"leave_caption": WORDS.leave, "in_match": true})
 	_board.play_pressed.connect(_on_play)
+	if _board.has_signal("tournament_pressed"): _board.connect("tournament_pressed", open_tournament)
 	_board.back_requested.connect(_on_leave)
 	_layer.add_child(_board)
 
 
+# --- The Court 1 Cup ----------------------------------------------------------------------------
+
+## The board's Tournament entry: the cup in play, the saved one, or a new one (saved at once).
+func open_tournament() -> void:
+	if cup == null or (cup.is_over() and not _cup_game):
+		cup = Tournament.from_dict(PlayerProfile.get_value(CUP_KEY, {}))
+	if cup == null: _new_cup()
+	_show_tournament()
+
+
+func _new_cup() -> void:
+	var fresh: RefCounted = Tournament.new(-1, court.is_rated() if court != null else false, _format())
+	if not fresh.start():
+		push_warning("open play: the cup could not start")
+		return
+	cup = fresh
+	PlayerProfile.set_value(CUP_KEY, cup.to_dict())
+
+
+func _show_tournament() -> void:
+	_pending_board = false
+	if not is_inside_tree(): return
+	_ensure_layer()
+	_clear_screens()
+	_tournament = TournamentScreen.new()
+	_tournament.name = "Tournament"
+	_tournament.setup(cup, {"format": _format(), "rated": court.is_rated() if court != null else false})
+	_tournament.play_pressed.connect(_on_cup_play)
+	_tournament.new_cup_pressed.connect(_on_new_cup)
+	_tournament.back_requested.connect(_show_board)
+	_layer.add_child(_tournament)
+
+
+func _on_new_cup() -> void:
+	_new_cup()
+	_cup_game = false
+	if is_instance_valid(_tournament): _tournament.setup(cup, {"format": _format()})
+
+
+func _on_cup_play() -> void:
+	if cup == null or cup.next_match().is_empty(): return
+	cup.play_unseen()
+	_lineup = cup.lineup_for()
+	if _lineup.is_empty(): return
+	PlayerProfile.set_value(CUP_KEY, cup.to_dict())
+	_cup_game = true
+	_clear_screens()
+	_matchup = MatchupCard.new()
+	_matchup.name = "Matchup"
+	_matchup.setup(MatchupCard.info_for_cup(cup, cup.next_match(), int(cup.current_format()), true))
+	_matchup.ready_pressed.connect(_on_ready)
+	_matchup.back_requested.connect(_show_tournament)
+	_layer.add_child(_matchup)
+
+
 func _on_play() -> void:
+	_cup_game = false
 	court.paddle_in()
 	court.play_unseen_games()
 	var four: Dictionary = court.draw_next()
