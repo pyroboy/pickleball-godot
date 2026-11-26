@@ -2262,3 +2262,17 @@ Fill in each Verdict after reading the result.
   - serves 5, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 65 AI hits
   - budget s1 (serial): Worst tick: mean 7.0 / p90 8.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.66 ms per tick (budget average 3 ms)  OK
 - Verdict: Keep. All rules pass (one seed, read as 'no worse'): against ws_off, stretched contacts 2 of 65 vs 3 of 86, wobbling wind-ups 7 of 65 vs 13 of 86, flutter 0.66 vs 0.75 per hit, snap-back 1 of 70 vs 0 of 89, head-to-ball over 15 cm 1 vs 2, tick cost 2.66 vs 2.69 ms, worst tick p90 8.6 vs 9.5 ms (over the 6 ms budget, as before). The rally differs from the base (4 points and 65 hits vs 2 and 86): feet are read in play, as in ws_anchor. Feet result from tools/windup_feet_probe.gd (two seeds, 120 s): stance shape right at the hit in 45 of 64 and 39 of 52; made before the hit in 55 of 64 and 47 of 52; delay 0.17 and 0.07 s (switch off 0.43 s); feet set 0.27 s before the hit (off 0.00 s); fast arrivals with the shape right 7 of 13 and 9 of 11 (off 3 of 16); no planted-foot slide.
+
+## 2026-11-27 01:50 · swarm_base · bench
+- Objective: Swarm baseline: pose trace of the base tree, for IDENTICAL checks of every swarm package (no decision; reference run)
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Reference kept at logs/bench_swarm_base.pose.jsonl.gz in the integration worktree; every swarm package compares its defaults-off run against it.
+
+## 2026-11-27 01:50 · swarm_base2 · bench
+- Objective: Is the 60 s seeded bench deterministic run to run on the base tree? If yes, IDENTICAL against swarm_base is a valid proof for every package; if not, find another proof
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Deterministic: pose_diff against swarm_base says IDENTICAL. IDENTICAL is the proof used for hard limit 3.
