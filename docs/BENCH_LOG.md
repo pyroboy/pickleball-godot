@@ -2330,3 +2330,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. pose_diff against swarm_base says IDENTICAL (within 1.00 mm), points and serves unchanged: the photo mode layout fix (safe area via mobile_layout.gd, re-place after the first layout) is visual only.
+
+## 2026-11-27 02:18 · s1w1_load · bench
+- Objective: compile check after merging Stage 1 wave 1
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: pass. Match loads and plays 20 s with 0 script errors after merging s1-foundation, s1-guide-text, s1-kitchen-line-serve, s1-photo-clean-view (all switches at default). Compile check only, no gameplay comparison.
