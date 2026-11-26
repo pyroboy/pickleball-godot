@@ -132,3 +132,28 @@ Branch `swarm/s2-settings-probe`, worktree `pickleball-godot-swarm-wt/s2-setting
   verdicts, as every bench requires.
 - `--import` (to make `tools/settings_keys_test.gd.uid`) also created about 35 `.uid` files for
   other scripts and shaders that had none; they are left untracked and uncommitted.
+
+## Review fixes
+
+- Blocking (real): `_load_perf_toggles` still checked only `RuntimePolicy.autoplay`, so a
+  `--pin-settings` run (every `human_seat_bench.sh` run) copied this Mac's saved `perf.*`
+  switches into PerfToggles and ignored `--set=perf.x=` pins. Fixed: it now checks `_pinned()`
+  (autoplay or pin_settings), so the Built / Decisions lines about perf switches are now true.
+  Default runs (neither flag) still read the saved switches; `--autoplay` runs are unchanged.
+- New child-run checks in `tools/settings_keys_test.gd`: under `--pin-settings` a saved
+  `perf.crowd_offscreen_skip=false` (in-memory config only, never saved) is not applied, and
+  `--set=perf.env_bake_cache=false` is. With the old line put back temporarily, both checks FAIL
+  (child exit 1); with the fix 67 checks, 0 failed.
+- Rerun after the fix: smoke = baseline line only; all `tools/*_tests.gd` and `*_test.gd` exit 0
+  except the known `human_shot_choice_tests` 1 FAIL; `autopose_handles_tests` its known error
+  line; rule, fault, flight and pause_menu tests pass.
+- Switch-off bench `tools/bench.sh s2settings_fix_off 60` (OBJ set, serial, lock): pose_diff vs
+  `bench_swarm_base` IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s.
+  Budget: scoped tick 2.67 ms (budget 3, OK); worst tick mean 7.4 / p90 8.5 ms (over 6 ms, as the
+  base). Verdict filled in `docs/BENCH_LOG.md`. No switch-on bench: no gameplay code touched.
+- Probe reruns (now with perf switches at defaults/pins): `s2probe_fix_plain 60`: 0 script errors;
+  serves 1, hits 3, misses 0, faults 0; won 0 lost 3, mean 4.67 shots; aim focus engaged 3 times,
+  1.10 s. `AIM=1 SETS=gameplay.aim_speed=0 s2probe_fix_aim 60`: 0 script errors; serves 1, hits 3,
+  misses 1, faults 0; won 1 lost 3, mean 3.50 shots; aim focus engaged 4 times, 1.17 s.
+- Windowed check not rerun: the change only touches the pinned branch, which a normal window run
+  never takes.

@@ -120,7 +120,7 @@ func _value_checks() -> void:
 func _child_run() -> void:
 	var out: Array = []
 	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "tools/settings_keys_test.gd", "--",
-		"--mobile-runtime", "--pin-settings", "--set=gameplay.aim_speed=1", "--set=gameplay.match_format=9", CHILD_ARG]
+		"--mobile-runtime", "--pin-settings", "--set=gameplay.aim_speed=1", "--set=gameplay.match_format=9", "--set=perf.env_bake_cache=false", CHILD_ARG]
 	var code: int = OS.execute(OS.get_executable_path(), args, out, true)
 	for line in "".join(out).split("\n"):
 		if line.contains("[child]"): print("  " + line.strip_edges())
@@ -136,6 +136,7 @@ func _child_tick() -> void:
 			_check(s.get_value("gameplay.aim_speed") == 1, "--set=gameplay.aim_speed=1 reads 1 (got %s)" % str(s.get_value("gameplay.aim_speed")))
 			_check(s.get_value("gameplay.match_format") == 0, "--set=gameplay.match_format=9 (out of range) reads 0")
 			_check(s.get_value("gameplay.aim_focus_seconds") == s.DEFAULTS["gameplay.aim_focus_seconds"], "unpinned gameplay key reads its default, not the saved file")
+			_perf_child_checks(s)
 			# Only when the pin is confirmed: a set_value here must stay in memory.
 			if s._pinned():
 				s.set_value("gameplay.aim_speed", 2)
@@ -145,6 +146,18 @@ func _child_tick() -> void:
 			_check(_settings_mtime() == _mtime, "no save after set_value under --pin-settings")
 			quit(1 if _fails > 0 else 0)
 			_step = 2
+
+## Perf switches under --pin-settings: a saved perf key (put into the in-memory config only,
+## never saved) is not applied, and a --set=perf.<name>= pin is. Default of both is true.
+const PERF_SAVED := "crowd_offscreen_skip"   # saved false: must stay at its default (true)
+const PERF_PINNED := "env_bake_cache"        # --set=perf.env_bake_cache=false: must read false
+func _perf_child_checks(s: Node) -> void:
+	var config: ConfigFile = s.get("_config")
+	config.set_value("perf", PERF_SAVED, false)
+	s._load_perf_toggles()
+	_check(PerfToggles.get_toggle(PERF_SAVED) == true, "saved perf.%s=false not applied under --pin-settings" % PERF_SAVED)
+	_check(PerfToggles.get_toggle(PERF_PINNED) == false, "--set=perf.%s=false pin applied under --pin-settings" % PERF_PINNED)
+	config.erase_section_key("perf", PERF_SAVED)
 
 func _controls(node: Node, cls: String, out: Array) -> Array:
 	for c in node.get_children():

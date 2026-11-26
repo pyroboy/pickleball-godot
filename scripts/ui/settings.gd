@@ -106,13 +106,14 @@ func _ready() -> void :
 	_load_perf_toggles()
 
 ## Performance switches (docs/PERFORMANCE_PLAN.md "one build, several switches"): saved as
-## "perf.<name>" keys, copied into PerfToggles here and on every change. A bench never reads
-## the saved file: there they come from --set=perf.<name>=false or the PerfToggles defaults.
+## "perf.<name>" keys, copied into PerfToggles here and on every change. A bench or a pinned
+## tool run (--autoplay / --pin-settings) never reads the saved file: there they come from
+## --set=perf.<name>=false or the PerfToggles defaults.
 const PERF_UNLOCK_KEY := "perf_dev.unlocked"   # phone: the hidden Performance tab was unlocked
 func _load_perf_toggles() -> void:
 	for n in PerfToggles.NAMES:
 		var v: Variant = null
-		if RuntimePolicy.autoplay: v = RuntimePolicy.setting_override("perf." + n)
+		if _pinned(): v = RuntimePolicy.setting_override("perf." + n)
 		elif _config.has_section_key("perf", n): v = _config.get_value("perf", n)
 		if typeof(v) == TYPE_BOOL: PerfToggles.set_toggle(n, v)
 	_apply_perf_engine()

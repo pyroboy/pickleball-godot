@@ -2395,3 +2395,10 @@ Fill in each Verdict after reading the result.
   - points won 0 lost 1, mean 4.0 shots per rally, endings {'UNCOVERED': 1}
   - aim focus engaged 2, 1.07 s real time in aim slow motion
 - Verdict: Pass, tool check only (no gameplay decision): the OBJ run appended exactly this entry with the probe_outcome numbers, 0 script errors.
+
+## 2026-11-27 03:12 · s2settings_fix_off · bench
+- Objective: review fix: perf switches pinned under --pin-settings; default and --autoplay runs unchanged
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, default runs unchanged: pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base (--autoplay already pinned perf switches; the fix only changes --pin-settings runs). Budget: scoped tick 2.67 ms (budget 3, OK); worst tick mean 7.4 / p90 8.5 ms (over 6 ms, as on the base 8.0 / 8.4). Serial run under the team lock.
