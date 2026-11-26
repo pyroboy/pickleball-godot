@@ -45,6 +45,9 @@ wide scaled by `CourtBoard.scale_of`, placed inside `Layout.safe_rect`.
   - `static attach(target: Control, count: int) -> Control` (child `RedDot` of the target; attach
     again updates the same node; count <= 0 clears), `static clear(target)`, `static has_dot`,
     `static text_for(n)` ("NEW" for 1, the number, "99+"), `static caption_rect(target)`.
+  - Container targets: on a Container the badge sits under a Node2D anchor `RedDotAnchor`
+    (no Container sorts a Node2D), so a PanelContainer never stretches it and a BoxContainer gives
+    it no slot. `static dot_of(target)` returns the badge either way; `clear` removes the anchor too.
   - White sans text (27 units = 14.1 pt) on the kit red (`UiTheme.TEAM_RED` x 0.8). Placed in the
     target's top-right corner, inside its rect; if that covers the caption (a Button's text, or
     the target's first Label) it moves above the caption, else beside it, else shrinks until it
@@ -128,6 +131,31 @@ From the worktree, `G` = the toolchain Godot, each with `< /dev/null`.
 ## Plan corrections
 
 None.
+
+## Review fixes
+
+- **RedDot on Container targets (should-fix, real).** `attach()` added the badge as a plain child,
+  so a PanelContainer fitted it to the whole card (covering the caption) and a BoxContainer gave it a
+  layout slot that shifted the other children. Fix: on a Container target the badge goes under a
+  Node2D anchor named `RedDotAnchor` at the target's origin. Containers sort only Control children,
+  so the badge keeps its hand placement; it still inherits the target's transform (ancestor moves,
+  scrolling), visibility and clipping, and stays MOUSE_FILTER_IGNORE. Non-Container targets keep the
+  old structure (`RedDot` direct child), so `tab_bar.gd` is unchanged. New `static dot_of(target)`
+  finds the badge in both shapes (use it, not `get_node`); `has_dot` and `clear` use it, and `clear`
+  frees the anchor. The badge also re-places on the Container's `sort_children` (its caption moves
+  after the container's own resize). `caption_rect` now finds the first visible Label or Button with
+  text anywhere inside the target (through nested containers) and uses the text's extent inside a
+  Label (alignment, stylebox margins; a wrapping or multi-line Label counts as all text), not the
+  Label's whole rect, which in a PanelContainer is the whole card.
+- Tests added to `tools/reward_ui_test.gd` (`_dot_container_case`, at 720x1280 and 375x667): a
+  PanelContainer card with a "Locker" Label: badge found by `dot_of`, smaller than half the card,
+  inside it, clear of the caption, updates in place, follows a resize, clear removes badge and
+  anchor; an HBoxContainer of three buttons: every child keeps its rect after attach, badge small
+  and inside, clear of the first caption, a tap on it reaches the button under it, clear removes it.
+- Rerun: reward_ui_test **234 checks, 0 failed** (was 208); smoke exactly the baseline line;
+  rule_tests 22/0, fault_tests 62/0 (1 known gap, baseline), flight_tests 22/0, pause_menu_test
+  153/0. No bench: no file the match loads was touched (red_dot.gd is loaded only by tab_bar.gd and
+  the test; nothing in the match or title preloads either yet).
 
 ## Hand-off
 

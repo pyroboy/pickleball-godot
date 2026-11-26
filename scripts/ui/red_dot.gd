@@ -5,6 +5,10 @@ extends PanelContainer
 ## inside the target's rect and keeps clear of a Button's caption (or the target's first Label).
 ## It never takes input (MOUSE_FILTER_IGNORE): a tap goes to the target.
 ## No class_name: preload by path. No _process: it re-places itself on the target's `resized`.
+## Any Control can be the target, Containers too (a PanelContainer card, a BoxContainer row): on a
+## Container the badge sits under a Node2D anchor named "RedDotAnchor", which no Container sorts,
+## so the container neither stretches the badge nor gives it a layout slot. Read the badge with
+## `dot_of(target)`, not get_node.
 ##
 ##   RedDot.attach(button, 1)     # "NEW"; attach again to change the count (idempotent)
 ##   RedDot.clear(button)         # when the thing has been seen
@@ -14,6 +18,7 @@ const UiTheme := preload("res://scripts/ui/game_ui_theme.gd")
 const CourtBoard := preload("res://scripts/ui/court_board.gd")
 const SCRIPT_PATH := "res://scripts/ui/red_dot.gd"
 const NODE_NAME := "RedDot"
+const ANCHOR_NAME := "RedDotAnchor"
 
 ## Every word the badge shows, in one place.
 const WORDS := {
@@ -48,25 +53,44 @@ static func attach(target: Control, n: int) -> Control:
 	if n <= 0:
 		clear(target)
 		return null
-	var dot = target.get_node_or_null(NODE_NAME)
-	if dot == null or dot.is_queued_for_deletion():
+	var dot := dot_of(target)
+	if dot == null:
 		dot = load(SCRIPT_PATH).new()
 		dot.name = NODE_NAME
-		target.add_child(dot)
+		if target is Container:
+			# Containers sort every Control child; a Node2D is never sorted, and the badge under it
+			# still inherits the target's transform, visibility and clipping.
+			var anchor := Node2D.new()
+			anchor.name = ANCHOR_NAME
+			target.add_child(anchor)
+			anchor.add_child(dot)
+		else:
+			target.add_child(dot)
 	dot.set_count(n)
+	return dot
+
+
+## The badge on `target`, or null.
+static func dot_of(target: Node) -> Control:
+	if not is_instance_valid(target): return null
+	var dot := target.get_node_or_null(NODE_NAME) as Control
+	if dot == null:
+		dot = target.get_node_or_null(NodePath(ANCHOR_NAME + "/" + NODE_NAME)) as Control
+	if dot == null or dot.is_queued_for_deletion(): return null
 	return dot
 
 
 static func clear(target: Node) -> void:
 	if not is_instance_valid(target): return
-	var dot := target.get_node_or_null(NODE_NAME)
-	if dot == null: return
-	target.remove_child(dot)
-	dot.queue_free()
+	for path in [NODE_NAME, ANCHOR_NAME]:
+		var node := target.get_node_or_null(NodePath(path))
+		if node != null:
+			target.remove_child(node)
+			node.queue_free()
 
 
 static func has_dot(target: Node) -> bool:
-	return is_instance_valid(target) and target.get_node_or_null(NODE_NAME) != null
+	return dot_of(target) != null
 
 
 func _init() -> void:
@@ -88,38 +112,84 @@ func set_count(n: int) -> void:
 
 
 func _enter_tree() -> void:
-	_target = get_parent() as Control
+	var parent := get_parent()
+	if parent != null and parent.name == ANCHOR_NAME and parent is Node2D:
+		parent = parent.get_parent()
+	_target = parent as Control
 	if _target != null and not _target.resized.is_connected(_place):
 		_target.resized.connect(_place)
+	# A Container lays its children out after its own resize: re-place once they (the caption) moved.
+	if _target is Container and not (_target as Container).sort_children.is_connected(_place):
+		(_target as Container).sort_children.connect(_place)
 	_place()
 
 
 func _exit_tree() -> void:
-	if _target != null and is_instance_valid(_target) and _target.resized.is_connected(_place):
-		_target.resized.disconnect(_place)
+	if _target != null and is_instance_valid(_target):
+		if _target.resized.is_connected(_place): _target.resized.disconnect(_place)
+		if _target is Container and (_target as Container).sort_children.is_connected(_place):
+			(_target as Container).sort_children.disconnect(_place)
 	_target = null
 
 
-## Where the target's caption is, in the target's own coordinates (empty when it has none).
+## Where the target's caption is, in the target's own coordinates (empty when it has none): a
+## Button target's text, else the text of its first visible Label or Button inside (searched
+## through containers, the badge itself skipped).
 static func caption_rect(target: Control) -> Rect2:
-	if target is Button:
-		var b := target as Button
-		if b.text.is_empty(): return Rect2()
-		var font := b.get_theme_font("font")
-		var fsize := b.get_theme_font_size("font_size")
-		var text_size := font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)
-		var box := b.get_theme_stylebox("normal")
-		var inner := Rect2(Vector2(box.get_margin(SIDE_LEFT), box.get_margin(SIDE_TOP)),
-			b.size - Vector2(box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT), box.get_margin(SIDE_TOP) + box.get_margin(SIDE_BOTTOM)))
-		var x := inner.position.x
-		match b.alignment:
-			HORIZONTAL_ALIGNMENT_CENTER: x += (inner.size.x - text_size.x) * 0.5
-			HORIZONTAL_ALIGNMENT_RIGHT: x += inner.size.x - text_size.x
-		return Rect2(Vector2(x, inner.position.y + (inner.size.y - text_size.y) * 0.5), text_size)
-	for child in target.get_children():
-		if child is Label and (child as Label).visible and child.name != NODE_NAME:
-			return Rect2((child as Label).position, (child as Label).size)
-	return Rect2()
+	if target is Button: return _button_text_rect(target as Button)
+	var found := _first_caption(target)
+	if found == null: return Rect2()
+	var local := _button_text_rect(found as Button) if found is Button else _label_text_rect(found as Label)
+	if not local.has_area(): return Rect2()
+	return Rect2(local.position + (found.get_global_rect().position - target.get_global_rect().position), local.size)
+
+
+static func _first_caption(node: Node) -> Control:
+	for child in node.get_children():
+		if child.name == NODE_NAME or child.name == ANCHOR_NAME: continue
+		if not (child is Control) or not (child as Control).visible: continue
+		if (child is Label and not (child as Label).text.is_empty()) or (child is Button and not (child as Button).text.is_empty()):
+			return child
+		var deeper := _first_caption(child)
+		if deeper != null: return deeper
+	return null
+
+
+static func _button_text_rect(b: Button) -> Rect2:
+	if b.text.is_empty(): return Rect2()
+	var font := b.get_theme_font("font")
+	var fsize := b.get_theme_font_size("font_size")
+	var text_size := font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)
+	var box := b.get_theme_stylebox("normal")
+	var inner := Rect2(Vector2(box.get_margin(SIDE_LEFT), box.get_margin(SIDE_TOP)),
+		b.size - Vector2(box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT), box.get_margin(SIDE_TOP) + box.get_margin(SIDE_BOTTOM)))
+	var x := inner.position.x
+	match b.alignment:
+		HORIZONTAL_ALIGNMENT_CENTER: x += (inner.size.x - text_size.x) * 0.5
+		HORIZONTAL_ALIGNMENT_RIGHT: x += inner.size.x - text_size.x
+	return Rect2(Vector2(x, inner.position.y + (inner.size.y - text_size.y) * 0.5), text_size)
+
+
+## The text's extent inside a Label (one line); a wrapping or multi-line Label counts as all text.
+static func _label_text_rect(l: Label) -> Rect2:
+	if l.text.is_empty(): return Rect2()
+	if l.autowrap_mode != TextServer.AUTOWRAP_OFF or l.get_line_count() > 1:
+		return Rect2(Vector2.ZERO, l.size)
+	var font := l.get_theme_font("font")
+	var fsize := l.get_theme_font_size("font_size")
+	var text_size := font.get_string_size(l.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize)
+	var box := l.get_theme_stylebox("normal")
+	var inner := Rect2(Vector2(box.get_margin(SIDE_LEFT), box.get_margin(SIDE_TOP)),
+		l.size - Vector2(box.get_margin(SIDE_LEFT) + box.get_margin(SIDE_RIGHT), box.get_margin(SIDE_TOP) + box.get_margin(SIDE_BOTTOM)))
+	var x := inner.position.x
+	match l.horizontal_alignment:
+		HORIZONTAL_ALIGNMENT_CENTER: x += (inner.size.x - text_size.x) * 0.5
+		HORIZONTAL_ALIGNMENT_RIGHT: x += inner.size.x - text_size.x
+	var y := inner.position.y
+	match l.vertical_alignment:
+		VERTICAL_ALIGNMENT_CENTER: y += (inner.size.y - text_size.y) * 0.5
+		VERTICAL_ALIGNMENT_BOTTOM: y += inner.size.y - text_size.y
+	return Rect2(Vector2(x, y), text_size).intersection(Rect2(Vector2.ZERO, l.size)) if l.clip_text else Rect2(Vector2(x, y), text_size)
 
 
 func _place() -> void:

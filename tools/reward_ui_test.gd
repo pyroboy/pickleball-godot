@@ -375,6 +375,72 @@ func _dot_case(size: Vector2i) -> void:
 	b.queue_free()
 	small.queue_free()
 	await _wait(2)
+	await _dot_container_case(tag, s)
+
+
+## Container targets (review fix): a PanelContainer card must not stretch the badge over its
+## caption, and a BoxContainer row must not give the badge a layout slot.
+func _dot_container_case(tag: String, s: float) -> void:
+	var card := PanelContainer.new()
+	card.theme = UiTheme.create()
+	card.position = Vector2(40, 200) * s
+	card.size = Vector2(300, 120) * s
+	var cap_label := Label.new()
+	cap_label.text = "Locker"
+	cap_label.add_theme_font_size_override("font_size", roundi(27.0 * s))
+	card.add_child(cap_label)
+	root.add_child(card)
+	await _wait(2)
+	var cd: Control = RedDot.attach(card, 1)
+	await _wait(2)
+	_check(cd != null and RedDot.dot_of(card) == cd and RedDot.has_dot(card), "%s PanelContainer: dot_of finds the badge" % tag)
+	var card_rect := card.get_global_rect()
+	_check(cd.get_global_rect().size.x < card_rect.size.x * 0.5 and cd.get_global_rect().size.y < card_rect.size.y * 0.5,
+		"%s PanelContainer: badge %s not stretched over the card %s" % [tag, cd.get_global_rect().size, card_rect.size])
+	_check(card_rect.grow(0.5).encloses(cd.get_global_rect()), "%s PanelContainer: badge inside the card" % tag)
+	var ccap := RedDot.caption_rect(card)
+	ccap.position += card.global_position
+	_check(ccap.has_area() and not cd.get_global_rect().intersects(ccap), "%s PanelContainer: badge clear of 'Locker' %s vs %s" % [tag, cd.get_global_rect(), ccap])
+	_check((cd.get_node("Text") as Label).text == "NEW", "%s PanelContainer: reads 'NEW'" % tag)
+	_check(RedDot.attach(card, 4) == cd and (cd.get_node("Text") as Label).text == "4", "%s PanelContainer: attach again updates the same badge" % tag)
+	card.size = Vector2(340, 130) * s
+	await _wait(2)
+	_check(card.get_global_rect().grow(0.5).encloses(cd.get_global_rect()) and cd.get_global_rect().size.x < card.size.x * 0.5,
+		"%s PanelContainer: follows a resize, still small" % tag)
+	RedDot.clear(card)
+	await _wait(1)
+	_check(not RedDot.has_dot(card) and card.get_child_count() == 1 and not is_instance_valid(cd), "%s PanelContainer: clear removes badge and anchor" % tag)
+	card.queue_free()
+	# A row of three buttons in an HBoxContainer: the badge shifts nothing.
+	var row := HBoxContainer.new()
+	row.position = Vector2(40, 400) * s
+	row.size = Vector2(600, 90) * s
+	for i in 3:
+		var rb := Button.new()
+		rb.text = "Row %d" % i
+		rb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(rb)
+	root.add_child(row)
+	await _wait(3)
+	var before: Array = row.get_children().map(func(c): return (c as Control).get_rect())
+	var rd: Control = RedDot.attach(row, 2)
+	await _wait(3)
+	var after: Array = row.get_children().filter(func(c): return c is Control).map(func(c): return (c as Control).get_rect())
+	_check(after == before, "%s HBoxContainer: children keep their rects %s -> %s" % [tag, before, after])
+	_check(row.get_global_rect().grow(0.5).encloses(rd.get_global_rect()) and rd.get_global_rect().size.x < row.size.x * 0.25,
+		"%s HBoxContainer: badge small and inside the row %s" % [tag, rd.get_global_rect()])
+	var rcap := RedDot.caption_rect(row)
+	rcap.position += row.global_position
+	_check(rcap.has_area() and not rd.get_global_rect().intersects(rcap), "%s HBoxContainer: badge clear of the first caption" % tag)
+	var rtaps := [0]
+	(row.get_child(2) as Button).pressed.connect(func() -> void: rtaps[0] += 1)
+	await _tap_at(rd.get_global_rect().get_center())
+	_check(rtaps[0] == 1, "%s HBoxContainer: a tap on the badge reaches the button under it" % tag)
+	RedDot.clear(row)
+	await _wait(1)
+	_check(not RedDot.has_dot(row) and row.get_child_count() == 3, "%s HBoxContainer: clear removes it" % tag)
+	row.queue_free()
+	await _wait(2)
 
 
 # --- Tab bar ----------------------------------------------------------------------------------
