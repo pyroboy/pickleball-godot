@@ -34,6 +34,8 @@ file sharing locked to beta builds by a test. No screens, no gameplay change.
   Restore order: main -> backup -> cloud copy (only when its checksum verifies). Each restore
   appends one `{"event":"save_restored","from":"backup"|"cloud","problem":...}` line and repairs
   profile.json. When the local copy is fine and a cloud backend holds a copy, `pick_copy` decides.
+  Both local copies bad and no verified cloud copy on a Stage 1 phone: profile.cfg is migrated
+  again (`from: "profile_cfg"`). The migration saves twice, so profile.json.bak exists at once.
   A newer_version file is read but never saved over (`save_progress`, `set_value`, founder all refuse).
 - Path override: `root` starts from the user arg `--profile-root=user://...` or the environment
   variable `PIXEL_PROFILE_ROOT=user://...` (anything not starting with `user://` is ignored); tests
@@ -150,6 +152,44 @@ MAKE REPORT press), not measured here.
    edit one value in profile.json (e.g. a `"i:1"` to `"i:9"`), reopen the game: the old values are
    back (from profile.json.bak), a profile.json.bad holds the edited file, and the play log has
    `"event":"save_restored","from":"backup","problem":"checksum"`.
+
+## Review fixes
+
+1. **Blocking, real: a migrated Stage 1 tester had no backup, so a hand-edit lost the founder
+   record.** Confirmed in the code: `_load` migrated profile.cfg with one `_save()`, and
+   `SaveStore.write` only makes a `.bak` on the second write; a tester whose founder record and
+   heard_from already exist never saves again, so after a hand-edit both copies were bad, `_load`
+   took the "nothing usable" path without looking at profile.cfg, and the next `start_session`
+   wrote a new founder record (first_played now, build 31). Fixed both ways the reviewer named, in
+   `scripts/player_profile.gd`:
+   - `_from_cfg()`: the migration saves twice, so the migrated copy is also profile.json.bak at once.
+   - When profile.json and its backup are both unusable and no verified cloud copy exists, but
+     profile.cfg is on disk, profile.cfg is migrated again and one play-log line
+     `{"event":"save_restored","from":"profile_cfg","problem":...}` is added. A verified cloud copy
+     still wins over profile.cfg (it was written after the migration, so it is never older).
+   Test `_profile_migrated_damage` in `tools/save_store_tests.gd` plays the reviewer's probe:
+   cfg with first_played 1763000000 / build 30, `start_session`, the .bak exists, a hand-edit of
+   first_build (checksum) -> founder and heard_from back from the backup; then both copies damaged
+   -> profile.cfg migrated again, founder intact, `save_restored` from `profile_cfg`, main and
+   backup repaired, the next `start_session` keeps the founder record.
+   Decision: the re-migration's `from` value is `"profile_cfg"` (the brief names only backup and
+   cloud; this third source is new and kept distinct in the play log).
+
+Checks rerun after the fix:
+
+| Command | Result |
+|---|---|
+| Smoke | only `ERROR: 2 resources still in use at exit` (baseline) |
+| `-s tools/save_store_tests.gd` | 83/83 PASS, exit 0 (75 before + 8 new) |
+| `-s tools/player_profile_tests.gd` / `export_presets_test.gd` | 42/42, 7/7, exit 0 |
+| `-s tools/rule_tests.gd` / `fault_tests.gd` / `flight_tests.gd` | 22/0, 62/0 (1 known gap), 22/0, exit 0 |
+| `--fixed-fps 60 -- --mobile-runtime`: title_screen, controls_lesson (137/0), beta_report (70/0, also `--beta`), open_play_screens, pause_menu | 0 FAIL, exit 0, baseline resource lines only |
+| `with_lock.sh tools/bench.sh s3savingfix_off 60` + pose_diff vs bench_swarm_base | IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s; scoped tick 2.67 ms (budget 3, OK), worst tick mean 8.2 / p90 9.0 ms (over 6, as the base). Verdict in docs/BENCH_LOG.md |
+
+Not rerun: the windowed check (the fix only changes a damaged-file path the window never meets).
+The real profile.cfg mtime stayed 1795717524 across these runs and no real profile.json appeared;
+the real play_log.jsonl mtime moved from 1795727531 (first pass) to 1795727933 before this fix
+started, i.e. from another session on this Mac, not from these runs.
 
 ## Outside my files
 

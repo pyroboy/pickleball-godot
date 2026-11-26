@@ -6,8 +6,9 @@ extends RefCounted
 ## Format 1 was profile.cfg (sections profile and founder): read once into profile.json, left in place.
 ## The loaded data is cached (per `root` and file time), so screens do not reread the file.
 ## A damaged main file falls back to profile.json.bak, then to the cloud copy (CloudSave); either
-## restore adds one "save_restored" line to the play log. A file from a newer build is read but
-## never saved over.
+## restore adds one "save_restored" line to the play log. With both local copies damaged and no
+## cloud copy, a Stage 1 phone migrates profile.cfg again (from "profile_cfg"), so the founder
+## record survives. A file from a newer build is read but never saved over.
 ## Callers: const PlayerProfile = preload("res://scripts/player_profile.gd")
 ## Under RuntimePolicy.autoplay (the bench) every write is a no-op.
 
@@ -140,13 +141,22 @@ static func _load() -> void:
 			_save()
 		return
 	if r.problem == "missing" and FileAccess.file_exists(profile_path()):
-		_cache = migrate(_read_cfg_v1(), 1)
-		_save()
+		_from_cfg()
 		return
 	# Nothing usable on this phone (a reinstall, or both copies damaged).
 	_problem = "" if r.problem == "missing" else r.problem
 	if cloud_ok:
 		_use_cloud(cloud_env, r.problem)
+	elif FileAccess.file_exists(profile_path()):
+		# Both copies damaged on a Stage 1 phone: profile.cfg still holds the founder record.
+		_from_cfg()
+		append_play({"event": "save_restored", "from": "profile_cfg", "problem": r.problem})
+
+## Migrates profile.cfg (format 1) into profile.json. Saved twice, so the migrated copy is
+## also profile.json.bak at once: a tester who never saves again still has a backup.
+static func _from_cfg() -> void:
+	_cache = migrate(_read_cfg_v1(), 1)
+	if _save(): _save()
 
 static func _is_other_copy(winner: Dictionary, local: Dictionary) -> bool:
 	return str(winner.get("checksum", "")) != str(local.get("checksum", "")) \

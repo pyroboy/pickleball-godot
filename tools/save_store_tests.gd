@@ -195,6 +195,41 @@ func _profile_migrate_cfg() -> void:
 	cfg.save(r + "profile.cfg")
 	PlayerProfile.drop_cache()
 	_check(PlayerProfile.get_value("heard_from") == "club", "format 1 read once: profile.json wins afterwards")
+	_profile_migrated_damage()
+
+## Review fix: a migrated Stage 1 tester who never saves again (founder set, heard_from answered)
+## must not lose the founder record to a hand-edit or damage of profile.json.
+func _profile_migrated_damage() -> void:
+	var r := _use_root("migrate_damage")
+	var cfg := ConfigFile.new()
+	cfg.set_value("meta", "format", 1)
+	cfg.set_value("founder", "first_played", 1763000000)
+	cfg.set_value("founder", "first_build", 30)
+	cfg.set_value("profile", "heard_from", "club")
+	cfg.save(r + "profile.cfg")
+	PlayerProfile.start_session()
+	_check(int(PlayerProfile.get_founder().first_played) == 1763000000, "migrated tester: founder kept by start_session")
+	var bak := SaveStore.read(r + "profile.json.bak", PlayerProfile.FORMAT_VERSION)
+	_check(bak.ok and int(bak.data.founder.first_played) == 1763000000, "migration also writes profile.json.bak")
+	# One hand-edit (Files app): the backup holds the founder record.
+	var text := FileAccess.get_file_as_string(r + "profile.json")
+	_check(text.contains("\"i:30\""), "migrated main stores first_build as i:30")
+	_write_text(r + "profile.json", text.replace("\"i:30\"", "\"i:31\""))
+	PlayerProfile.drop_cache()
+	var f := PlayerProfile.get_founder()
+	_check(PlayerProfile.save_problem() == "checksum" and f.get("first_played") is int and int(f.first_played) == 1763000000 and int(f.first_build) == 30 and PlayerProfile.get_value("heard_from") == "club", "migrated tester, hand-edited main: backup keeps founder and heard_from")
+	# Both local copies damaged, no cloud copy: profile.cfg is migrated again.
+	_write_text(r + "profile.json", "garbage")
+	_write_text(r + "profile.json.bak", "")
+	PlayerProfile.drop_cache()
+	f = PlayerProfile.get_founder()
+	_check(f.get("first_played") is int and int(f.first_played) == 1763000000 and int(f.first_build) == 30 and PlayerProfile.get_value("heard_from") == "club", "both copies bad on a Stage 1 phone: profile.cfg migrated again, founder kept")
+	var lines := _restored_lines()
+	_check(lines.size() >= 1 and lines[-1].from == "profile_cfg" and lines[-1].problem == "parse", "save_restored line from profile_cfg")
+	_check(SaveStore.read(r + "profile.json", PlayerProfile.FORMAT_VERSION).source == "main" and SaveStore.read(r + "profile.json.bak", PlayerProfile.FORMAT_VERSION).ok, "re-migration repaired profile.json and its backup")
+	PlayerProfile._session_started = false
+	PlayerProfile.start_session()
+	_check(int(PlayerProfile.get_founder().first_played) == 1763000000, "next start_session keeps the founder record")
 
 func _profile_migrate_v1_envelope() -> void:
 	var m := PlayerProfile.migrate({"profile": {"a": 1}, "meta": {"format": 1}}, 1)
