@@ -16,10 +16,23 @@ extends Control
 ## Owner contract: `setup(court, options)` then add to the tree; signals `play_pressed` and
 ## `back_requested` (Back button, or `_on_close()` from the PauseController on the title).
 ## options: {"level": String, "format": int (MatchFormat id), "latest": result Dictionary or {},
-## "leave_caption": String, "top_bar": bool (default true)}.
+## "leave_caption": String, "top_bar": bool (default true), "tab_bar": bool (default false),
+## "in_match": bool (default false, forwarded to You)}.
+##
+## Stage 4 (s4-court-board): the court rule switch (Split = winners stay and split, today's rule,
+## the default; Challenge = challenge court) just above the Rec / Rated switch, remembered in the
+## profile (RULE_KEY) and applied with court.set_rule() when the board opens, on every toggle and
+## on PLAY; under Challenge a REIGN card (the pair on top and its wins in a row) and your best
+## reign; TODAY adds the daily challenge and the first-win bonus (ProgressService.view().daily,
+## local date); a quiet gold Tournament entry (signal `tournament_pressed`: the owner opens the
+## cup); option "tab_bar" docks the Play · You · Locker tab bar under PLAY (signal
+## `tab_pressed(id)` for "you" and "locker"); You opened here re-emits its `shot_action`.
 
 signal play_pressed
 signal back_requested
+signal tournament_pressed
+signal tab_pressed(id: String)
+signal shot_action(kind: String, key: String, speed: float)
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
@@ -28,15 +41,24 @@ const PlayerProfile = preload("res://scripts/player_profile.gd")
 const ProgressBook = preload("res://scripts/progress/progress_book.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
 const RatingBadge = preload("res://scripts/ui/rating_badge.gd")
+const OpenPlayCourt = preload("res://scripts/open_play/open_play_court.gd")
+const Tournament = preload("res://scripts/open_play/tournament.gd")
+const ProgressService = preload("res://scripts/progress/progress_service.gd")
+const Locker = preload("res://scripts/progress/locker.gd")
 ## Loaded at use time: the top bar and You preload this file (a preload here would be a cycle);
 ## the settings panel names the Settings autoload, which a tool script's preload cannot see.
 const SETTINGS_PANEL_PATH := "res://scripts/ui/settings_panel.gd"
 const TOP_BAR_PATH := "res://scripts/ui/top_bar.gd"
 const YOU_SCREEN_PATH := "res://scripts/ui/you_screen.gd"
+const TAB_BAR_PATH := "res://scripts/ui/tab_bar.gd"      # it preloads this file
 const CARDS_META := "res://assets/pixel_cards/cards_meta.json"
 const YOU := "you"
 ## The profile key that remembers the Rec / Rated switch.
 const RATED_KEY := "open_play_rated"
+## The profile key that remembers the court rule switch (0 = split, today's rule; 1 = challenge).
+const RULE_KEY := "open_play_rule"
+## The profile key where the cup screens keep the active tournament (Tournament.to_dict()).
+const CUP_KEY := "cup_active"
 
 ## Every word the board shows, in one place.
 const WORDS := {
@@ -81,6 +103,22 @@ const WORDS := {
 	"pair": "%s & %s",
 	"play": "PLAY",
 	"back": "Back",
+	"split": "Split",
+	"challenge": "Challenge",
+	"split_note": "Winners stay and split, off after two games",
+	"challenge_note": "Challenge court: winners stay together until beaten",
+	"reign_line": "REIGN · %s · %d %s in a row",
+	"reign_empty": "No reign yet: win to start one",
+	"best_reign": "Your best reign: %d %s",
+	"best_reign_empty": "Your best reign: none yet. Hold the court to set one.",
+	"daily": "Today's challenge: %s · %s",
+	"daily_done": "Done",
+	"daily_not_yet": "Not yet",
+	"first_win_open": "First win today: double Level progress",
+	"first_win_claimed": "First win bonus claimed today",
+	"tournament": "Tournament",
+	"cup_default": "Court 1 Cup · four pairs from this court",
+	"cup_next": "%s · %s next: %s vs %s",
 	"levels": ["Easy", "Medium", "Hard"],     # gameplay.difficulty 0..2, as the owners name them
 }
 
@@ -121,13 +159,24 @@ var _rec_button: Button
 var _rated_button: Button
 var _switch_note: Label
 var _rated := false
+var _rule_switch: VBoxContainer
+var _split_button: Button
+var _challenge_button: Button
+var _rule_note: Label
+var _rule := OpenPlayCourt.RULE_SPLIT
+var _tournament: Button
+var _tabs: Control
+## Tests may point You at another script (one with the Stage 4 You contract); null = YOU_SCREEN_PATH.
+var you_script: Script = null
 var _sub: Node                       # You or Settings, opened on the board (one at a time)
 
 
 func setup(open_play_court: RefCounted, opts: Dictionary = {}) -> void:
 	court = open_play_court
 	options = opts.duplicate(true)
-	if is_inside_tree(): refresh()
+	if is_inside_tree():
+		if court != null: court.set_rule(_rule)
+		refresh()
 
 
 func _ready() -> void:
@@ -144,11 +193,13 @@ func _ready() -> void:
 	add_child(_column)
 	_rated = bool(PlayerProfile.get_value(RATED_KEY, false))
 	if court != null: court.set_rated(_rated)
+	_rule = saved_rule()
+	if court != null: court.set_rule(_rule)
 	if bool(options.get("top_bar", true)):
 		_top_bar = load(TOP_BAR_PATH).new()
 		_top_bar.name = "TopBar"
 		_top_bar.set_meta("own_sizes", true)
-		_top_bar.setup(you_view(), {"show_settings": true})
+		_top_bar.setup(you_view(), {"show_settings": true, "looks_dot": not bool(options.get("tab_bar", false))})
 		_top_bar.you_pressed.connect(open_you)
 		_top_bar.settings_pressed.connect(open_settings)
 		_column.add_child(_top_bar)
@@ -176,6 +227,7 @@ func _ready() -> void:
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
+	_build_rule_switch()
 	_build_switch()
 	_dock = HBoxContainer.new()
 	_column.add_child(_dock)
@@ -185,6 +237,13 @@ func _ready() -> void:
 	_play.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	UiTheme.make_primary(_play)
 	_dock.alignment = BoxContainer.ALIGNMENT_END
+	if bool(options.get("tab_bar", false)):
+		_tabs = load(TAB_BAR_PATH).new()
+		_tabs.name = "TabBar"
+		_tabs.set_meta("own_sizes", true)
+		_tabs.setup("play", tab_dots())
+		_tabs.tab_pressed.connect(_on_tab)
+		_column.add_child(_tabs)
 	get_viewport().size_changed.connect(_queue_fit)
 	refresh()
 	_play.grab_focus()
@@ -219,6 +278,55 @@ func _build_switch() -> void:
 	_switch_note = body_label("", UiTheme.INK)
 	_switch_note.name = "SwitchNote"
 	_switch.add_child(_switch_note)
+
+
+## The court rule switch (Split / Challenge), built like the Rec / Rated one; the line under it
+## says the rule in words.
+func _build_rule_switch() -> void:
+	_rule_switch = VBoxContainer.new()
+	_rule_switch.name = "RuleSwitch"
+	_column.add_child(_rule_switch)
+	var row := HBoxContainer.new()
+	row.name = "Segments"
+	_rule_switch.add_child(row)
+	_split_button = _add_button(WORDS.split, func() -> void: set_rule(OpenPlayCourt.RULE_SPLIT), BUTTON_HEIGHT, QUIET_FONT_PX, row)
+	_split_button.name = "Split"
+	_challenge_button = _add_button(WORDS.challenge, func() -> void: set_rule(OpenPlayCourt.RULE_CHALLENGE), BUTTON_HEIGHT, QUIET_FONT_PX, row)
+	_challenge_button.name = "Challenge"
+	for b in [_split_button, _challenge_button]: b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_rule_note = body_label("", UiTheme.INK)
+	_rule_note.name = "RuleNote"
+	_rule_switch.add_child(_rule_note)
+
+
+## The saved court rule (anything but RULE_CHALLENGE reads as split, today's rule).
+static func saved_rule() -> int:
+	var v: Variant = PlayerProfile.get_value(RULE_KEY, OpenPlayCourt.RULE_SPLIT)
+	return OpenPlayCourt.RULE_CHALLENGE if typeof(v) in [TYPE_INT, TYPE_FLOAT] and int(v) == OpenPlayCourt.RULE_CHALLENGE else OpenPlayCourt.RULE_SPLIT
+
+
+## Split (RULE_SPLIT) or Challenge (RULE_CHALLENGE): remembered in the profile, applied to the
+## court now (it takes effect when the game on court ends) and shown on the board.
+func set_rule(r: int) -> void:
+	if _busy: return
+	_rule = OpenPlayCourt.RULE_CHALLENGE if r == OpenPlayCourt.RULE_CHALLENGE else OpenPlayCourt.RULE_SPLIT
+	if court != null: court.set_rule(_rule)
+	if saved_rule() != _rule: PlayerProfile.set_value(RULE_KEY, _rule)
+	refresh()
+
+
+func current_rule() -> int:
+	return _rule
+
+
+func _show_rule() -> void:
+	if _rule_switch == null: return
+	var challenge := _rule == OpenPlayCourt.RULE_CHALLENGE
+	_rule_note.text = WORDS.challenge_note if challenge else WORDS.split_note
+	for pair in [[_split_button, not challenge], [_challenge_button, challenge]]:
+		var b: Button = pair[0]
+		if pair[1]: _fill_segment(b)
+		else: UiTheme.make_quiet(b, UiTheme.BLUE)
 
 
 ## Rec (false) or Rated (true): remembered in the profile, applied to the court now (the next
@@ -273,14 +381,20 @@ func refresh() -> void:
 	var fmt: int = int(options.get("format", MatchFormat.SIDEOUT_7))
 	_rule_line.text = WORDS.rule_line % [str(data.get("rule", "")), MatchFormat.display_name(fmt)]
 	var names := names_by_id(data)
+	var progress: Dictionary = ProgressService.view()
 	var latest: Dictionary = options.get("latest", {})
 	if not latest.is_empty(): _body.add_child(_your_game_card(latest, names))
-	_body.add_child(_today_card())
+	_body.add_child(_today_card(progress))
+	_body.add_child(_cup_entry())
 	_build_here(data)
+	if int(data.get("rule_id", OpenPlayCourt.RULE_SPLIT)) == OpenPlayCourt.RULE_CHALLENGE:
+		_body.add_child(_reign_card(data, names, progress))
 	_build_rack(data, names)
 	_build_on_court(data, names)
 	_build_results(data, names)
 	if _top_bar != null: _top_bar.refresh()
+	if _tabs != null: _tabs.set_dots(tab_dots())
+	_show_rule()
 	_show_rated()
 	_queue_fit()
 
@@ -299,7 +413,7 @@ func _build_here(data: Dictionary) -> void:
 
 ## TODAY: games and wins today (finished matches in the play log, today's local date), or the
 ## designed empty state.
-func _today_card() -> Control:
+func _today_card(progress: Dictionary = {}) -> Control:
 	var card := PanelContainer.new()
 	card.name = "Today"
 	var style := UiTheme.panel_style()
@@ -313,7 +427,111 @@ func _today_card() -> Control:
 	var line := body_label(today_text(n) if int(n.games) > 0 else WORDS.today_empty, UiTheme.INK if int(n.games) > 0 else UiTheme.MUTED)
 	line.name = "TodayLine"
 	box.add_child(line)
+	var daily: Dictionary = progress.get("daily", {})
+	if not str(daily.get("text", "")).is_empty():
+		var done := bool(daily.get("done", false))
+		var d := body_label(daily_text(daily), UiTheme.ACCENT if done else UiTheme.INK)
+		d.name = "DailyLine"
+		box.add_child(d)
+		var claimed := bool(daily.get("first_win_claimed", false))
+		var f := body_label(first_win_text(daily), UiTheme.MUTED if claimed else UiTheme.GOLD)
+		f.name = "FirstWinLine"
+		box.add_child(f)
 	return card
+
+
+## "Today's challenge: Play a 10-shot rally · Not yet" (done said in words, not colour alone).
+static func daily_text(daily: Dictionary) -> String:
+	return WORDS.daily % [str(daily.get("text", "")), WORDS.daily_done if bool(daily.get("done", false)) else WORDS.daily_not_yet]
+
+
+static func first_win_text(daily: Dictionary) -> String:
+	return WORDS.first_win_claimed if bool(daily.get("first_win_claimed", false)) else WORDS.first_win_open
+
+
+## The Tournament entry: a quiet gold button and one line (your active cup's next round, else
+## what the cup is). The board only emits `tournament_pressed`; the owner opens the cup.
+func _cup_entry() -> Control:
+	var box := VBoxContainer.new()
+	box.name = "Cup"
+	_tournament = Button.new()
+	_tournament.name = "Tournament"
+	_tournament.text = WORDS.tournament
+	_tournament.add_theme_font_override("font", UiTheme.pixel_font())
+	_tournament.set_meta("height", BUTTON_HEIGHT)
+	_tournament.set_meta("font_px", QUIET_FONT_PX)
+	_tournament.disabled = _busy
+	UiTheme.make_quiet(_tournament, UiTheme.GOLD)
+	_tournament.pressed.connect(_on_tournament_pressed)
+	box.add_child(_tournament)
+	var line := body_label(cup_line(PlayerProfile.get_value(CUP_KEY, {})), UiTheme.MUTED)
+	line.name = "CupLine"
+	box.add_child(line)
+	return box
+
+
+## The line under Tournament: "Court 1 Cup · Semifinal next: You & Mara vs Lito & June" for an
+## active cup with a match for you, else WORDS.cup_default.
+static func cup_line(saved: Variant) -> String:
+	var cup: RefCounted = Tournament.from_dict(saved)
+	if cup == null or cup.is_over(): return WORDS.cup_default
+	var next: Dictionary = cup.next_match()
+	if next.is_empty(): return WORDS.cup_default
+	var b: Dictionary = cup.bracket()
+	var round_name := str(Tournament.WORDS.get(str(next.get("round_id", "")), ""))
+	var names := {}
+	for id in next.team_a + next.team_b: names[str(id)] = str(cup.player(str(id)).get("name", id))
+	return WORDS.cup_next % [str(b.get("name", Tournament.WORDS.cup)), round_name, pair_text(next.team_a, names), pair_text(next.team_b, names)]
+
+
+## Challenge court: the pair on top and its wins in a row (or the empty state), and your best.
+func _reign_card(data: Dictionary, names: Dictionary, progress: Dictionary) -> Control:
+	var card := PanelContainer.new()
+	card.name = "Reign"
+	var style := UiTheme.panel_style()
+	style.border_color = UiTheme.GOLD
+	style.border_width_left = 4
+	card.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	var line := body_label(reign_text(data.get("reign", {}), names), UiTheme.INK)
+	line.name = "ReignLine"
+	box.add_child(line)
+	var best := maxi(int((progress.get("king", {}) as Dictionary).get("best_reign", 0)), int(data.get("best_reign", 0)))
+	var b := body_label(best_reign_text(best), UiTheme.GOLD if best > 0 else UiTheme.MUTED)
+	b.name = "BestReign"
+	box.add_child(b)
+	return card
+
+
+## "REIGN · Mara & Dex · 3 wins in a row", or the empty state.
+static func reign_text(reign: Variant, names: Dictionary) -> String:
+	if not reign is Dictionary or (reign as Dictionary).get("team", []).size() < 2 or int(reign.get("games", 0)) <= 0:
+		return WORDS.reign_empty
+	var n := int(reign.games)
+	return WORDS.reign_line % [pair_text(reign.team, names), n, WORDS.win if n == 1 else WORDS.wins]
+
+
+static func best_reign_text(best: int) -> String:
+	if best <= 0: return WORDS.best_reign_empty
+	return WORDS.best_reign % [best, WORDS.win if best == 1 else WORDS.wins]
+
+
+## Tab bar dots: You = new shots + new badges, Locker = new looks (red_dot.gd says the count).
+static func tab_dots() -> Dictionary:
+	var level := int(you_view().get("level", 1))
+	return {"you": ProgressService.new_items("shots").size() + ProgressService.new_items("badges").size(),
+		"locker": Locker.new_looks(level).size()}
+
+
+func _on_tab(id: String) -> void:
+	if _busy or is_instance_valid(_sub) or id == "play": return
+	tab_pressed.emit(id)
+
+
+func _on_tournament_pressed() -> void:
+	if _busy or is_instance_valid(_sub): return
+	tournament_pressed.emit()
 
 
 ## {games, wins} today from play-log lines: event "match", ended "finished", date on `today`
@@ -523,8 +741,9 @@ static func player_row(p: Dictionary, team: String) -> HBoxContainer:
 	return row
 
 
+## Your plate is framed in your Locker colour (the YOU word stays).
 static func _blank_face(is_you: bool) -> Control:
-	var plate := chip(WORDS.you_tag if is_you else "?", UiTheme.ACCENT if is_you else UiTheme.BORDER, UiTheme.ACCENT if is_you else UiTheme.MUTED)
+	var plate := chip(WORDS.you_tag if is_you else "?", Locker.colour() if is_you else UiTheme.BORDER, UiTheme.ACCENT if is_you else UiTheme.MUTED)
 	plate.custom_minimum_size = Vector2(PORTRAIT_PX, PORTRAIT_PX)
 	plate.set_meta("portrait", true)
 	(plate.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -611,8 +830,9 @@ func _fit() -> void:
 	_body.add_theme_constant_override("separation", roundi(14 * s))
 	_dock.add_theme_constant_override("separation", roundi(16 * s))
 	_back.custom_minimum_size.x = roundf(BACK_WIDTH * s)
-	_switch.add_theme_constant_override("separation", roundi(6 * s))
-	(_switch.get_node("Segments") as HBoxContainer).add_theme_constant_override("separation", roundi(16 * s))
+	for sw: VBoxContainer in [_switch, _rule_switch]:
+		sw.add_theme_constant_override("separation", roundi(6 * s))
+		(sw.get_node("Segments") as HBoxContainer).add_theme_constant_override("separation", roundi(16 * s))
 	(_column.get_node("Header") as HBoxContainer).add_theme_constant_override("separation", roundi(16 * s))
 	apply_sizes(_column, s)
 	place_column(_column, get_viewport(), s)
@@ -621,11 +841,14 @@ func _fit() -> void:
 func set_busy(busy: bool) -> void:
 	_busy = busy
 	for button in _buttons: button.disabled = busy
+	if is_instance_valid(_tournament): _tournament.disabled = busy
 
 
 func _on_play_pressed() -> void:
 	if _busy or is_instance_valid(_sub): return
-	if court != null: court.set_rated(_rated)      # the lineup the owner draws next carries it
+	if court != null:
+		court.set_rated(_rated)      # the lineup the owner draws next carries it
+		court.set_rule(_rule)
 	play_pressed.emit()
 
 
@@ -643,9 +866,15 @@ func has_open_screen() -> bool:
 ## The player card: You over the board (Back returns to the board).
 func open_you() -> void:
 	if _busy or is_instance_valid(_sub): return
-	var you: Control = load(YOU_SCREEN_PATH).new()
+	var you: Control = (you_script if you_script != null else load(YOU_SCREEN_PATH)).new()
 	you.name = "You"
-	you.setup(you_view())
+	# The Stage 4 You takes options (in_match, locker_entry); the Stage 3 one only the view.
+	if you.get_method_argument_count("setup") >= 2:
+		you.setup(you_view(), {"in_match": bool(options.get("in_match", false)), "locker_entry": not bool(options.get("tab_bar", false))})
+	else:
+		you.setup(you_view())
+	if you.has_signal("shot_action"):
+		you.connect("shot_action", func(kind: String, key: String, speed: float) -> void: shot_action.emit(kind, key, speed))
 	you.set_meta("on_close", _sub_closed)
 	_sub = you
 	add_child(you)

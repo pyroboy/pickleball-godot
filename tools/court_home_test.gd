@@ -13,7 +13,9 @@ extends SceneTree
 ##   rating_brand.gd; TODAY: the empty state, then games and wins today from the play log;
 ## - at 720x1280 and 375x667 pt: every action inside the viewport and the safe area, >= 44 pt,
 ##   body text >= 14 pt (board, matchup, You).
-## Profile under user://swarm_test/s3-home/ (removed after). Exit 1 on any failure.
+## - Stage 4 (s4-court-board) on the title's board: the Split / Challenge switch (Split by default,
+##   today's rule line) sits above Rec / Rated, both just above PLAY; the Tournament entry shows.
+## Profile under user://swarm_test/s4-court-board/home/ (removed after). Exit 1 on any failure.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/court_home_test.gd -- --mobile-runtime
 
 const PlayerProfile = preload("res://scripts/player_profile.gd")
@@ -29,7 +31,8 @@ const MatchFormat = preload("res://scripts/match_format.gd")
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/game.tscn"
 const TEST_PARENT := "user://swarm_test/"
-const TEST_ROOT := "user://swarm_test/s3-home/"
+const PACKAGE_ROOT := "user://swarm_test/s4-court-board/"
+const TEST_ROOT := "user://swarm_test/s4-court-board/home/"
 const HOME_KEY := "interface.court_home"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
 
@@ -174,6 +177,8 @@ func _board_specific(tag: String, board: Node) -> void:
 		var bar: Rect2 = board._top_bar.get_global_rect()
 		var play: Rect2 = _button(board, "PLAY").get_global_rect()
 		var sw: Rect2 = board._switch.get_global_rect()
+		var rule_sw: Rect2 = board._rule_switch.get_global_rect()
+		_check(rule_sw.position.y >= board._scroll.get_global_rect().end.y - 0.5 and rule_sw.end.y <= sw.position.y + 0.5, "%s %s Split / Challenge above Rec / Rated" % [tag, size])
 		_check(bar.position.y >= safe.position.y - 0.5 and bar.position.y <= safe.position.y + 40.0, "%s %s top bar at the top of the safe area" % [tag, size])
 		_check(sw.end.y <= play.position.y + 0.5 and sw.position.y >= board._scroll.get_global_rect().end.y - 0.5, "%s %s Rec / Rated just above PLAY" % [tag, size])
 		_check(play.end.y >= safe.end.y - 0.15 * safe.size.y, "%s %s PLAY docked at the bottom" % [tag, size])
@@ -215,6 +220,8 @@ func _run() -> void:
 	var court: RefCounted = OpenPlayCourt.current()
 	_check(not board.is_rated() and not court.is_rated() and not board._rated_tag.visible, "Rec by default: no RATED tag, court Rec")
 	_check(board._court_line.text.contains("AI level Easy") and board.find_child("SwitchNote", true, false).text == "Rec · nothing counts", "Rec header line and switch line")
+	_check(board.current_rule() == OpenPlayCourt.RULE_SPLIT and court.rule() == OpenPlayCourt.RULE_SPLIT and board._rule_line.text.begins_with("Winners stay and split · "), "Split by default: today's rule line")
+	_check(_button(board, "Tournament") != null and board.find_child("Reign", true, false) == null, "Tournament entry shown, no reign card under Split")
 	# WHO IS HERE ratings, only through rating_brand
 	_check(_row_text(board, "You").contains(Brand.UNRATED), "YOU row: Unrated (%s)" % _row_text(board, "You").replace("\n", " | "))
 	var regs: Array = court.regulars()
@@ -364,6 +371,7 @@ func _finish() -> void:
 	OpenPlayCourt.reset_session()
 	_remove_dir(TEST_ROOT)
 	_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "test profile removed")
+	DirAccess.remove_absolute(PACKAGE_ROOT)   # only when empty
 	DirAccess.remove_absolute(TEST_PARENT)   # only when no other package's folder is left
 	print("COURT HOME  %d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)

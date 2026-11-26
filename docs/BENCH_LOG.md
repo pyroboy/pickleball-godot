@@ -2753,3 +2753,9 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against swarm_base2 IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: only scripts/ui/you_screen.gd changed, which the match loads only when the court board opens You (never under autoplay). Budget: scoped tick 2.83 ms (budget 3, OK), worst tick mean 8.3 / p90 8.6 ms (over 6 ms, as on the base). Serial run under the team lock. Stop here: one deterministic seed answers it; no switch-on run (no gameplay switch in this package).
+## 2026-11-27 07:28 · s4cb_off · bench
+- Objective: s4-court-board with defaults (Split rule, no tab bar): does the match play exactly as the base? keep if IDENTICAL
+- Seeds: 1 × 60 s · wall 14 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against swarm_base2 IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the court board's rule switch, reign card, daily lines, Tournament entry, tab bar option and the top bar's badge / Locker frame are not created under autoplay. Budget numbers from this run are not usable: scoped tick 4.00 ms and worst tick mean 37.7 ms with the Mac at load average ~3 from other sessions' tests running outside the lock (base 2.67 ms); nothing in this package runs in the match tick. Stop here: one deterministic seed answers the identity question; no switch-on bench (the Challenge rule only reorders the rack between matches, covered by tools/open_play_tests.gd and tools/court_board_s4_test.gd).
