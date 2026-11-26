@@ -1,4 +1,35 @@
 extends Control
+## Main menu (Beta 1 rows, docs/GAME_INTERFACE_UPDATE.md Stage 1 item 2): title art (+ BETA tag),
+## founder note (beta), PLAY DOUBLES, Singles | Practice, Controls lesson | Settings,
+## Send report (beta), Pose Studio (phone, not beta), status, progress bar, version line.
+## Overlays (settings, Send report, first launch) all go in `_overlay` and close with `_on_close()`.
+
+## Every word the title shows, in one place.
+const WORDS := {
+ "beta_tag": "BETA",
+ "founder_note": "Thank you for playing the first builds.\nSomething odd? Tap Send report below.",
+ "play_doubles": "PLAY DOUBLES",
+ "play_doubles_note": "You + AI partner vs 2 AI\nCasual · slow-motion aiming",
+ "singles": "Singles",
+ "practice": "Practice",
+ "lesson": "Controls lesson",
+ "settings": "Settings",
+ "send_report": "Send report",
+ "pose_studio": "Pose Studio",
+ "beta_suffix": " beta",
+ "loading": "Loading court resources…",
+ "preparing_court": "Preparing the court…",
+ "preparing_visuals": "Preparing shot visuals…",
+ "paused_loading": "Paused. Return to continue loading.",
+ "release_hit": "Release HIT / Space to enter the court.",
+ "closing": "Closing…",
+ "fail_load": "The court could not load. Please try again.",
+ "fail_start": "Loading could not start. Please try again.",
+ "fail_scene": "The court scene is unavailable.",
+ "fail_visuals": "Shot visuals could not prepare. Please try again.",
+ "fail_entry": "The court entry is already active. Please try again.",
+ "fail_open": "The court could not open. Please try again.",
+}
 
 const AimPrewarm = preload("res://scripts/ui/aim_presentation_prewarm.gd")
 const MatchEntryGate = preload("res://scripts/ui/match_entry_gate.gd")
@@ -10,12 +41,26 @@ var _game_load_pending := false
 var _loading_close_report: Dictionary = {}
 
 const GAME_PATH: = "res://scenes/game.tscn"
+const BETA_REPORT_PATH: = "res://scripts/ui/beta_report.gd"
 const SettingsPanel = preload("res://scripts/ui/settings_panel.gd")
+const FirstLaunch = preload("res://scripts/ui/first_launch.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const MenuBallScene = preload("res://scripts/ui/menu_ball_scene.gd")
+const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+const BuildInfo = preload("res://scripts/build_info.gd")
+const PlayerProfile = preload("res://scripts/player_profile.gd")
 const NEON := Color("d2ee2c")          # Pixel Pickleball neon yellow-green (the ball)
 const CREAM := Color("f3ead2")
+## Portrait sizes in canvas units (720 wide; on a 375 pt phone 1 pt = 1.92 units):
+## touch targets >= 85 (44 pt), body text >= 27 (14 pt). Button captions use the pixel font.
+const BUTTON_HEIGHT := 88.0
+const PRIMARY_HEIGHT := 104.0
+const BODY_PX := 28.0
+const PRIMARY_FONT_PX := 45.0
+const MAIN_FONT_PX := 36.0
+const QUIET_FONT_PX := 27.0
+const TAG_FONT_PX := 27.0
 var _word2: Label
 var _shade: TextureRect
 var _panel: PanelContainer
@@ -25,12 +70,21 @@ var _word: Label
 var _logo_panel: PanelContainer
 var _content: VBoxContainer
 var _logo: TextureRect
+var _beta_row: HBoxContainer
+var _beta_tag: PanelContainer
+var _beta_label: Label
+var _founder: Label
 var _play: Button
-var _controls: Button
+var _play_note: Label
+var _mode_row: HBoxContainer
+var _tool_row: HBoxContainer
+var _lesson: Button
 var _settings: Button
-var _hint: Label
+var _report: Button
+var _studio: Button
 var _status: Label
 var _progress: ProgressBar
+var _version: Label
 var _loading: = false
 var _finishing: = false
 var _progress_value: = 0.0
@@ -39,11 +93,6 @@ var _motion: = 0.0
 var _redraw_clock: = 0.0
 var _buttons: Array[Button] = []
 var _portrait_fit_pending: = false
-const CONTROLS_REFLOW_GUARD_MSEC: = 300
-var _controls_reflow_until: = 0
-var _controls_reflow_rect: = Rect2()
-var _controls_reflow_view: = Vector2.ZERO
-var _controls_blocked_action: Button
 
 func _ready() -> void :
  get_tree().paused = false
@@ -51,6 +100,7 @@ func _ready() -> void :
  # Menus don't need 60 fps: cap the title at 30 on the phone to save battery and heat
  # (the match sets 60 again in mobile_controls.gd setup; pause drops to 5).
  if OS.has_feature("mobile"): Engine.max_fps = 30
+ PlayerProfile.start_session()
  theme = UiTheme.create()
  UiTheme.crisp(self)
  # 3D backdrop: the neon ball in the lower-right corner, tilt-shifted (menu_ball_scene)
@@ -129,31 +179,36 @@ func _ready() -> void :
  UiTheme.crisp(_logo)
  _logo.custom_minimum_size.y = 140
  logo_panel.add_child(_logo)
- _hint = Label.new()
- _hint.text = ""
- _hint.visible = false          # no tagline; only shows the Controls help
- _hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
- _hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- _hint.add_theme_color_override("font_color", UiTheme.MUTED)
- _content.add_child(_hint)
- _play = _button("Play doubles", _start_doubles)
- _button("Play singles", start_match)
- _button("Practice", _start_practice)
- if preload("res://scripts/runtime_policy.gd").mobile_runtime: _button("Pose Studio", _start_pose_studio)
- _controls = _button("Controls", _toggle_controls)
- _settings = _button("Settings", _open_settings)
- _status = Label.new()
- _status.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
- _status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
- _status.add_theme_font_size_override("font_size", 14)
- _status.add_theme_color_override("font_color", UiTheme.MUTED)
- _status.text = "Doubles: you + AI partner vs 2 AI"
+ var beta: bool = RuntimePolicy.beta_build
+ if beta: _build_beta_rows()
+ _play = _button(WORDS.play_doubles, _start_doubles, _content, PRIMARY_FONT_PX)
+ _play.set_meta("height", PRIMARY_HEIGHT)
+ UiTheme.make_primary(_play)
+ _play_note = _body_label(WORDS.play_doubles_note, UiTheme.MUTED)
+ _content.add_child(_play_note)
+ _mode_row = _row()
+ _button(WORDS.singles, start_match, _mode_row, MAIN_FONT_PX)
+ _button(WORDS.practice, _start_practice, _mode_row, MAIN_FONT_PX)
+ _tool_row = _row()
+ _lesson = _button(WORDS.lesson, _start_lesson, _tool_row, QUIET_FONT_PX)
+ UiTheme.make_quiet(_lesson, UiTheme.BLUE)
+ _settings = _button(WORDS.settings, _open_settings, _tool_row, QUIET_FONT_PX)
+ UiTheme.make_quiet(_settings, UiTheme.BLUE)
+ if beta:
+  _report = _button(WORDS.send_report, _open_report, _content, QUIET_FONT_PX)
+  UiTheme.make_quiet(_report, UiTheme.GOLD)
+ if RuntimePolicy.mobile_runtime and not beta:
+  _studio = _button(WORDS.pose_studio, _start_pose_studio, _content, QUIET_FONT_PX)
+  UiTheme.make_quiet(_studio, UiTheme.MUTED)
+ _status = _body_label("", UiTheme.MUTED)
  _content.add_child(_status)
  _progress = ProgressBar.new()
  _progress.show_percentage = true
  _progress.custom_minimum_size.y = 20
  _progress.visible = false
  _content.add_child(_progress)
+ _version = _body_label(BuildInfo.label() + (WORDS.beta_suffix if beta else ""), UiTheme.MUTED)
+ _content.add_child(_version)
  get_viewport().size_changed.connect(_fit)
  resized.connect(_fit)
  _panel.resized.connect(_center_panel)
@@ -161,30 +216,58 @@ func _ready() -> void :
  _fit()
  call_deferred("_fit")
  _play.grab_focus()
+ call_deferred("_open_first_launch")
 
-func _button(caption: String, action: Callable) -> Button:
+## BETA pill under the title art (gold plate; the word itself says it) and the founder note.
+func _build_beta_rows() -> void:
+ _beta_row = HBoxContainer.new()
+ _content.add_child(_beta_row)
+ _beta_tag = PanelContainer.new()
+ _beta_tag.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+ var pill: = UiTheme.pill_style()
+ pill.bg_color = UiTheme.GOLD
+ pill.border_color = UiTheme.GOLD.lightened(0.3)
+ pill.shadow_color = UiTheme.GOLD.darkened(0.45)
+ _beta_tag.add_theme_stylebox_override("panel", pill)
+ _beta_row.add_child(_beta_tag)
+ _beta_label = Label.new()
+ _beta_label.text = WORDS.beta_tag
+ _beta_label.add_theme_color_override("font_color", UiTheme.PANEL)
+ UiTheme.use_pixel(_beta_label, TAG_FONT_PX)
+ _beta_tag.add_child(_beta_label)
+ _founder = _body_label(WORDS.founder_note, CREAM)
+ _content.add_child(_founder)
+
+func _body_label(text: String, color: Color) -> Label:
+ var label: = Label.new()
+ label.text = text
+ label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+ label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+ label.add_theme_color_override("font_color", color)
+ return label
+
+## A row of equal-width buttons.
+func _row() -> HBoxContainer:
+ var row: = HBoxContainer.new()
+ row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ _content.add_child(row)
+ return row
+
+## Every menu button: pixel font, centred caption, in `_buttons` so loading disables it.
+## The theme's plain plate unless the caller applies make_primary / make_quiet.
+func _button(caption: String, action: Callable, parent: Node, font_px: float) -> Button:
  var button: = Button.new()
- button.text = "  " + caption
- # Borderless, left-aligned menu entries in the pixel font; the focused / hovered one
- # turns neon green with a ">" marker.
- var empty := StyleBoxEmpty.new()
- for state in ["normal", "hover", "pressed", "hover_pressed", "focus", "disabled"]:
-  button.add_theme_stylebox_override(state, empty)
- button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+ button.text = caption
+ button.alignment = HORIZONTAL_ALIGNMENT_CENTER
  button.add_theme_font_override("font", UiTheme.pixel_font())
- button.add_theme_color_override("font_color", CREAM)
- for state in ["font_hover_color", "font_focus_color", "font_hover_pressed_color"]:
-  button.add_theme_color_override(state, NEON)
- button.add_theme_color_override("font_pressed_color", NEON.darkened(0.2))
- button.add_theme_color_override("font_disabled_color", UiTheme.MUTED)
  button.set_meta("caption", caption)
- button.focus_entered.connect(_mark_button.bind(button, true))
- button.focus_exited.connect(_mark_button.bind(button, false))
- button.custom_minimum_size.y = 58
- button.pressed.connect(_dispatch_title_action.bind(button, action))
- _content.add_child(button)
+ button.set_meta("font_px", font_px)
+ button.set_meta("height", BUTTON_HEIGHT)
+ button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+ button.custom_minimum_size.y = BUTTON_HEIGHT
+ button.pressed.connect(action)
+ parent.add_child(button)
  _buttons.append(button)
- button.gui_input.connect(_guard_controls_reflow.bind(button))
  return button
 
 ## Title art height for the menu column's width (keeps its pixel aspect).
@@ -193,9 +276,6 @@ func _logo_height(width: float) -> float:
  if tex == null: return 0.0
  # the art spans the full menu column width
  return floorf(width * float(tex.get_height()) / float(tex.get_width()))
-
-func _mark_button(button: Button, on: bool) -> void:
- button.text = ("> " if on else "  ") + str(button.get_meta("caption"))
 
 func _fit() -> void :
  if not is_instance_valid(_panel): return
@@ -227,7 +307,10 @@ func _fit_content(portrait: bool, s: float, safe: Rect2) -> void:
  _scroll.visible = true
  if restore_focus and not focus.has_focus(): focus.grab_focus()
  _content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
- theme.default_font_size = roundi(32 * s) if portrait else ceili(20 * s)
+ # Landscape (Mac windows only; the phone is portrait) uses about half the portrait sizes.
+ var k: = 1.0 if portrait else 0.5
+ var body: = roundi(BODY_PX * s) if portrait else ceili(16 * s)
+ theme.default_font_size = body
  var panel_style: StyleBoxFlat = _panel.get_theme_stylebox("panel")
  panel_style.content_margin_left = 0.0
  panel_style.content_margin_right = 0.0
@@ -237,16 +320,23 @@ func _fit_content(portrait: bool, s: float, safe: Rect2) -> void:
   var narrow: bool = side in ["left", "right"]
   _margin.add_theme_constant_override("margin_" + side, roundi((6 if narrow else 26) * s) if portrait else roundi(20 * s))
  _content.add_theme_constant_override("separation", roundi(16 * s) if portrait else roundi(6 * s))
+ for row in [_mode_row, _tool_row]:
+  row.add_theme_constant_override("separation", roundi(14 * s * k))
  _word.add_theme_font_size_override("font_size", UiTheme.pixel_size(36 * s) if portrait else UiTheme.pixel_size(18 * s))
  _word2.add_theme_font_size_override("font_size", UiTheme.pixel_size(72 * s) if portrait else UiTheme.pixel_size(36 * s))
- _status.add_theme_font_size_override("font_size", roundi(26 * s) if portrait else ceili(16 * s))
- theme.set_font_size("font_size", "Button", UiTheme.pixel_size(36 * s) if portrait else UiTheme.pixel_size(18 * s))
+ for label in [_status, _version, _play_note, _founder]:
+  if label != null: label.add_theme_font_size_override("font_size", body)
+ if _beta_label != null:
+  _beta_label.add_theme_font_size_override("font_size", UiTheme.pixel_size(TAG_FONT_PX * s * k))
+  var pill: StyleBoxFlat = _beta_tag.get_theme_stylebox("panel")
+  pill.content_margin_left = 14.0 * s * k
+  pill.content_margin_right = 14.0 * s * k
+  pill.content_margin_top = 6.0 * s * k
+  pill.content_margin_bottom = 6.0 * s * k
  theme.set_font_size("font_size", "ProgressBar", UiTheme.pixel_size(18 * s))
  if portrait:
-  _hint.remove_theme_font_size_override("font_size")
   _progress.remove_theme_font_size_override("font_size")
  else:
-  _hint.add_theme_font_size_override("font_size", ceili(16 * s))
   _progress.add_theme_font_size_override("font_size", ceili(16 * s))
   _logo.custom_minimum_size.y = _logo_height(minf(safe.size.x * 0.5, 610.0 * s))
  _progress.custom_minimum_size.y = 20 * s
@@ -256,8 +346,9 @@ func _fit_content(portrait: bool, s: float, safe: Rect2) -> void:
  paper.content_margin_top = 0.0
  paper.content_margin_bottom = 8.0 * s
  for button in _buttons:
-  button.custom_minimum_size.y = ceili(84 * s) if portrait else ceili(40 * s)
-  button.remove_theme_font_size_override("font_size")
+  var tall: float = float(button.get_meta("height", BUTTON_HEIGHT))
+  button.custom_minimum_size.y = ceili(tall * s) if portrait else ceili(40 * s)
+  button.add_theme_font_size_override("font_size", UiTheme.pixel_size(float(button.get_meta("font_px", MAIN_FONT_PX)) * s * k))
   # Let the scroll viewport cancel a pressed button when a finger starts a drag.
   button.mouse_filter = Control.MOUSE_FILTER_PASS
 
@@ -293,32 +384,6 @@ func _reveal_portrait_focus() -> void:
  var focus: Control = get_viewport().gui_get_focus_owner()
  if is_instance_valid(focus) and _content.is_ancestor_of(focus):
   _scroll.ensure_control_visible(focus)
-
-# A second tap at the old Controls position must not activate an action that
-# moved underneath it. Only this rectangle and this short pointer transition
-# are guarded; keyboard/gamepad activation and other positions stay immediate.
-func _guard_controls_reflow(event: InputEvent, button: Button) -> void:
- _controls_blocked_action = null
- var view: = get_viewport().get_visible_rect().size
- if not Layout.is_portrait(view) or _loading: return
- if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT: return
- if button == _controls:
-  if not event.pressed and button.is_pressed() and Rect2(Vector2.ZERO, button.size).has_point(event.position):
-   _controls_reflow_rect = button.get_global_rect()
-   _controls_reflow_view = view
-   _controls_reflow_until = Time.get_ticks_msec() + CONTROLS_REFLOW_GUARD_MSEC
-  return
- if view != _controls_reflow_view or Time.get_ticks_msec() >= _controls_reflow_until: return
- if not event.pressed and button.is_pressed() and _controls_reflow_rect.has_point(button.get_global_transform() * event.position):
-  # Keep native button cleanup and scroll gestures; suppress only this callback.
-  _controls_blocked_action = button
-  set_deferred("_controls_blocked_action", null)
-
-func _dispatch_title_action(button: Button, action: Callable) -> void:
- if button == _controls_blocked_action:
-  _controls_blocked_action = null
-  return
- action.call()
 
 func _center_panel() -> void :
  if not is_instance_valid(_panel) or not is_inside_tree(): return
@@ -373,10 +438,10 @@ func _perf_process(delta: float) -> void:
  if state == ResourceLoader.THREAD_LOAD_LOADED:
   _finishing = true
   _progress.value = 100.0
-  _status.text = "Preparing the court…"
+  _status.text = WORDS.preparing_court
   call_deferred("_enter_match")
  elif state == ResourceLoader.THREAD_LOAD_FAILED or state == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-  _fail("The court could not load. Please try again.")
+  _fail(WORDS.fail_load)
 
 func _start_practice() -> void :
  if _loading or is_instance_valid(_overlay): return
@@ -392,26 +457,33 @@ func _start_pose_studio() -> void:
 func _start_doubles() -> void:
  start_match("doubles")
 
+func _start_lesson() -> void:
+ start_match("lesson")
+
+## mode: singles, doubles, practice, or lesson (a singles court with the controls lesson:
+## game.gd adds ControlsLesson when the tree meta "controls_lesson" is true).
 func start_match(mode: String = "singles") -> void :
  if _loading or is_instance_valid(_overlay): return
  if mode == "practice": get_tree().set_meta("open_practice", true)
  elif get_tree().has_meta("open_practice"): get_tree().remove_meta("open_practice")
+ if mode == "lesson": get_tree().set_meta("controls_lesson", true)
+ elif get_tree().has_meta("controls_lesson"): get_tree().remove_meta("controls_lesson")
  get_tree().set_meta("local_doubles", mode == "doubles")
  _loading = true
  _finishing = false
  _progress_value = 0.0
- _status.text = "Loading court resources…"
+ _status.text = WORDS.loading
  _progress.visible = true
  for button in _buttons: button.disabled = true
  var error: = ResourceLoader.load_threaded_request(GAME_PATH, "PackedScene", false)
  _game_load_pending = error == OK
- if error != OK: _fail("Loading could not start. Please try again.")
+ if error != OK: _fail(WORDS.fail_start)
 
 func request_loading_back() -> bool:
  if not _loading:return false
  if _loading_quit_requested:return true
  _loading_quit_requested=true
- _status.text="Closing…"
+ _status.text=WORDS.closing
  if _aim_prewarm_active:AimPrewarm.cancel_for(get_tree().root)
  else:call_deferred("_complete_loading_quit")
  return true
@@ -453,7 +525,7 @@ func _enter_match() -> void :
  var packed: = ResourceLoader.load_threaded_get(GAME_PATH) as PackedScene
  _game_load_pending=false
  if packed == null:
-  _fail("The court scene is unavailable.")
+  _fail(WORDS.fail_scene)
   return
  # Keep the existing title loading UI/latch until presentation is ready.
  # A resize during warming invalidates the extent key and warms the latest
@@ -461,7 +533,7 @@ func _enter_match() -> void :
  var viewport := get_viewport()
  var settings := get_node("/root/Settings")
  while is_inside_tree():
-  _status.text = "Preparing shot visuals…"
+  _status.text = WORDS.preparing_visuals
   var extent := Vector2i(viewport.get_visible_rect().size)
   var options := {"external_loading":true,"blur":float(settings.get_value("video.focus_blur",.65)),"dim":float(settings.get_value("video.focus_dim",.14)),"arc_style":int(settings.get_value("video.focus_arc_style",0)),"shadow_quality":int(settings.get_value("video.shadow_quality",1))}
   _aim_prewarm_active=true
@@ -472,13 +544,13 @@ func _enter_match() -> void :
    call_deferred("_complete_loading_quit")
    return
   if str(_aim_prewarm_report.status) not in ["completed","already_warm","headless_skipped"]:
-   _fail("Shot visuals could not prepare. Please try again.")
+   _fail(WORDS.fail_visuals)
    return
   # Await the existing pause policy as well as an inherited charge action.
   # Do not construct an interactive Game behind a paused title transition.
   while get_tree().paused or Input.is_action_pressed("ui_accept"):
    if _loading_quit_requested:return
-   _status.text = "Paused. Return to continue loading." if get_tree().paused else "Release HIT / Space to enter the court."
+   _status.text = WORDS.paused_loading if get_tree().paused else WORDS.release_hit
    await get_tree().process_frame
    if not is_inside_tree(): return
   # A rotation while paused or waiting for release must also revalidate.
@@ -487,34 +559,25 @@ func _enter_match() -> void :
  get_tree().root.add_child(entry)
  if not entry.arm():
   entry.queue_free()
-  _fail("The court entry is already active. Please try again.")
+  _fail(WORDS.fail_entry)
   return
  if not await entry.show_loading(): return
  var error: int = entry.change_scene(packed)
  if error != OK:
   entry.abort_before_scene()
-  _fail("The court could not open. Please try again.")
+  _fail(WORDS.fail_open)
 
 func _fail(message: String) -> void :
  if get_tree().has_meta("local_doubles"): get_tree().remove_meta("local_doubles")
  if get_tree().has_meta("open_practice"): get_tree().remove_meta("open_practice")
  if get_tree().has_meta("open_pose_studio"): get_tree().remove_meta("open_pose_studio")
+ if get_tree().has_meta("controls_lesson"): get_tree().remove_meta("controls_lesson")
  _loading = false
  _finishing = false
  _progress.visible = false
  _status.text = message
  for button in _buttons: button.disabled = false
  _play.grab_focus()
-
-func _toggle_controls() -> void :
- if _loading: return
- if _hint.text.begins_with("MOVE"):
-  _hint.text = ""
-  _hint.visible = false
- else:
-  _hint.visible = true
-  _hint.text = "MOVE with the left stick. Hold and drag HIT to aim with your right thumb. Hold and drag the outer buttons for Topspin, Slice or Drop. Release HIT to commit your swing.\nKeyboard: WASD/arrows + Space · Q Spin · E Drop"
- _fit()
 
 func _open_settings() -> void :
  if _loading or is_instance_valid(_overlay): return
@@ -526,3 +589,28 @@ func _open_settings() -> void :
 func _settings_closed() -> void :
  _overlay = null
  if is_instance_valid(_settings): _settings.grab_focus()
+
+## Send report (beta builds): loaded at press time, same close contract as Settings.
+func _open_report() -> void:
+ if _loading or is_instance_valid(_overlay): return
+ _overlay = load(BETA_REPORT_PATH).new()
+ _overlay.process_mode = Node.PROCESS_MODE_ALWAYS
+ _overlay.set_meta("on_close", _report_closed)
+ add_child(_overlay)
+
+func _report_closed() -> void:
+ _overlay = null
+ if is_instance_valid(_report): _report.grab_focus()
+
+## First launch: the "where did you hear" question, then the lesson offer (first_launch.gd).
+func _open_first_launch() -> void:
+ if not is_inside_tree() or _loading or is_instance_valid(_overlay): return
+ if not FirstLaunch.should_show(): return
+ _overlay = FirstLaunch.new()
+ _overlay.set_meta("on_close", _first_launch_closed)
+ _overlay.set_meta("on_lesson", _start_lesson)
+ add_child(_overlay)
+
+func _first_launch_closed() -> void:
+ _overlay = null
+ if is_instance_valid(_play): _play.grab_focus()
