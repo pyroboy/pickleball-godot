@@ -2289,3 +2289,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. pose_diff against swarm_base: IDENTICAL within 1.00 mm; points, rally, serves unchanged (3 points, 4 serves, 0 faults). Budget: scoped tick cost 2.69 ms (base 2.66, budget 3 ms, OK), worst tick mean 7.7 / p90 8.5 ms (base 8.0 / 8.4, over the 6 ms budget as before); a headless pause-menu test ran beside part of this run, so read the timing as 'no worse'. No switch-on run: nothing in this package has a switch; the play-log recorder is never added under --autoplay and the controls lesson needs the controls_lesson tree meta, so the bench cannot reach either.
+
+## 2026-11-27 02:15 · s1_foundation_review_off · bench
+- Objective: s1-foundation review fixes: do the new match_reset / practice_stopped signals and recorder changes leave the match unchanged? IDENTICAL to swarm_base = keep; any diff = find and fix before commit
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base: IDENTICAL within 1.00 mm; points, rally, serves unchanged. Budget: scoped tick cost 2.67 ms (budget 3 ms, OK), worst tick mean 7.8 / p90 8.3 ms (over the 6 ms budget as on the base, 8.0 / 8.4). No switch-on run: the two new signals have no listener under --autoplay (the recorder is never added there), so the bench cannot reach the changed code.

@@ -8,6 +8,8 @@ const ATTEMPT_TIMEOUT: = 8.0
 const _Flight = preload("res://scripts/ball_flight_predictor.gd")
 const Scenarios = preload("res://scripts/kitchen_exchange_scenarios.gd")
 const Tactics = preload("res://scripts/ai_kitchen_tactics.gd")
+## Emitted when practice ends (Return to match, pause-menu Reset); the play log closes its practice entry.
+signal practice_stopped
 var wall_practice
 var _game: Node
 var _ball: RigidBody3D
@@ -320,6 +322,7 @@ func stop_practice() -> void :
 		_game.scoreboard_ui.set_state_text("%s · %d - %d\nChoose Rematch to play again" % ["You win!" if _game.match_winner == 0 else "AI wins", _game.score_left, _game.score_right])
 	_match_snapshot.clear()
 	status_text = ""
+	practice_stopped.emit()
 
 func _set_status(detail: String) -> void :
 	status_text = "PRACTICE %s · NO SCORE\n%s" % [drill_mode, detail]

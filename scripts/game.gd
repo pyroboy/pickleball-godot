@@ -18,6 +18,8 @@ signal match_finished(winner_team: int, score: Array)
 ## Emitted when the human commits a rally shot (and with serve: true on a serve release).
 ## Keys: touch, name, zone, hold_s, flick (Vector2), target (Vector3)[, serve].
 signal human_shot_chosen(info: Dictionary)
+## Emitted at the start of _reset_match (rematch, pause-menu Reset) with the score being thrown away.
+signal match_reset(score_before: Array)
 ## The controls lesson runs this match (tree meta "controls_lesson", set by the menu).
 var controls_lesson_active := false
 var _match_over_seen := false
@@ -1811,6 +1813,7 @@ func _reset_ball(preserve_positions: bool = false, quick_generation: int = -1) -
 		scoreboard_ui.set_state_text("%s..." % serve_call)
 
 func _reset_match() -> void :
+	match_reset.emit([score_left, score_right])
 	for actor in get_players(): actor.stamina.reset_match()
 	if doubles_mode:
 		doubles_controller.restart()

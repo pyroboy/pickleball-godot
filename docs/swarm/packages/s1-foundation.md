@@ -79,6 +79,40 @@ No `proc.*` cost: no screen in this package.
 - Stage 1 item 1 says `OS.has_feature("beta")` alone; the code also needs `--beta` for Mac and headless runs (above).
 - Stage 1 item 3: the play log is written only when a match scene loads (the recorder is a child of the match); a session opened and closed on the menu writes nothing until the menu package calls `PlayerProfile.start_session()` from `title_screen.gd`.
 
+## Review fixes
+
+Both findings were real; both fixed.
+
+1. Practice entry swallowed the following match (`play_log_recorder.gd`). Practice never emits
+   `match_finished`, so an entry opened by a drill serve stayed open and the real match ran inside it.
+   Fix: `practice_launcher.gd` gets `signal practice_stopped` (emitted at the end of `stop_practice`,
+   used by Return to match and the pause-menu Reset); the recorder closes an open practice entry
+   there (`ended "finished"`, result `none`, score `[0, 0]`). Fallback without the signal: a serve
+   whose mode is not practice while a practice entry is open closes it and opens a new entry. A drill
+   opened mid-match still leaves the open match entry alone (its drill serves are ignored).
+2. Pause-menu Reset merged two matches (`play_log_recorder.gd`). Fix: `game.gd` gets
+   `signal match_reset(score_before: Array)`, emitted at the START of `_reset_match` (so the score
+   being thrown away comes with it; emitting after the reset gave 0-0, caught by the scratch check
+   below). The recorder writes a `quit` entry with that score and closes; the next serve opens a new
+   match. A rematch after a finished match emits it too, with nothing open, so nothing is written.
+
+Checks after the fixes:
+
+| Command | Result |
+|---|---|
+| Smoke | only the baseline line |
+| `-s tools/player_profile_tests.gd` | 36/36 PASS (7 new: practice closes on stop, match after practice is its own singles win, fallback without the signal, drill mid-match writes nothing, reset writes quit with the old score, match after reset is its own entry, rematch after finish writes nothing) |
+| rule / fault / flight tests | 22 / 41 (1 known gap) / 22 checks, 0 failed |
+| pause_menu_test (`--mobile-runtime`) | exit 0, 149 PASS, no FAIL |
+| Scratch check on `scenes/game.tscn` (root `user://s1_tests/review/`, removed; script not committed) | real `start_drill` + `stop_practice` closes the practice entry; real `request_match_reset` at 4-2 writes `quit` with score [4, 2]; the next match finished through `_on_point_scored` is its own entry; `request_rematch` writes nothing. All PASS |
+| `tools/bench.sh s1_foundation_review_off 60` (lock) + pose_diff vs swarm_base | IDENTICAL within 1.00 mm; scoped tick 2.67 ms (budget 3, OK); worst tick mean 7.8 / p90 8.3 ms (base 8.0 / 8.4) |
+
+Decisions (review fixes):
+- A practice entry that ends because practice stopped is `ended "finished"` (the player left the drill normally); `quit` stays for leaving the scene.
+- Practice entries log score `[0, 0]`: drills keep no score, and the game score at stop time is the restored match score.
+- Closing a practice entry sets `last_match_end_msec`, so the next match's `between_s` counts from the drill's end.
+- The practice hook is a one-line signal in `practice_launcher.gd` (no Stage 1 owner): `practice_panel.gd` calls `stop_practice` directly, so game.gd alone cannot see it.
+
 ## Hand-off
 
 - Play one singles match to 11 on the Mac (`tools/run_mac.sh`, Singles), then check its last line in
@@ -90,4 +124,5 @@ No `proc.*` cost: no screen in this package.
 
 ## Outside my files
 
-- `docs/BENCH_LOG.md`: two entries appended by `tools/bench.sh` (the stopped run and the kept run), verdicts filled in.
+- `docs/BENCH_LOG.md`: two entries appended by `tools/bench.sh` (the stopped run and the kept run), verdicts filled in; one more for the review-fix run.
+- `scripts/practice_launcher.gd`: `signal practice_stopped`, emitted at the end of `stop_practice` (review fix 1).

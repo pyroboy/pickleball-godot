@@ -18,16 +18,22 @@ class FakeServe extends Node:
 class FakePlayer extends Node:
 	var team_id := 0
 
+class FakeLauncher extends Node:
+	signal practice_stopped
+
 class FakeGame extends Node:
 	signal match_finished(winner_team: int, score: Array)
+	signal match_reset(score_before: Array)
 	var game_serve: FakeServe
+	var practice_launcher: FakeLauncher
+	var practice := false
 	var player_left: FakePlayer
 	var pose_studio_from_title := false
 	var controls_lesson_active := false
 	var doubles_mode := false
 	var score_left := 0
 	var score_right := 0
-	func _is_practice() -> bool: return false
+	func _is_practice() -> bool: return practice
 
 func _check(cond: bool, label: String) -> void:
 	_checks += 1
@@ -126,11 +132,62 @@ func _make_game() -> FakeGame:
 	var g := FakeGame.new()
 	g.game_serve = FakeServe.new(); g.add_child(g.game_serve)
 	g.player_left = FakePlayer.new(); g.add_child(g.player_left)
+	g.practice_launcher = FakeLauncher.new(); g.add_child(g.practice_launcher)
 	root.add_child(g)
 	return g
 
 func _match_entries() -> Array:
 	return PlayerProfile.read_play_log().filter(func(e): return e.get("event") == "match")
+
+## Review fixes: practice closes its own entry; a mid-match reset quits the open match.
+func _practice_and_reset_tests() -> void:
+	# Practice opened from the title, then Return to match: the match gets its own entry.
+	_clear_log()
+	var g := _make_game()
+	var rec := Recorder.new(); g.add_child(rec); rec.setup(g)
+	g.practice = true
+	g.game_serve.serve_launched.emit(0)            # drill serve: a practice entry opens
+	await create_timer(0.05).timeout
+	g.practice = false
+	g.practice_launcher.practice_stopped.emit()    # Return to match
+	var m: Array = _match_entries()
+	_check(m.size() == 1 and m[0].mode == "practice" and m[0].ended == "finished" and m[0].result == "none", "practice entry closes when practice stops")
+	g.game_serve.serve_launched.emit(0)            # the real match's first serve
+	g.score_left = 11; g.score_right = 3
+	g.match_finished.emit(0, [11, 3])
+	m = _match_entries()
+	_check(m.size() == 2 and m[1].mode == "singles" and m[1].result == "win" and m[1].ended == "finished" and int(m[1].match_id) != int(m[0].match_id) and m[1].first_serve_s == null and m[1].between_s != null, "match after practice: own entry, singles win, new match_id")
+	# Fallback: a practice entry and no practice_stopped; the next real serve closes it.
+	_clear_log()
+	g.practice = true
+	g.game_serve.serve_launched.emit(0)
+	g.practice = false
+	g.game_serve.serve_launched.emit(0)
+	g.match_finished.emit(1, [5, 11])
+	m = _match_entries()
+	_check(m.size() == 2 and m[0].mode == "practice" and m[1].mode == "singles" and m[1].result == "loss", "real serve after practice opens a new entry without practice_stopped")
+	# A drill opened mid-match leaves the match entry alone.
+	_clear_log()
+	g.game_serve.serve_launched.emit(0)            # match serve
+	g.practice = true
+	g.game_serve.serve_launched.emit(0)            # drill serve: ignored
+	g.practice = false
+	g.practice_launcher.practice_stopped.emit()
+	_check(_match_entries().is_empty(), "drill mid-match writes nothing and keeps the match open")
+	# Pause-menu Reset mid-match: the old match quits, the new one starts at its next serve.
+	g.score_left = 0; g.score_right = 0             # the real game emits before zeroing; the score comes with the signal
+	g.match_reset.emit([4, 2])
+	m = _match_entries()
+	_check(m.size() == 1 and m[0].ended == "quit" and m[0].mode == "singles" and int(m[0].score[0]) == 4, "match reset writes a quit entry for the abandoned match")
+	await create_timer(0.02).timeout
+	g.game_serve.serve_launched.emit(0)
+	g.score_left = 11; g.score_right = 9
+	g.match_finished.emit(0, [11, 9])
+	m = _match_entries()
+	_check(m.size() == 2 and m[1].ended == "finished" and int(m[1].match_id) != int(m[0].match_id) and m[1].between_s != null, "match after a reset has its own entry")
+	g.match_reset.emit([11, 9])                    # rematch after a finished match: nothing more
+	_check(_match_entries().size() == 2, "rematch after a finished match writes nothing")
+	g.free()
 
 func _recorder_tests() -> void:
 	_clear_log()
@@ -175,6 +232,7 @@ func _recorder_tests() -> void:
 	m = _match_entries()
 	_check(m.size() == 2 and m[0].ended == "backgrounded" and m[1].ended == "finished" and int(m[0].match_id) == int(m[1].match_id) and m[1].result == "loss", "backgrounded once, then finished with the same match_id")
 	g.free()
+	await _practice_and_reset_tests()
 	# Pose Studio from the title: nothing.
 	_clear_log()
 	g = _make_game(); g.pose_studio_from_title = true
