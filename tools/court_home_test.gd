@@ -25,6 +25,7 @@ const MatchupCard = preload("res://scripts/ui/matchup_card.gd")
 const YouScreen = preload("res://scripts/ui/you_screen.gd")
 const FirstLaunch = preload("res://scripts/ui/first_launch.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/game.tscn"
 const TEST_PARENT := "user://swarm_test/"
@@ -271,6 +272,25 @@ func _run() -> void:
 	if is_instance_valid(panel): panel._on_close()
 	await _frames(3)
 	_check(not is_instance_valid(board._sub) and _overlay() == board, "the settings panel closes back to the board")
+	# Difficulty and format changed while the board's Settings is open (session overrides stand in
+	# for the rows: a row would save this Mac's settings.cfg) -> the header and the court follow.
+	_press(board._top_bar, "Settings")
+	await _frames(4)
+	panel = board._sub
+	_settings().set_session_override("gameplay.difficulty", 1)
+	_settings().set_session_override("gameplay.match_format", OpenPlayCourt.FORMAT_RALLY)
+	if is_instance_valid(panel): panel._on_close()
+	await _frames(3)
+	_check(board._court_line.text.ends_with("AI level Medium"), "Settings -> Medium: the header says so (%s)" % board._court_line.text)
+	_check(court.current_format() == OpenPlayCourt.FORMAT_RALLY, "Settings -> rally scoring: the court draws in it")
+	_check(board._rule_line.text.contains(MatchFormat.display_name(OpenPlayCourt.FORMAT_RALLY)), "Settings -> rally scoring: the rule line says so (%s)" % board._rule_line.text)
+	_settings().clear_session_override("gameplay.difficulty")
+	_settings().clear_session_override("gameplay.match_format")
+	_press(board._top_bar, "Settings")
+	await _frames(4)
+	if is_instance_valid(board._sub): board._sub._on_close()
+	await _frames(3)
+	_check(board._court_line.text.ends_with("AI level Easy") and court.current_format() == OpenPlayCourt.FORMAT_SIDE_OUT, "overrides cleared: back to Easy, side-out")
 	# --- Rated --------------------------------------------------------------------------------
 	_press(board, "Rated")
 	await _frames(2)

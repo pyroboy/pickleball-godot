@@ -140,3 +140,33 @@ From the worktree, `G` = the toolchain Godot, each with `< /dev/null`.
 ## Outside my files
 
 None.
+
+## Review fixes
+
+1. **Board kept the setup's AI level and format after its own Settings closed** (should-fix,
+   `court_board.gd` `_sub_closed`): real. The board's header line read `options.level` and the rule
+   line `options.format` from `setup`, and the court's format was not reapplied, so after switching
+   to Medium or rally scoring in the board's Settings the header still said "AI level Easy", the
+   rule line kept the old format and `play_unseen_games` drew sat-out scores in it (on the title
+   `_open_play_go` read the format fresh, so the board contradicted the game it started). Fix:
+   the panel's `on_close` now goes to `_settings_closed()`, which calls the new
+   `reread_settings()` (gameplay.difficulty -> `options.level` through a `WORDS.levels` list,
+   the same Easy / Medium / Hard mapping as `title_screen.gd` and `open_play_match.gd`;
+   gameplay.match_format -> `court.set_format(...)`, `options.format = court.current_format()`)
+   and then the usual refresh. Same path for the title board and the in-match board (one board
+   script); `open_play_match.gd` is untouched. Closing You does not re-read (nothing there changes
+   the settings). Test: `tools/court_home_test.gd` opens the board's Settings, sets difficulty 1
+   and rally scoring with `Settings.set_session_override` (a row would save this Mac's
+   settings.cfg), closes it, and checks "AI level Medium", `court.current_format()` rally and the
+   rule line naming rally scoring; then clears the overrides, reopens and closes Settings and
+   checks Easy and side-out again.
+
+Checks rerun after the fix (worktree, toolchain Godot):
+
+| Command | Result |
+|---|---|
+| Smoke, plain and `-- --mobile-runtime --beta` | each exactly `ERROR: 2 resources still in use at exit` |
+| `tools/court_home_test.gd` `--fixed-fps 60 -- --mobile-runtime` | **212 checks, 0 failed**, exit 0 (was 206; the 6 new Settings checks pass) |
+| `title_screen_test` (`--mobile-runtime`, and `--mobile-runtime --beta`), `open_play_screens_test`, `pause_menu_test`, `rule_tests`, `fault_tests`, `flight_tests`, `beta_report_test` (also `--beta`), `you_screen_test`, `result_screen_test`, `rated_tag_test`, `rating_brand_test`, every other `tools/*test*.gd` | exit 0, 0 failed, except the known baseline: `human_shot_choice_tests` 1 failure (tap/hold boundary), `autopose_handles_tests` its known studio script error. `body_hit_fx_tests` and `player_profile_tests` fail only when forced through `--fixed-fps 60 -- --mobile-runtime`; run plain as documented they pass (16/16, 42/42). `ai_skill_tests` passes with its `--pin-settings` (62, 0 failed) |
+| Bench | none: `court_board.gd` is reached only through `open_play_match.gd`, which `game.gd` loads by path for an open play lineup; the all-AI bench match never loads it, so the switch-off IDENTICAL bench cannot move |
+| Windowed check | not rerun (the fix adds no node, no `_process`, nothing on the title's entry path; the earlier windowed run stands) |

@@ -81,6 +81,7 @@ const WORDS := {
 	"pair": "%s & %s",
 	"play": "PLAY",
 	"back": "Back",
+	"levels": ["Easy", "Medium", "Hard"],     # gameplay.difficulty 0..2, as the owners name them
 }
 
 ## Canvas units at 720 wide (1 pt = 1.92 units on a 375 pt phone): touch targets >= 85,
@@ -656,9 +657,28 @@ func open_settings() -> void:
 	var panel: Node = load(SETTINGS_PANEL_PATH).new()
 	panel.name = "Settings"
 	panel.process_mode = Node.PROCESS_MODE_ALWAYS
-	panel.set_meta("on_close", _sub_closed)
+	panel.set_meta("on_close", _settings_closed)
 	_sub = panel
 	add_child(panel)
+
+
+## Settings closed: the AI level and the match format may have changed there, so the header
+## lines and the court's format (sat-out scores, the next lineup) follow the settings now.
+func _settings_closed() -> void:
+	reread_settings()
+	_sub_closed()
+
+
+## Re-reads gameplay.difficulty and gameplay.match_format into the board's options (the same
+## mapping as the owners' setup) and applies the format to the court.
+func reread_settings() -> void:
+	var settings := get_node_or_null("/root/Settings") if is_inside_tree() else null
+	if settings == null: return
+	var levels: Array = WORDS.levels
+	options["level"] = str(levels[clampi(int(settings.get_value("gameplay.difficulty", 0)), 0, levels.size() - 1)])
+	if court != null:
+		court.set_format(int(settings.get_value("gameplay.match_format", 0)))
+		options["format"] = court.current_format()
 
 
 func _sub_closed() -> void:
