@@ -2718,3 +2718,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm (1800 of 1800 ticks), 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: swarm/integration at fe52560 with all seven Stage 3 packages merged and every new switch at its default (gameplay.ai_skill_per_player off, gameplay.touch_stamp_fix off, gameplay.assist_level 0, interface.court_home off, Rec court) plays exactly as the base. Budget: scoped tick 2.68 ms (budget 3, OK), worst tick mean 7.2 / p90 8.5 ms (over 6 ms, as on the base). Serial run under the team lock. Stop here: one deterministic seed answers it; no bisect needed.
+
+## 2026-11-27 07:01 · s4found_off · bench
+- Objective: s4-foundation with defaults (settings default added, MatchStats/progress changes not created under autoplay): does the match play exactly as the base? keep if IDENTICAL
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm (1800 of 1800 ticks), 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the new gameplay.shot_locks default (false, read by nothing yet), progress format 2, daily, ShotTracker and the rule chain do not touch the match (MatchStats is not created under autoplay). Budget: scoped tick 2.67 ms (budget 3, OK), worst tick mean 7.8 / p90 8.3 ms (over 6 ms, as on the base). Serial run under the team lock. Stop here: one deterministic seed answers it; no switch-on run (nothing reads the switch in this package).
+
+## 2026-11-27 07:06 · s4found_fix_off · bench
+- Objective: s4-foundation review fix (summary.court_rule reads lineup.court_rule, not the display text lineup.rule): does the match still play exactly as the base? keep if IDENTICAL
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the court_rule fix lives in MatchStats, which is not created under autoplay. Serial run under the team lock. Stop here: one deterministic seed answers it.

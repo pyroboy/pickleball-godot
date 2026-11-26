@@ -12,6 +12,8 @@ const KEYS := ["gameplay.aim_speed", "gameplay.match_format"]
 const S3_ROW_KEYS := ["gameplay.aim_speed", "gameplay.match_format", "gameplay.assist_level"]
 const S3_BOOL_KEYS := ["gameplay.ai_skill_per_player", "gameplay.touch_stamp_fix", "interface.court_home"]
 const S3_OVERRIDE_KEY := "gameplay.aim_speed"
+## Stage 4 (s4-foundation): the shot locks switch, default off.
+const S4_BOOL_KEY := "gameplay.shot_locks"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
 const TEST_ROOT := "user://swarm_test/s2-settings-probe/"
 const CHILD_ARG := "--settings-keys-child"
@@ -160,7 +162,7 @@ func _value_checks() -> void:
 func _child_run() -> void:
 	var out: Array = []
 	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "tools/settings_keys_test.gd", "--",
-		"--mobile-runtime", "--pin-settings", "--set=gameplay.aim_speed=1", "--set=gameplay.match_format=9", "--set=perf.env_bake_cache=false", CHILD_ARG]
+		"--mobile-runtime", "--pin-settings", "--set=gameplay.aim_speed=1", "--set=gameplay.match_format=9", "--set=perf.env_bake_cache=false", "--set=gameplay.shot_locks=true", CHILD_ARG]
 	var code: int = OS.execute(OS.get_executable_path(), args, out, true)
 	for line in "".join(out).split("\n"):
 		if line.contains("[child]"): print("  " + line.strip_edges())
@@ -176,6 +178,7 @@ func _child_tick() -> void:
 			_check(s.get_value("gameplay.aim_speed") == 1, "--set=gameplay.aim_speed=1 reads 1 (got %s)" % str(s.get_value("gameplay.aim_speed")))
 			_check(s.get_value("gameplay.match_format") == 0, "--set=gameplay.match_format=9 (out of range) reads 0")
 			_check(s.get_value("gameplay.aim_focus_seconds") == s.DEFAULTS["gameplay.aim_focus_seconds"], "unpinned gameplay key reads its default, not the saved file")
+			_check(s.get_value(S4_BOOL_KEY) == true, "--set=%s=true pins it on (got %s)" % [S4_BOOL_KEY, str(s.get_value(S4_BOOL_KEY))])
 			_perf_child_checks(s)
 			# Only when the pin is confirmed: a set_value here must stay in memory.
 			if s._pinned():
@@ -263,6 +266,17 @@ func _s3_value_checks() -> void:
 	var config: ConfigFile = s.get("_config")
 	for key in S3_BOOL_KEYS:
 		_check(s.DEFAULTS.has(key) and s.DEFAULTS[key] == false, "%s in DEFAULTS as false" % key)
+	_check(s.DEFAULTS.has(S4_BOOL_KEY) and typeof(s.DEFAULTS[S4_BOOL_KEY]) == TYPE_BOOL and s.DEFAULTS[S4_BOOL_KEY] == false, "%s in DEFAULTS as false" % S4_BOOL_KEY)
+	var had4: bool = config.has_section_key("gameplay", "shot_locks")
+	var saved4: Variant = config.get_value("gameplay", "shot_locks") if had4 else null
+	for bad in [1, "yes", 0.5]:
+		config.set_value("gameplay", "shot_locks", bad)
+		_check(s.get_value(S4_BOOL_KEY) == false, "%s = %s (not a bool) reads false" % [S4_BOOL_KEY, var_to_str(bad)])
+	config.set_value("gameplay", "shot_locks", true)
+	var pinned_run: bool = s._pinned()
+	_check(s.get_value(S4_BOOL_KEY) == (false if pinned_run else true), "%s saved true reads %s (pinned run: %s)" % [S4_BOOL_KEY, str(not pinned_run), str(pinned_run)])
+	config.erase_section_key("gameplay", "shot_locks")
+	if had4: config.set_value("gameplay", "shot_locks", saved4)
 	_check(s.DEFAULTS.has("gameplay.assist_level") and s.DEFAULTS["gameplay.assist_level"] == 0 and int(s.INT_CHOICES.get("gameplay.assist_level", 0)) == 4, "gameplay.assist_level in DEFAULTS as 0, 4 choices")
 	for n in 4:
 		_check(not s.DEFAULTS.has("gameplay.ai_level_%d" % n), "gameplay.ai_level_%d is not in DEFAULTS (bench pin only)" % n)
@@ -309,6 +323,18 @@ func _beta_check(tag: String) -> void:
 		_check(lbl.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s %s label %.1f pt" % [tag, key, lbl.get_theme_font_size("font_size") * ratio])
 	var note: Label = beta.find_child("S3SwitchNote", true, false)
 	_check(note != null and note.text == _panel.S3_WORDS.switch_note and note.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s switch note present, >= 14 pt" % tag)
+	var lock: CheckButton = beta.find_child(S4_BOOL_KEY.replace(".", "_"), true, false)
+	_check(lock != null, "%s Beta debug has %s" % [tag, S4_BOOL_KEY])
+	if lock != null:
+		var lrow: Control = lock.get_parent()
+		var llbl: Label = lrow.get_child(0)
+		var court: CheckButton = beta.find_child("interface_court_home", true, false)
+		_check(llbl.text == _panel.S4_WORDS.shot_locks_label and llbl.text == "Lock shots until unlocked (test)", "%s %s labelled '%s'" % [tag, S4_BOOL_KEY, llbl.text])
+		_check(not lock.button_pressed, "%s %s shows off" % [tag, S4_BOOL_KEY])
+		_check(court != null and lrow.get_index() == court.get_parent().get_index() + 1, "%s %s row right after the court home row" % [tag, S4_BOOL_KEY])
+		_check(llbl.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01 and lock.size.y * ratio >= 44.0 - 0.01, "%s %s label %.1f pt, switch %.1f pt tall" % [tag, S4_BOOL_KEY, llbl.get_theme_font_size("font_size") * ratio, lock.size.y * ratio])
+	var note4: Label = beta.find_child("S4SwitchNote", true, false)
+	_check(note4 != null and note4.text == _panel.S4_WORDS.switch_note and note4.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s shot locks note present, >= 14 pt" % tag)
 	var gameplay: ScrollContainer = _panel._tabs.get_node("Gameplay")
 	var an: Label = gameplay.find_child("S3AssistNote", true, false)
 	_check(an != null and an.text == _panel.S3_WORDS.assist_note and an.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s timing help note present, >= 14 pt" % tag)

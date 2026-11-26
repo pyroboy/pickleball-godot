@@ -4,15 +4,20 @@ extends SceneTree
 ## open play, names only in private games), points won / lost, your own misses by cause, timing
 ## counts, longest rally, left_early (scene left or reset mid-game, rated only, after a serve),
 ## practice and the controls lesson skipped; ProgressService saves the progress and logs one
-## {"event": "progress"} line, all under user://swarm_test/s3-result/ (removed afterwards).
+## {"event": "progress"} line, all under user://swarm_test/s4-foundation/ (removed afterwards).
+## Stage 4 (s4-foundation): summary.shots from fake hits and bounces through ShotTracker (used,
+## PERFECT, landed; withheld_style wins; partner and opponent hits not yours), court_rule, event,
+## and mode "tournament".
 ## Run: godot --headless --path . -s tools/match_stats_tests.gd
 
 const PlayerProfile = preload("res://scripts/player_profile.gd")
 const MatchStats = preload("res://scripts/progress/match_stats.gd")
 const ProgressService = preload("res://scripts/progress/progress_service.gd")
 const MatchFormat = preload("res://scripts/match_format.gd")
+const ShotNames = preload("res://scripts/shot_names.gd")
+const ShotTracker = preload("res://scripts/progress/shot_tracker.gd")
 const TEST_PARENT := "user://swarm_test/"
-const TEST_ROOT := "user://swarm_test/s3-result/"
+const TEST_ROOT := "user://swarm_test/s4-foundation/"
 
 var _fails := 0
 var _checks := 0
@@ -30,6 +35,13 @@ class FakeHud extends Node:
 	func team_name(team: int) -> String:
 		if doubles: return "Your team" if team == 0 else "Opponents"
 		return "You" if team == 0 else "AI"
+
+
+class FakeBall extends Node3D:
+	signal actor_hit_paddle(actor_id: int, team_id: int, court_side: int)
+	signal bounced(position: Vector3)
+	var linear_velocity := Vector3.ZERO
+	var was_volley := false
 
 
 class FakeGame extends Node:
@@ -50,6 +62,7 @@ class FakeGame extends Node:
 	var player_left: Node
 	var hud: Node
 	var _players: Array = []
+	var ball: Node3D = null
 	func make(doubles: bool) -> void:
 		doubles_mode = doubles
 		hud = FakeHud.new()
@@ -94,9 +107,12 @@ func _remove_dir(path: String) -> void:
 	DirAccess.remove_absolute(path)
 
 
-func _game(doubles := true, open_play := false, rated := false) -> FakeGame:
+func _game(doubles := true, open_play := false, rated := false, with_ball := false) -> FakeGame:
 	var g := FakeGame.new()
 	g.make(doubles)
+	if with_ball:
+		g.ball = FakeBall.new()
+		g.add_child(g.ball)
 	g.open_play_active = open_play
 	g.rated_match = rated
 	if open_play:
@@ -254,6 +270,8 @@ func _run() -> void:
 	await process_frame
 	_check(_progress_lines().size() == before, "lesson left early records nothing")
 
+	await _shots_checks()
+
 	# --- miss_cause ---------------------------------------------------------------------------------
 	_check(MatchStats.miss_cause({"why": "too low to drive", "cause": "net"}) == "TOO LOW TO DRIVE" and MatchStats.miss_cause({"why": "", "cause": ""}) == "", "miss_cause: stamp word, else NET/OUT, else nothing")
 
@@ -264,3 +282,94 @@ func _run() -> void:
 	DirAccess.remove_absolute(TEST_PARENT)
 	print("MATCH STATS  %d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
+
+
+
+## One hit: the meta and velocity are set before the signal, as in game.gd's hit paths.
+func _hit(g: FakeGame, actor: int, z: float, vel: Vector3, profile: Dictionary = {}, height := 0.5, volley := false) -> void:
+	var b: FakeBall = g.ball
+	var team: int = 0 if actor in [0, 2] else 1
+	b.global_position = Vector3(0.3, height, z)
+	b.linear_velocity = vel
+	b.was_volley = volley
+	b.set_meta("shot_profile", profile)
+	b.actor_hit_paddle.emit(actor, team, team)
+
+
+func _bounce(g: FakeGame, x: float, z: float) -> void:
+	g.ball.bounced.emit(Vector3(x, 0.08, z))
+
+
+func _shots_checks() -> void:
+	var g := _game(true, true, false, true)
+	g.lineup["court_rule"] = 1
+	g.lineup["rule"] = "3 wins and split"  # display text (open play): never read as the number
+	g.lineup["event"] = "tournament"
+	var done: Array = []
+	_stats(g)._tracker.shot_done.connect(func(k, pf, ld): done.append([k, pf, ld]))
+	var soft := Vector3(0, 2.0, -4.0)
+	var hard := Vector3(0, 1.0, -16.0)
+	var drive_key: String = ShotNames.classify({}, hard, false, 3, 1.5, 0.5)
+	# Point 1: return (opp), your third shot lands in and is returned; your PERFECT dink bounces on your side.
+	_hit(g, 1, -5.0, Vector3(0, 3, 8))
+	g.human_timing_read.emit("GOOD")
+	_hit(g, 0, 1.5, soft, {"tactic": "DROP"})
+	_bounce(g, 0.5, -2.0)
+	_hit(g, 3, -2.0, Vector3(0, 1, 5))
+	g.human_timing_read.emit("PERFECT")
+	_hit(g, 0, 1.5, soft, {"tactic": "DINK"})
+	_bounce(g, 0.2, 1.0)
+	_point(g, 1, 5, 0, "UNFORCED_ERROR", "", "net")
+	# Point 2: a withheld style keeps its own key; it bounces wide (out).
+	_hit(g, 1, -5.0, Vector3(0, 3, 8))
+	g.human_timing_read.emit("PERFECT")
+	_hit(g, 0, 1.5, soft, {"tactic": "DINK", "style": "ROLL_DINK", "withheld_style": "ROLL_DINK"})
+	_bounce(g, 4.0, -2.0)
+	_point(g, 1, 2, 0, "UNFORCED_ERROR", "", "out")
+	# Point 3: partner and opponents hit; your PERFECT dink lands and is not returned.
+	_hit(g, 1, -5.0, Vector3(0, 3, 8))
+	_hit(g, 2, 1.0, soft)
+	_hit(g, 3, -1.5, Vector3(0, 1, 4))
+	g.human_timing_read.emit("PERFECT")
+	_hit(g, 0, 1.5, soft, {"tactic": "DINK"})
+	_bounce(g, -0.5, -1.2)
+	_bounce(g, -0.5, -2.8)
+	_point(g, 0, 4, 0, "WINNER")
+	# Point 4: your third-shot drive goes into the net: not landed. The partner's errors are not yours.
+	_hit(g, 1, -5.0, Vector3(0, 3, 8))
+	_hit(g, 0, 1.5, hard, {})
+	_point(g, 1, 2, 0, "UNFORCED_ERROR", "", "net")
+	# Point 5: a ball in the air when the opponents fault (your team wins the point): landed.
+	_hit(g, 1, -5.0, Vector3(0, 3, 8))
+	_hit(g, 2, 1.0, soft)
+	_hit(g, 3, -1.5, Vector3(0, 1, 4))
+	_hit(g, 0, 1.5, soft, {"tactic": "DINK"})
+	_point(g, 0, 4, 1, "RULE_FAULT")
+	g.match_finished.emit(1, [2, 7])
+	var s: Dictionary = _stats(g).last_summary
+	var shots: Dictionary = s.get("shots", {})
+	print("      shots %s" % [shots])
+	_check(shots.get("THIRD_DROP", {}) == {"used": 1, "perfect": 0, "landed": 1}, "third drop: used 1, landed (returned by the opponents)")
+	_check(shots.get("DINK", {}) == {"used": 3, "perfect": 2, "landed": 2}, "dink: used 3, PERFECT 2, landed 2 (own side bounce not landed)")
+	_check(shots.get("ROLL_DINK", {}) == {"used": 1, "perfect": 1, "landed": 0}, "withheld_style key wins; a wide bounce is not landed")
+	_check(shots.get(drive_key, {}) == {"used": 1, "perfect": 0, "landed": 0}, "%s into the net: not landed" % drive_key)
+	_check(shots.keys().size() == 4, "only your hits are counted (%s)" % [shots.keys()])
+	_check(done.size() == 6 and done.filter(func(d): return d[2]).size() == 3, "shot_done once per hit of yours (%d, %d landed)" % [done.size(), done.filter(func(d): return d[2]).size()])
+	_check(g.ball.has_meta("shot_profile"), "the shot_profile meta is left for match_feel")
+	_check(int(s.get("court_rule", -1)) == 1 and str(s.get("event", "x")) == "tournament" and s.get("mode") == "tournament", "court_rule 1, event and mode tournament")
+	_check(bool(ProgressService.last_outcome.get("counted")) and int(PlayerProfile.get_progress().get("cup", {}).get("played", -1)) == 0, "a tournament game counts (the cup is set by events, not games)")
+	g.match_reset.emit([2, 7])
+	_check(_stats(g)._tracker.counts().is_empty(), "match_reset clears the shot counts")
+	g.queue_free()
+	await process_frame
+	# A plain game: no lineup keys.
+	g = _game(true, false, false, true)
+	g.lineup["rule"] = "1 game, winners stay"  # open play's display text alone: court_rule stays 0
+	g.match_finished.emit(0, [11, 3])
+	s = _stats(g).last_summary
+	_check(int(s.get("court_rule", -1)) == 0 and str(s.get("event", "x")) == "" and s.get("shots") == {} and s.get("mode") == "doubles", "private game: court_rule 0, event '', shots {}")
+	g.queue_free()
+	await process_frame
+	# The tracker alone (the trial node's use): lines in, a net-side bounce not.
+	_check(ShotTracker.in_other_court(Vector3(3.05, 0.08, -6.70), -1.0) and not ShotTracker.in_other_court(Vector3(0, 0.08, 1.0), -1.0)
+		and not ShotTracker.in_other_court(Vector3(3.2, 0.08, -3.0), -1.0) and ShotTracker.in_other_court(Vector3(0, 0.08, 2.0), 1.0), "in_other_court: lines in, own side and wide out")
