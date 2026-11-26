@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Send report (beta builds, Stage 1 item 4): one tap packs the tester's perf log, the log's
-## errors, the 3 newest rallies, device.txt, the play log and the profile into one zip in
+## errors, the 3 newest rallies, device.txt, the play log and the profile (profile.cfg, profile.json
+## and its .bak / .bad copies when present) into one zip in
 ## <root>reports/, then says how to share it from the Files app.
 ## Follows the SettingsPanel close contract: _on_close() calls the "on_close" meta, then frees.
 ## The title opens it: _overlay = load(path).new(); process_mode = ALWAYS; set_meta("on_close", cb).
@@ -180,7 +181,8 @@ static func build_report() -> Dictionary:
 	for p: String in _newest_rallies():
 		failed = _add_file(zip, "rallies/" + p.get_file(), p, files, failed)
 	failed = _add_text(zip, "device.txt", device_text(), files, failed)
-	for p: String in [PlayerProfile.play_log_path(), PlayerProfile.profile_path()]:
+	var save := PlayerProfile.profile_json_path()
+	for p: String in [PlayerProfile.play_log_path(), PlayerProfile.profile_path(), save, save + ".bak", save + ".bad"]:
 		if FileAccess.file_exists(p): failed = _add_file(zip, p.get_file(), p, files, failed)
 	zip.close()
 	if failed != "":

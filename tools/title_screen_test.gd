@@ -6,7 +6,7 @@ extends SceneTree
 ##   fits in the pixel font; body labels >= 14 pt; paired rows have equal widths;
 ## - BETA tag, founder note and Send report only in beta; Pose Studio only when not beta;
 ##   the version line is BuildInfo.label() (+ " beta");
-## - first launch: the question shows on a fresh profile, one tap records it in profile.cfg and
+## - first launch: the question shows on a fresh profile, one tap records it in profile.json and
 ##   play_log.jsonl, then the lesson offer; neither shows again; Back on the question = skipped;
 ## - Send report opens an overlay that _on_close() removes; Open play (under PLAY DOUBLES, with
 ##   its note) opens the court board overlay, which _on_close() removes;
@@ -157,10 +157,10 @@ func _press(node: Node, caption: String) -> bool:
 	_check(false, "button '%s' found" % caption)
 	return false
 
+## Read back from profile.json on disk (drop_cache forgets the cached copy).
 func _cfg_value(key: String) -> Variant:
-	var cfg := ConfigFile.new()
-	if cfg.load(PlayerProfile.profile_path()) != OK: return null
-	return cfg.get_value("profile", key, null)
+	PlayerProfile.drop_cache()
+	return PlayerProfile.get_value(key, null)
 
 func _heard_lines() -> Array:
 	var out: Array = []
@@ -200,7 +200,7 @@ func _tick(delta: float) -> void:
 		4:
 			_press(_title._overlay._panel, "A club or group chat"); _wait = 0.2
 		5:
-			_check(str(_cfg_value("heard_from")) == "club", "answer saved in profile.cfg (%s)" % [_cfg_value("heard_from")])
+			_check(str(_cfg_value("heard_from")) == "club", "answer saved in profile.json (%s)" % [_cfg_value("heard_from")])
 			var lines := _heard_lines()
 			_check(lines.size() == 1 and str(lines[0].get("answer")) == "club", "one heard_from line in play_log.jsonl (%s)" % [lines])
 			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "lesson", "lesson offer follows the answer")

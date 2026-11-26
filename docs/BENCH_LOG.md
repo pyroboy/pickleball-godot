@@ -2608,3 +2608,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, Stage 2 plays as the base with every new switch off. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.68 ms (budget 3, OK; base 2.66), worst tick mean 7.8 / p90 8.2 ms (over 6 ms, as on the base 8.0 / 8.4). Serial run under the team lock, nothing else running. No bisect needed.
+
+## 2026-11-27 05:11 · s3saving_off · bench
+- Objective: s3-saving: profile store moved to profile.json; does the match still load and play identically (expect IDENTICAL vs swarm base)?
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, the match loads and plays as the base with the new save store (no gameplay switch in this package). pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.64 ms (budget 3, OK; base 2.66), worst tick mean 7.2 / p90 8.7 ms (over 6 ms, as on the base). Serial run under the team lock. Under --autoplay PlayerProfile writes nothing, so profile.json is never touched by the bench.
