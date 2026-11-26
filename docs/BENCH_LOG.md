@@ -2791,3 +2791,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against logs/bench_swarm_base2.pose.jsonl.gz IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as before: the review fixes (pause menu hides Practice drills during a ShotTrial, MATCH COMPLETE rewards once per finish) are UI only. Budget: scoped tick 2.66 ms (budget 3, OK), worst tick mean 8.0 / p90 8.3 ms (over 6 ms, as on the base). Serial run under the team lock. Stop: one deterministic seed answers it; no human-seat rerun since no gameplay file changed.
+
+## 2026-11-27 07:56 · s4w2_load · bench
+- Objective: compile check after merging Stage 4 wave 2
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: Pass. 0 script errors loading the match after merging s4-you-hub, s4-court-board, s4-cup-screens, s4-trials-locks; points 1 / serves 2 / rally 4.2 s, the same as s4w1_load. Stop: one deterministic seed answers a compile check.
