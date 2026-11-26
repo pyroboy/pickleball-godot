@@ -2371,3 +2371,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, Stage 1 plays as the base. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.70 ms (budget 3, OK; base 2.66), worst tick mean 8.1 / p90 8.4 ms (over 6 ms, as on the base 8.0 / 8.4). Headless tool tests ran beside it, so the timing reads "no worse", not exact. No bisect needed.
+
+## 2026-11-27 02:59 · s2rs_off · bench
+- Objective: aim speed default plays as today (IDENTICAL to swarm_base keeps it; anything else means the default path changed)
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm; points 3 / serves 4 / rally 7.0 s as the base; 0 script errors. gameplay.aim_speed unset = Casual, today's path. Budget: scoped tick 2.67 ms (budget 3, OK; base 2.66), worst tick mean 7.8 / p90 8.4 ms (over 6 ms, as on the base 8.0 / 8.4). No per-tick work added (the mode is read on begin_hold and per new incoming flight only).
+
+## 2026-11-27 02:59 · s2rs_on · bench
+- Objective: can the all-AI bench see Real speed? (IDENTICAL means aim focus never runs for the AI seat and the real switch-on check is the scripted human-seat run)
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Expected and stop at one seed. IDENTICAL to swarm_base within 1.00 mm with --set=gameplay.aim_speed=1; points, serves and rally length unchanged; 0 script errors. Aim focus only runs for a solo human seat and the bench seat is AI, so the all-AI bench cannot see Real speed. The real switch-on check is the scripted human-seat run (s2-checks, wave 2, needs --hp-aim). Budget: scoped tick 2.69 ms (budget 3, OK), worst tick mean 7.7 / p90 8.5 ms (over 6 ms, as on the base).
