@@ -129,7 +129,7 @@ func _run() -> void:
 	var cold_ms := (Time.get_ticks_usec() - t_load) / 1000.0
 	_check(first_serve, "first serve after a cold load")
 	_check(bool(_game.open_play_active) and not has_meta("open_play_lineup"), "open play on, tree meta consumed")
-	_check(_game.open_play_node == null, "no OpenPlay node without scripts/open_play/open_play_match.gd" if not ResourceLoader.exists("res://scripts/open_play/open_play_match.gd") else "OpenPlay node present")
+	_check((_game.open_play_node == null) == (not ResourceLoader.exists("res://scripts/open_play/open_play_match.gd")), "no OpenPlay node without scripts/open_play/open_play_match.gd" if not ResourceLoader.exists("res://scripts/open_play/open_play_match.gd") else "OpenPlay node present")
 	_applied(LINEUP_A, "lineup A at load")
 	_check(_rigs().size() == 4, "four card rigs at load")
 	var instance_id: int = _game.get_instance_id()
