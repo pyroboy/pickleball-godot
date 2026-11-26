@@ -1,0 +1,376 @@
+extends SceneTree
+## Headless check of the top bar and the You screen (docs/GAME_INTERFACE_UPDATE.md Stage 3), in
+## three states: (a) empty progress, (b) placement game 3, (c) a settled rating with history,
+## misses and records; each at 720x1280 and a 375x667 pt phone. Checks every action inside the
+## viewport and safe area, touch targets >= 44 pt, body text >= 14 pt, the pixel font on headings
+## only, taps fire the signals, `_on_close` closes, the scroller reaches the last section with
+## Back docked, and the rating's name only from rating_brand.gd / rating_badge.gd.
+## Writes only under user://swarm_test/s3-you-screen/ (PlayerProfile.root), removed after.
+## Run: godot --headless --path . --fixed-fps 60 -s tools/you_screen_test.gd -- --mobile-runtime
+
+const PlayerProfile := preload("res://scripts/player_profile.gd")
+const ProgressBook := preload("res://scripts/progress/progress_book.gd")
+const Brand := preload("res://scripts/progress/rating_brand.gd")
+const UiTheme := preload("res://scripts/ui/game_ui_theme.gd")
+const Layout := preload("res://scripts/ui/mobile_layout.gd")
+const CourtBoard := preload("res://scripts/ui/court_board.gd")
+const TopBar := preload("res://scripts/ui/top_bar.gd")
+const YouScreen := preload("res://scripts/ui/you_screen.gd")
+const TEST_ROOT := "user://swarm_test/s3-you-screen/"
+## The two sizes the plan names, plus a taller phone (390x844 pt) for a longer canvas.
+const SIZES := [Vector2i(720, 1280), Vector2i(375, 667), Vector2i(390, 844)]
+const PHONE_PT_WIDTH := 375.0
+
+var _fails := 0
+var _checks := 0
+var _frames := 0
+var _done := false
+
+
+class Driver extends Node:
+	var test
+	func _process(_d: float) -> void: test._frames += 1
+
+
+func _initialize() -> void:
+	var d := Driver.new()
+	d.test = self
+	d.process_mode = Node.PROCESS_MODE_ALWAYS
+	root.add_child.call_deferred(d)
+	_run.call_deferred()
+
+
+func _check(cond: bool, label: String) -> void:
+	_checks += 1
+	if not cond: _fails += 1
+	print("PASS  " if cond else "FAIL  ", label)
+
+
+func _wait(n: int) -> void:
+	var target := _frames + n
+	while _frames < target:
+		await process_frame
+
+
+# --- Progress states --------------------------------------------------------------------------
+
+func _summary(won: bool, rated: bool, extra := {}) -> Dictionary:
+	var s := {"mode": "open_play", "rated": rated, "won": won, "left_early": false,
+		"score": [7, 4] if won else [4, 7], "target": 7, "format": 0,
+		"partner": {"id": "pia", "name": "Pia", "rating": 3.2, "level": 0},
+		"opponents": [{"id": "dex", "rating": 3.4}, {"id": "mara", "rating": 3.6}],
+		"points_won": 7 if won else 4, "points_lost": 4 if won else 7,
+		"misses": {}, "timing": {}, "longest_rally": 6, "minutes": 4.0, "date": "2026-11-27"}
+	s.merge(extra, true)
+	return s
+
+
+func _progress_for(state: String) -> Dictionary:
+	var p := ProgressBook.empty()
+	if state == "empty": return {}
+	var games: int = {"placement3": 2, "provisional": 8}.get(state, 26)
+	for i in games:
+		var won := i % 3 != 2
+		var extra := {}
+		if state == "settled":
+			extra = {"misses": {"LATE": 1 + i % 2, "NET": i % 3, "OUT": 1, "MOVING": 1 if i % 5 == 0 else 0},
+				"timing": {"PERFECT": 3, "GOOD": 4, "EARLY": 1, "LATE": 2}, "longest_rally": 5 + i}
+		p = ProgressBook.apply_match(p, _summary(won, true, extra)).progress
+	return p
+
+
+func _save_state(state: String) -> void:
+	_rm_tree(TEST_ROOT)
+	DirAccess.make_dir_recursive_absolute(TEST_ROOT)
+	PlayerProfile.root = TEST_ROOT
+	PlayerProfile.drop_cache()
+	if state != "empty":
+		_check(PlayerProfile.save_progress(_progress_for(state)), "%s: progress saved under the test root" % state)
+
+
+func _rm_tree(path: String) -> void:
+	var dir := DirAccess.open(path)
+	if dir == null: return
+	for f in dir.get_files(): dir.remove(f)
+	for sub in dir.get_directories(): _rm_tree(path.path_join(sub))
+	DirAccess.remove_absolute(path)
+
+
+# --- Helpers ----------------------------------------------------------------------------------
+
+func _visible(node: Node, cls: String, out: Array) -> Array:
+	for c in node.get_children():
+		if c is CanvasItem and not (c as CanvasItem).visible: continue
+		if c.is_class(cls): out.append(c)
+		_visible(c, cls, out)
+	return out
+
+
+func _pt(units: float, view: Rect2) -> float:
+	return units * PHONE_PT_WIDTH / view.size.x
+
+
+func _in_badge(node: Node) -> bool:
+	var n := node
+	while n != null:
+		if n.name == "RatingBadge": return true
+		n = n.get_parent()
+	return false
+
+
+func _is_heading(l: Label) -> bool:
+	return l.has_meta("pixel_px")
+
+
+## Fonts and sizes of every visible label under `node`; pixel font only on headings (the badge's
+## own name, from rating_badge.gd, counts as its heading); body text >= 14 pt.
+func _text_checks(tag: String, node: Node, view: Rect2) -> void:
+	var pixel := UiTheme.pixel_font()
+	var smallest := 999.0
+	var bad_font: Array = []
+	for l: Label in _visible(node, "Label", []):
+		var font := l.get_theme_font("font")
+		var pt := _pt(float(l.get_theme_font_size("font_size")), view)
+		if font == pixel and not _is_heading(l) and not (_in_badge(l) and l.name == "Name"): bad_font.append(l.text)
+		if font != pixel: smallest = minf(smallest, pt)
+	_check(bad_font.is_empty(), "%s pixel font on headings only %s" % [tag, bad_font])
+	_check(smallest >= 14.0, "%s body text >= 14 pt (smallest %.1f pt)" % [tag, smallest])
+
+
+func _name_checks(tag: String, node: Node) -> void:
+	var stray: Array = []
+	for l: Label in _visible(node, "Label", []):
+		if not l.text.contains(Brand.NAME): continue
+		var ok := _in_badge(l) or l.has_meta("brand") \
+			or l.text == YouScreen.WORDS.best_rating % Brand.NAME \
+			or l.text == YouScreen.WORDS.boards_empty % Brand.NAME
+		if not ok: stray.append(l.text)
+	_check(stray.is_empty(), "%s rating name only from rating_brand / rating_badge %s" % [tag, stray])
+
+
+func _action_checks(tag: String, buttons: Array, view: Rect2, safe: Rect2) -> void:
+	for b: Button in buttons:
+		var r := b.get_global_rect()
+		_check(view.grow(0.5).encloses(r) and safe.grow(0.5).encloses(r),
+			"%s '%s' inside viewport and safe area %s" % [tag, b.name, r])
+		_check(_pt(r.size.y, view) >= 44.0 and _pt(r.size.x, view) >= 44.0,
+			"%s '%s' touch target %.1f x %.1f pt" % [tag, b.name, _pt(r.size.x, view), _pt(r.size.y, view)])
+		if b.text != "":
+			var font := b.get_theme_font("font")
+			var w := font.get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, b.get_theme_font_size("font_size")).x
+			var box := b.get_theme_stylebox("normal")
+			_check(w <= r.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT) + 0.5,
+				"%s '%s' caption fits" % [tag, b.text])
+
+
+func _tap(c: Control) -> void:
+	var at := c.get_global_rect().get_center()
+	var screen := root.get_final_transform() * at
+	for pressed in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = pressed
+		e.position = screen
+		e.global_position = screen
+		root.push_input(e)
+		await _wait(1)
+
+
+func _find(node: Node, node_name: String) -> Node:
+	return node.find_child(node_name, true, false)
+
+
+# --- Top bar ----------------------------------------------------------------------------------
+
+func _top_bar_case(state: String, size: Vector2i) -> void:
+	var tag := "top bar %s %dx%d" % [state, size.x, size.y]
+	var host := VBoxContainer.new()
+	root.add_child(host)
+	var bar = TopBar.new()
+	bar.setup(TopBar.view_now())
+	host.add_child(bar)
+	await _wait(4)
+	var view := root.get_visible_rect()
+	var s := CourtBoard.scale_of(view.size)
+	CourtBoard.place_column(host, root, s)
+	await _wait(3)
+	var safe := Layout.safe_rect(root)
+	var card: Button = bar._card
+	var settings: Button = bar._settings
+	_check(absf(bar.size.y - bar.bar_height(s)) <= 1.0, "%s height %.0f = bar_height(%.2f)" % [tag, bar.size.y, s])
+	_action_checks(tag, [card, settings], view, safe)
+	_check(card.get_global_rect().end.x <= settings.get_global_rect().position.x,
+		"%s card and Settings side by side" % tag)
+	_check(bar.get_combined_minimum_size().x <= host.size.x + 0.5,
+		"%s fits its %.0f-unit column (needs %.0f)" % [tag, host.size.x, bar.get_combined_minimum_size().x])
+	var outside: Array = []
+	for c: Control in _visible(card, "Control", []):
+		if not card.get_global_rect().grow(0.5).encloses(c.get_global_rect()): outside.append("%s %s" % [c.name, c.get_global_rect()])
+	_check(outside.is_empty(), "%s card contents inside the card %s %s" % [tag, card.get_global_rect(), outside])
+	_text_checks(tag, bar, view)
+	_name_checks(tag, bar)
+	var v: Dictionary = bar.view
+	var value: String = bar._value.text
+	match state:
+		"empty", "placement3":
+			_check(value == Brand.UNRATED and not bar._provisional.visible, "%s shows '%s'" % [tag, value])
+		"provisional":
+			_check(value == Brand.value_text(float(v.rating)) and bar._provisional.visible, "%s shows '%s %s'" % [tag, value, bar._provisional.text])
+		"settled":
+			_check(value == Brand.value_text(float(v.rating)) and not bool(v.unrated), "%s shows the value %s" % [tag, value])
+	_check(bar._level.text == TopBar.WORDS.level % int(v.level), "%s '%s'" % [tag, bar._level.text])
+	var you_n := [0]
+	var set_n := [0]
+	bar.you_pressed.connect(func() -> void: you_n[0] += 1)
+	bar.settings_pressed.connect(func() -> void: set_n[0] += 1)
+	await _tap(card)
+	await _tap(settings)
+	_check(you_n[0] == 1 and set_n[0] == 0 + 1, "%s tap: you_pressed %d, settings_pressed %d" % [tag, you_n[0], set_n[0]])
+	# show_settings false hides the button; refresh() re-reads the save.
+	bar.setup(bar.view, {"show_settings": false})
+	await _wait(2)
+	_check(not settings.visible, "%s show_settings=false hides Settings" % tag)
+	bar.refresh()
+	_check(bar.view.hash() == TopBar.view_now().hash(), "%s refresh() reads the saved progress" % tag)
+	host.queue_free()
+	await _wait(2)
+
+
+# --- You --------------------------------------------------------------------------------------
+
+func _you_case(state: String, size: Vector2i) -> void:
+	var tag := "You %s %dx%d" % [state, size.x, size.y]
+	var you = YouScreen.new()
+	you.setup(TopBar.view_now())
+	root.add_child(you)
+	await _wait(5)
+	var view := root.get_visible_rect()
+	var safe := Layout.safe_rect(root)
+	var back: Button = you._back
+	_action_checks(tag, [back], view, safe)
+	var all_buttons := _visible(you, "Button", [])
+	_check(all_buttons.size() == 1, "%s one action (Back), found %d" % [tag, all_buttons.size()])
+	var back_rect := back.get_global_rect()
+	_check(back_rect.end.y >= safe.end.y - safe.size.y * 0.15, "%s Back docked low (ends at %.0f of %.0f)" % [tag, back_rect.end.y, safe.end.y])
+	var scroll: ScrollContainer = you._scroll
+	_check(scroll.get_global_rect().end.y <= back_rect.position.y + 0.5, "%s scroller above the dock" % tag)
+	var col_rect: Rect2 = you._column.get_global_rect()
+	var overflow: Array = []
+	for c: Control in _visible(you._body, "Control", []):
+		var r := c.get_global_rect()
+		if r.position.x < col_rect.position.x - 0.5 or r.end.x > col_rect.end.x + 0.5: overflow.append(str(c.name))
+	_check(overflow.is_empty(), "%s nothing wider than the column %s" % [tag, overflow.slice(0, 6)])
+	_text_checks(tag, you, view)
+	_name_checks(tag, you)
+	var sections: Array = []
+	for sec in you._body.get_children(): sections.append(str(sec.name))
+	_check(sections == ["Rating", "Level", "Timing", "Records", "Misses", "Badges", "Boards"], "%s sections %s" % [tag, sections])
+	_check(_find(you, "RatingBadge") != null, "%s rating badge shown" % tag)
+	var tagline: Label = _find(you, "Tagline")
+	_check(tagline != null and tagline.text == Brand.TAGLINE, "%s tagline '%s'" % [tag, tagline.text if tagline else ""])
+	_check(_find(you, "Confidence") != null and _find(you, "ConfidenceBar") != null, "%s confidence words and bar" % tag)
+	_check(_find(you, "LevelBar") != null and _find(you, "XpLine") != null, "%s Level bar and XP to next" % tag)
+	_check(_find(you, "BadgesEmpty") != null and _find(you, "BoardsEmpty") != null, "%s badges and boards empty states" % tag)
+	var badges_text: String = (_find(you, "BadgesEmpty").get_child(0) as Label).text
+	_check(not badges_text.contains("0") and not badges_text.contains("/"), "%s badges empty state has no count" % tag)
+	var reds: Array = []
+	for l: Label in _visible(you, "Label", []):
+		if l.get_theme_color("font_color") == UiTheme.RED: reds.append(l.text)
+	_check(reds.is_empty(), "%s no red marks %s" % [tag, reds])
+	var v: Dictionary = you.view
+	match state:
+		"empty":
+			_check((_find(you, "PlacementLeft") as Label).text == YouScreen.WORDS.placement_left % 5, "%s '5 placement games left'" % tag)
+			for n in ["TrendEmpty", "TimingEmpty", "RecordsEmpty", "MissesEmpty"]:
+				_check(_find(you, n) != null, "%s empty state %s" % [tag, n])
+			var me: Label = _find(you, "MissesEmpty").get_child(0)
+			_check(me.text == "No misses logged yet", "%s misses empty reads '%s'" % [tag, me.text])
+			_check((_find(you, "Confidence") as Label).text == YouScreen.WORDS.confidence % "none yet", "%s confidence none yet" % tag)
+		"placement3":
+			_check((_find(you, "PlacementLeft") as Label).text == YouScreen.WORDS.placement_left % 3, "%s '3 placement games left'" % tag)
+			var value: Label = _find(_find(you, "RatingBadge"), "Value")
+			_check(value.text.contains(Brand.PLACEMENT % [3, 5]), "%s badge '%s'" % [tag, value.text])
+			_check(_find(you, "TrendEmpty") != null and _find(you, "Trend") == null, "%s no trend while unrated" % tag)
+		"provisional":
+			var mark: Label = _find(_find(you, "RatingBadge"), "Provisional")
+			_check(mark != null and mark.text == Brand.PROVISIONAL and _find(you, "PlacementLeft") == null, "%s badge carries the provisional mark" % tag)
+			_check(_find(you, "Trend") != null and _find(you, "MissesEmpty") != null and _find(you, "TimingEmpty") != null,
+				"%s trend shown; misses and timing empty states" % tag)
+			_check((_find(you, "Confidence") as Label).text == YouScreen.WORDS.confidence % "growing", "%s confidence '%s'" % [tag, (_find(you, "Confidence") as Label).text])
+		"settled":
+			_check(_find(you, "PlacementLeft") == null and not bool(v.unrated) and not bool(v.provisional), "%s settled, not provisional" % tag)
+			var trend: Control = _find(you, "Trend")
+			_check(trend != null and trend.size.x > 100 and trend.size.y > 30 and (trend.values as Array).size() == (v.trend as Array).size(),
+				"%s trend drawn (%d steps)" % [tag, (v.trend as Array).size()])
+			if trend != null:
+				_check(_treads_inside(trend.values, trend.size.y), "%s treads inside the box, above the baseline (h %.0f)" % [tag, trend.size.y])
+				var words_l: Control = _find(you, "TrendWords")
+				if words_l != null:
+					_check(trend.get_global_rect().end.y <= words_l.get_global_rect().position.y + 0.5, "%s trend box ends above its words" % tag)
+			_check(_find(you, "TrendWords") != null, "%s trend in words too" % tag)
+			var tl: Label = _find(you, "TimingLine")
+			_check(tl != null and tl.text == YouScreen.WORDS.timing_line % roundi(float(v.timing_share) * 100.0), "%s '%s'" % [tag, tl.text if tl else ""])
+			_check(_find(you, "RecordsGrid") != null, "%s records grid" % tag)
+			var misses := _visible(you, "Label", []).filter(func(l: Label) -> bool: return l.has_meta("miss"))
+			_check(misses.size() == 4 and (misses[0] as Label).text.begins_with(YouScreen.WORDS.causes.LATE), "%s misses most first: %s" % [tag, misses.map(func(l): return l.text)])
+			_check((_find(you, "Confidence") as Label).text == YouScreen.WORDS.confidence % "high", "%s confidence high" % tag)
+	# Scroll to the end: the last section shows, Back stays docked.
+	scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+	await _wait(3)
+	var last: Control = you._body.get_child(you._body.get_child_count() - 1)
+	var needs: bool = you._body.get_combined_minimum_size().y > scroll.size.y + 0.5
+	_check(scroll.get_global_rect().grow(1.0).encloses(last.get_global_rect()),
+		"%s scroller reaches the last section (scroll needed %s, body %.0f in %.0f)" % [tag, needs, you._body.size.y, scroll.size.y])
+	_check(back.get_global_rect().is_equal_approx(back_rect), "%s Back stays docked while scrolled" % tag)
+	# Close: Back tap at one size, _on_close at the other.
+	var closed := [0]
+	you.closed.connect(func() -> void: closed[0] += 1)
+	if size.x != 375: await _tap(back)
+	else: you._on_close()
+	if is_instance_valid(you): you._on_close()   # a second close is a no-op
+	await _wait(2)
+	_check(closed[0] == 1 and not is_instance_valid(you), "%s %s closes once and frees" % [tag, "Back tap" if size.x != 375 else "_on_close"])
+
+
+## Every tread (same maths as TrendSteps._draw) starts at y >= 0 and ends above the baseline row.
+func _treads_inside(vals: Array, height: float) -> bool:
+	var px: float = YouScreen.TrendSteps.step_px(height)
+	var ys: Array = YouScreen.TrendSteps.tread_ys(vals, height)
+	if ys.size() != vals.size(): return false
+	for y in ys:
+		if float(y) < 0.0 or float(y) + px > height - px: return false
+	return true
+
+
+func _run() -> void:
+	await _wait(2)
+	# The trend's treads stay in their box at any height, for a trend that spans its full range.
+	var spread := [1.2, 3.8, 2.0, 5.5, 4.1, 1.0, 6.0]
+	for hgt in [36.0, 60.0, 90.0, 120.0, 121.0, 150.0, 240.0]:
+		_check(_treads_inside(spread, hgt), "treads inside a %.0f-unit trend box: %s" % [hgt, YouScreen.TrendSteps.tread_ys(spread, hgt)])
+	var ys120: Array = YouScreen.TrendSteps.tread_ys(spread, 120.0)
+	_check(is_equal_approx(float(ys120.min()), 8.0) and float(ys120.max()) <= 112.0, "highest tread at 8, lowest above the baseline at 120: %s" % [ys120])
+	var real_root := PlayerProfile.root
+	_check(not FileAccess.get_file_as_string("res://scripts/ui/top_bar.gd").contains(Brand.NAME)
+		and not FileAccess.get_file_as_string("res://scripts/ui/you_screen.gd").contains(Brand.NAME),
+		"the rating's name is not written in top_bar.gd or you_screen.gd")
+	_check(not FileAccess.get_file_as_string("res://scripts/ui/top_bar.gd").contains("func _process")
+		and not FileAccess.get_file_as_string("res://scripts/ui/you_screen.gd").contains("func _process"),
+		"no _process in either part")
+	# (a), (b), (c) of the brief, plus a provisional rating: the widest top bar line.
+	for state in ["empty", "placement3", "settled", "provisional"]:
+		_save_state(state)
+		var v := TopBar.view_now()
+		if state == "empty":
+			_check(v.hash() == ProgressBook.view(ProgressBook.empty()).hash(), "empty progress gives the empty view")
+		for size in SIZES:
+			root.size = size
+			await _wait(3)
+			await _top_bar_case(state, size)
+			await _you_case(state, size)
+	_rm_tree(TEST_ROOT)
+	PlayerProfile.root = real_root
+	PlayerProfile.drop_cache()
+	_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "test root removed")
+	print("YOU SCREEN  %d checks, %d failed" % [_checks, _fails])
+	quit(1 if _fails > 0 else 0)
