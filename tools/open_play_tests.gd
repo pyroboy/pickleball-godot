@@ -39,6 +39,9 @@ func _init() -> void:
 	_test_formats_and_seed()
 	_test_ratings_missing()
 	_test_session()
+	_test_levels()
+	_test_rated_lineup()
+	_test_draws_unchanged()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -268,3 +271,83 @@ func _test_session() -> void:
 	Court.reset_session()
 	_check(Court.current() != s1, "reset_session() starts a new court")
 	Court.reset_session()
+
+
+# --- Stage 3 (s3-progress-model): levels, the Rated flag, ratings, draws unchanged ----------
+
+const LEVELS := {"pia": 0, "rafa": 0, "lito": 1, "june": 1, "dex": 2, "mara": 2}
+
+
+func _test_levels() -> void:
+	var ok := true
+	for r in _court(1).regulars():
+		ok = ok and r.has("level") and typeof(r.level) == TYPE_INT and int(r.level) == int(LEVELS.get(r.id, -1))
+	_check(ok, "levels loaded: Pia/Rafa 0, Lito/June 1, Dex/Mara 2")
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://data/open_play/regulars.json"))
+	var raw_ok := true
+	for r in raw.regulars:
+		var lv: Variant = r.get("level")
+		raw_ok = raw_ok and (typeof(lv) == TYPE_FLOAT or typeof(lv) == TYPE_INT) and float(lv) == floorf(float(lv)) and int(lv) >= 0 and int(lv) <= 2
+	_check(raw_ok, "regulars.json gives every regular a whole level 0..2")
+	_check(Court.valid_level(2.0) == 2 and Court.valid_level(1) == 1 and Court.valid_level(3) == 0
+		and Court.valid_level(-1) == 0 and Court.valid_level(1.5) == 0 and Court.valid_level("2") == 0
+		and Court.valid_level(null) == 0, "a bad level reads as 0")
+
+
+func _test_rated_lineup() -> void:
+	var c := _court(21)
+	_check(not c.is_rated(), "court starts as Rec (is_rated false)")
+	c.set_rated(true)
+	var on: bool = c.is_rated()
+	c.set_rated(false)
+	_check(on and not c.is_rated(), "set_rated round trip")
+	c.paddle_in()
+	c.play_unseen_games()
+	var four: Dictionary = c.draw_next()
+	var rec: Dictionary = c.lineup_for(four, 1)
+	c.set_rated(true)
+	var rated: Dictionary = c.lineup_for(four, 1)
+	_check(rec.has("rated") and rec.rated == false and rated.rated == true, "lineup carries top-level rated")
+	var ok := true
+	for k in rated.actors:
+		var a: Dictionary = rated.actors[k]
+		ok = ok and a.has("level") and int(a.level) == int(LEVELS[a.id]) and a.has("rating") and is_equal_approx(float(a.rating), c.rating_of(a.id))
+	_check(ok, "every lineup actor carries its level and rating")
+	_check(is_equal_approx(c.rating_of(YOU), 3.0) and is_equal_approx(c.rating_of("nobody"), 3.0), "rating_of: you and unknown ids are 3.0")
+	var path := "user://open_play_test_ratings_s3.json"
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({"version": 1, "ratings": {"mara": 4.5, "pia": 2.5}}))
+	f.close()
+	var rc: RefCounted = Court.new(4, path)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
+	_check(is_equal_approx(rc.rating_of("mara"), 4.5) and is_equal_approx(rc.team_rating(["mara", "pia"]), 3.5)
+		and is_equal_approx(rc.team_rating(["mara", "dex"]), 3.75) and is_equal_approx(rc.team_rating([]), 0.0),
+		"team_rating is the mean of the players' ratings")
+
+
+## Today's output (before Stage 3), captured on swarm/integration 1f55f4c with the missing ratings
+## file: the court must draw the same games and partners for a fixed seed.
+const DRAWS_BEFORE := {
+	77: '[[["lito","june"],["pia","mara"],[0,7]],[["mara","dex"],["pia","rafa"],[7,5]]] NEXT {"team_a":["you","dex"],"team_b":["june","lito"]}',
+	5: '[[["dex","rafa"],["june","mara"],[0,7]],[["june","pia"],["mara","lito"],[4,7]]] NEXT {"team_a":["you","lito"],"team_b":["dex","rafa"]}',
+	123: '[[["dex","lito"],["mara","june"],[7,2]],[["lito","pia"],["dex","rafa"],[4,7]]] NEXT {"team_a":["you","rafa"],"team_b":["june","mara"]}',
+}
+
+
+func _test_draws_unchanged() -> void:
+	var ok := true
+	var global_before := randi()
+	seed(4242)
+	var expect_global := randi()
+	seed(4242)
+	for s in DRAWS_BEFORE:
+		var c := _court(s)
+		c.set_rated(s % 2 == 1)
+		c.paddle_in()
+		var out := []
+		for g in c.play_unseen_games(): out.append([g.team_a, g.team_b, g.score])
+		var got: String = "%s NEXT %s" % [JSON.stringify(out), JSON.stringify(c.draw_next())]
+		if got != DRAWS_BEFORE[s]: print("      seed %d: %s" % [s, got])
+		ok = ok and got == DRAWS_BEFORE[s]
+	_check(ok, "unseen-game draws and partners unchanged for fixed seeds (Rated or Rec)")
+	_check(randi() == expect_global and global_before != null, "the court never touches the global RNG")
