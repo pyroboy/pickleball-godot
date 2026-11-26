@@ -19,6 +19,10 @@ extends SceneTree
 ## four seats are AI (RuntimePolicy.autoplay while the match loads, so the human seat plays
 ## itself), gameplay settings pinned (RuntimePolicy.pin_settings). The play log recorder is
 ## added by this test after the load, as game.gd adds none under autoplay.
+## Stage 3 (s3-home): the board carries the top bar, the Rec / Rated switch, ratings beside the
+## styles (only through rating_brand.gd) and a TODAY card; game 1 is Rec, then Rated is switched
+## on the in-match board, so games 2 and 3 are Rated (RATED tag on board and matchup, the lineup's
+## rated, game.rated_match, the result's RATED tag), and Rec is switched back before Leave court.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/open_play_screens_test.gd -- --mobile-runtime
 
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
@@ -31,6 +35,8 @@ const MatchupCard = preload("res://scripts/ui/matchup_card.gd")
 const ResultScreen = preload("res://scripts/ui/result_screen.gd")
 const ProgressService = preload("res://scripts/progress/progress_service.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
+const MAIN_CAPTIONS := ["PLAY", "Tap when ready"]
+const BACK_CAPTIONS := ["Back", "Leave court", "Menu"]
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/game.tscn"
 const TEST_PARENT := "user://swarm_test/"
@@ -137,7 +143,9 @@ func _layout(tag: String, screen: Control) -> void:
 	var pixel := UiTheme.pixel_font()
 	var scroll: ScrollContainer = screen._scroll
 	var buttons := _buttons(screen, [])
-	_check(buttons.size() == 2, "%s two actions (%d)" % [tag, buttons.size()])
+	var is_board: bool = screen.get_script() == CourtBoard
+	var want := 6 if is_board else 2   # board: top bar (card, Settings), Rec, Rated, Back, PLAY
+	_check(buttons.size() == want, "%s %d actions (%s)" % [tag, want, buttons.map(func(b): return b.text)])
 	for b in buttons:
 		var r: Rect2 = b.get_global_rect()
 		_check(view.grow(1).encloses(r) and safe.grow(1).encloses(r), "%s '%s' inside viewport and safe area (%s)" % [tag, b.text, r])
@@ -148,11 +156,19 @@ func _layout(tag: String, screen: Control) -> void:
 		var box: StyleBox = b.get_theme_stylebox("normal")
 		var room: float = b.size.x - box.get_margin(SIDE_LEFT) - box.get_margin(SIDE_RIGHT)
 		_check(font == pixel and text_w <= room + 0.5, "%s '%s' pixel caption fits (%.0f of %.0f)" % [tag, b.text, text_w, room])
-	if buttons.size() == 2:
-		var main: Button = buttons[1]
+	var mains := buttons.filter(func(b): return b.text in MAIN_CAPTIONS)
+	var backs := buttons.filter(func(b): return b.text in BACK_CAPTIONS)
+	_check(mains.size() == 1 and backs.size() == 1, "%s one main action and one Back" % tag)
+	if mains.size() == 1 and backs.size() == 1:
+		var main: Button = mains[0]
 		_check(main.get_global_rect().end.y >= safe.end.y - 0.15 * safe.size.y, "%s main action '%s' docked at the bottom (ends %.0f of %.0f)" % [tag, main.text, main.get_global_rect().end.y, safe.end.y])
-		_check(absf(buttons[0].get_global_rect().end.y - main.get_global_rect().end.y) < 1.5, "%s Back beside the main action" % tag)
+		_check(absf(backs[0].get_global_rect().end.y - main.get_global_rect().end.y) < 1.5, "%s Back beside the main action" % tag)
 		_check(scroll.get_global_rect().end.y <= main.get_global_rect().position.y + 0.5, "%s the scroller ends above the dock" % tag)
+		if is_board:
+			var sw: Rect2 = screen._switch.get_global_rect()
+			_check(sw.position.y >= scroll.get_global_rect().end.y - 0.5 and sw.end.y <= main.get_global_rect().position.y + 0.5, "%s Rec / Rated switch between the scroller and PLAY" % tag)
+			var bar: Rect2 = screen._top_bar.get_global_rect()
+			_check(bar.position.y >= safe.position.y - 0.5 and bar.position.y <= safe.position.y + 40.0 and bar.end.y <= scroll.get_global_rect().position.y, "%s top bar at the top of the safe area (%s)" % [tag, bar])
 	var small := 999.0
 	for l in _labels(screen, []):
 		var pt: float = l.get_theme_font_size("font_size") * ratio
@@ -160,8 +176,22 @@ func _layout(tag: String, screen: Control) -> void:
 		if not scroll.is_ancestor_of(l):
 			_check(view.grow(1).encloses(l.get_global_rect()), "%s label '%s' inside the screen" % [tag, l.text.left(24)])
 	_check(small >= 14.0 - 0.01, "%s every text >= 14 pt (smallest %.1f pt)" % [tag, small])
-	_check(not _texts(screen).contains("PUPR"), "%s shows no rating" % tag)
+	_rating_words(tag, screen)
 	print("  %s ratio=%.3f scroll content %.0f in %.0f" % [tag, ratio, scroll.get_child(0).get_combined_minimum_size().y, scroll.size.y])
+
+
+## The rating shows only through rating_brand.gd: every label with its name is the top bar's
+## brand label, a row's "NAME 3.00" (Brand.value_text), the Rated switch line or the stake line.
+func _rating_words(tag: String, screen: Node) -> void:
+	var value := RegEx.create_from_string("^" + Brand.NAME + " \\d+\\.\\d{%d}$" % Brand.DECIMALS)
+	var allowed := [CourtBoard.WORDS.rated_note % Brand.NAME, MatchupCard.stake_text(CourtBoard.you_view())]
+	var bad: Array = []
+	for l in _labels(screen, []):
+		if not l.text.contains(Brand.NAME): continue
+		if l.has_meta("brand") or l.text in allowed: continue
+		var tail: String = l.text.get_slice(" · ", l.text.get_slice_count(" · ") - 1)
+		if value.search(tail) == null: bad.append(l.text)
+	_check(bad.is_empty(), "%s rating only through rating_brand (%s)" % [tag, bad])
 
 
 func _layout_both(tag: String, screen_of: Callable) -> void:
@@ -301,12 +331,18 @@ func _run() -> void:
 	_check(text.contains("Court 1 · AI level Easy"), "court name and AI level")
 	_check(text.contains("Winners stay and split · Side-out to 7, win by 2"), "rule and format line")
 	var rows := _player_rows(board, [])
-	_check(rows.size() == 6, "who is here: six rows (%d)" % rows.size())
-	_check(rows.all(func(r): return _has_portrait(r)), "every regular has a look portrait (card atlas head)")
-	_check(rows.all(func(r): return _row_tag(r) == "AI"), "every regular carries the AI tag")
+	_check(rows.size() == 7, "who is here: you and six regulars (%d)" % rows.size())
+	var you_rows := rows.filter(func(r): return str(r.get_meta("player")) == "You")
+	var reg_rows := rows.filter(func(r): return str(r.get_meta("player")) != "You")
+	_check(you_rows.size() == 1 and _row_tag(you_rows[0]) == "YOU" and _texts(you_rows[0]).contains(Brand.UNRATED), "YOU row first-time: Unrated")
+	_check(reg_rows.all(func(r): return _has_portrait(r)), "every regular has a look portrait (card atlas head)")
+	_check(reg_rows.all(func(r): return _row_tag(r) == "AI"), "every regular carries the AI tag")
 	var court: RefCounted = OpenPlayCourt.current()
 	var regs: Array = court.regulars()
 	_check(regs.all(func(p): return text.contains(str(p.name)) and text.contains(str(p.style_name))), "names and style names shown")
+	_check(regs.all(func(p): return text.contains("%s · %s" % [p.style_name, CourtBoard.regular_rating_text(float(p.rating))])), "each regular's rating beside the style (RatingBrand)")
+	_check(not board._rated_tag.visible and board.find_child("SwitchNote", true, false).text == "Rec · nothing counts", "Rec court by default: no RATED tag, the Rec line")
+	_check(board.find_child("TodayLine", true, false) != null and board.find_child("TodayLine", true, false).text == "No games yet today", "TODAY: designed empty state")
 	_check(text.contains("Your paddle is not in yet"), "rack: your paddle not in yet")
 	_check(board.find_child("ResultsEmpty", true, false) != null, "results: designed empty state")
 	_check(board.find_child("OnCourt", true, false) != null, "who is on court shown")
@@ -407,10 +443,38 @@ func _run() -> void:
 	var entries := _open_play_entries()
 	_check(entries.size() == 1 and str(entries[0].get("format", "")) == "sideout7", "one open_play play-log entry with format key (%s)" % [entries])
 	_check(not op.handle_back(), "Back on the board: false (the pause menu opens)")
+	_check(op._board.find_child("TodayLine", true, false).text == "1 game · %d %s" % [1 if you_won else 0, "win" if you_won else "wins"], "TODAY after game 1 (%s)" % op._board.find_child("TodayLine", true, false).text)
+	# --- Rated on the in-match board: the next games count -------------------------------
+	_check(not bool(lineup_1.get("rated", true)) and not bool(_game.rated_match), "game 1 was Rec (lineup and game)")
+	_press(op._board, "Rated")
+	await _frames(2)
+	PlayerProfile.drop_cache()
+	_check(op._board._rated_tag.visible and court.is_rated() and PlayerProfile.get_value("open_play_rated", false) == true, "Rated: RATED tag on the board, court rated, saved in the profile")
+	_check(_texts(op._board).contains("Each regular plays at their own level") and _texts(op._board).contains(CourtBoard.WORDS.rated_note % Brand.NAME), "Rated header and switch lines")
+	# You from the player card on the in-match board; Escape closes it without the pause menu.
+	op._board._top_bar.get_node("Row/PlayerCard").pressed.emit()
+	await _frames(3)
+	_check(is_instance_valid(op._board._sub) and op._board._sub.get_script() == preload("res://scripts/ui/you_screen.gd"), "match board: the player card opens You on the board's layer")
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	root.push_input(esc)
+	await _frames(3)
+	var pc: Node = root.get_node("PauseController")
+	_check(not is_instance_valid(op._board._sub) and is_instance_valid(op._board) and not is_instance_valid(pc._menu) and not paused, "match board: Escape closes You, no pause menu")
+	_press(op._board._top_bar, "Settings")
+	await _frames(3)
+	_check(is_instance_valid(op._board._sub) and op._board._sub is CanvasLayer, "match board: Settings opens the settings panel")
+	if is_instance_valid(op._board._sub): op._board._sub._on_close()
+	await _frames(3)
+	_check(not is_instance_valid(op._board._sub) and is_instance_valid(op._board) and not paused, "match board: the settings panel closes back to the board")
 	# --- PLAY -> matchup ready at once -> tap ---------------------------------------------
 	_press(op._board, "PLAY")
 	await _frames(3)
 	_check(is_instance_valid(op._matchup) and op._matchup.is_ready(), "match: PLAY shows the matchup, ready at once")
+	if is_instance_valid(op._matchup):
+		var stake: Node = op._matchup.find_child("Stake", true, false)
+		_check(op._matchup.find_child("RatedTag", true, false) != null and stake != null and stake.text.begins_with("Rating at stake · ") and stake.text.contains("Placement game 1 of 5"), "Rated matchup: RATED tag and the rating at stake (%s)" % (stake.text if stake else "-"))
 	var b2: Button = _button(op._matchup, "Tap when ready") if is_instance_valid(op._matchup) else null
 	_check(b2 != null and not b2.disabled, "match: Tap when ready enabled at once")
 	await _layout_both("match matchup", func(): return op._matchup)
@@ -419,6 +483,7 @@ func _run() -> void:
 	_press(op._board, "PLAY")
 	await _frames(3)
 	var lineup_2: Dictionary = op._lineup.duplicate(true)
+	_check(bool(lineup_2.get("rated", false)), "the Rated lineup carries rated true")
 	_serves = 0
 	var t2 := Time.get_ticks_usec()
 	_press(op._matchup, "Tap when ready")
@@ -428,6 +493,7 @@ func _run() -> void:
 	_check(_game.score_left == 0 and _game.score_right == 0 and not _game.match_over, "score 0-0")
 	_check(not op.is_open(), "board and matchup gone")
 	_check(_names_on_cues(lineup_2), "the new lineup's names on the identity cues")
+	_check(bool(_game.rated_match), "game 2 plays as a Rated match (game.rated_match)")
 	var second: bool = await _wait_for(func(): return _serves > 0, 60 * 40)
 	_numbers["check2_tap_to_first_serve_ms"] = (Time.get_ticks_usec() - t2) / 1000.0
 	_numbers["check2_tap_handler_ms"] = swap_ms
@@ -436,6 +502,7 @@ func _run() -> void:
 	_check(await _force_match_over(), "game 2 over")
 	shown = await _wait_for(func(): return is_instance_valid(op._result), 60 * 5)
 	_check(shown, "the result again after game 2")
+	if shown: _check(op._result.find_child("RatedTag", true, false) != null and bool(op._result.info.get("rated", false)), "game 2's result carries the RATED tag")
 	entries = _open_play_entries()
 	_check(entries.size() == 2 and entries.all(func(e): return str(e.get("format", "")) in ["sideout7", "rally7"]), "two open_play entries, one per game (%d)" % entries.size())
 	_check(_progress_lines().size() == 2, "two progress lines, one per game (%d)" % _progress_lines().size())
@@ -468,6 +535,11 @@ func _run() -> void:
 	_press(op._result, "Court board")
 	await _frames(3)
 	_check(is_instance_valid(op._board) and not is_instance_valid(op._result), "Court board on the result opens the board")
+	_check(op._board._rated_tag.visible, "the board is still Rated after game 3")
+	_press(op._board, "Rec")
+	await _frames(2)
+	PlayerProfile.drop_cache()
+	_check(not op._board._rated_tag.visible and not court.is_rated() and PlayerProfile.get_value("open_play_rated", true) == false, "Rec again: no RATED tag, court Rec, saved")
 	# --- Leave court -> the title -------------------------------------------------------
 	RuntimePolicy.autoplay = true
 	_press(op._board, "Leave court")
@@ -487,6 +559,8 @@ func _run() -> void:
 		_check(board.find_child("YourGame", true, false) == null, "the title board has no 'your game' card")
 		_check(court.board().games_played >= 2, "the court remembers its games this session (%d)" % court.board().games_played)
 		_check(not rack_text.contains("Your paddle is not in yet") or not court.is_paddle_in(), "rack shows your paddle once it is in")
+		_check(not board._rated_tag.visible and not board.is_rated(), "the title board opens Rec, as saved")
+		_check(board.find_child("TodayLine", true, false).text.begins_with("3 games · "), "TODAY counts the three games (%s)" % board.find_child("TodayLine", true, false).text)
 	_press(_overlay(), "PLAY")
 	await _frames(2)
 	matchup = _overlay()

@@ -10,6 +10,10 @@ extends SceneTree
 ##   play_log.jsonl, then the lesson offer; neither shows again; Back on the question = skipped;
 ## - Send report opens an overlay that _on_close() removes; Open play (under PLAY DOUBLES, with
 ##   its note) opens the court board overlay, which _on_close() removes;
+## - Stage 3 top bar row (s3-home): the player card as the first visible row above the title art,
+##   >= 44 pt, no Settings in the bar (the menu has its own), PLAY DOUBLES fully visible without
+##   scrolling; the card opens You in _overlay, which _on_close() removes. The court home switch
+##   is pinned off for the session (Settings.set_session_override), so this is today's menu;
 ## - start_match("lesson") sets the controls_lesson meta and disables every button, then
 ##   request_loading_back drains the threaded load and quits (exit 0 only when all passed).
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/title_screen_test.gd -- --mobile-runtime
@@ -20,6 +24,7 @@ const BuildInfo = preload("res://scripts/build_info.gd")
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const FirstLaunch = preload("res://scripts/ui/first_launch.gd")
+const YouScreen = preload("res://scripts/ui/you_screen.gd")
 const TITLE := "res://scenes/title.tscn"
 const TEST_ROOT := "user://s1_tests/title/"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
@@ -30,6 +35,7 @@ var _wait := 0.0
 var _fails := 0
 var _checks := 0
 var _size_i := 0
+var _home_pinned := false
 
 class Driver extends Node:
 	var bench
@@ -39,6 +45,9 @@ func _initialize() -> void:
 	_remove_dir(TEST_ROOT)
 	PlayerProfile.root = TEST_ROOT
 	RuntimePolicy.beta_build = true
+	var settings: Node = root.get_node_or_null("Settings")
+	if settings != null: settings.set_session_override("interface.court_home", false)
+	_home_pinned = settings != null
 	root.size = SIZES[0]
 	var d := Driver.new()
 	d.bench = self
@@ -119,6 +128,23 @@ func _title_layout(tag: String) -> void:
 		_check(kids.size() == 2 and absf(kids[0].size.x - kids[1].size.x) < 1.0 and absf(kids[0].global_position.y - kids[1].global_position.y) < 0.5,
 			"%s %s side by side, equal widths" % [tag, _captions(row)])
 	print("  %s buttons: %s  scroll=%s  ratio=%.3f" % [tag, _captions(t._content), needs_scroll, ratio])
+	_top_bar_row(tag)
+
+## The top bar row: first visible row of the menu, above the title art; the player card only.
+func _top_bar_row(tag: String) -> void:
+	var t = _title
+	var bar: Control = t._top_bar
+	_check(bar != null and bar.is_visible_in_tree(), "%s top bar shown" % tag)
+	if bar == null: return
+	var visible_kids: Array = t._content.get_children().filter(func(c): return c is Control and c.visible)
+	_check(visible_kids.size() > 1 and visible_kids[0] == bar and visible_kids[1] == t._logo_panel, "%s top bar is the row above the title art" % tag)
+	var card: Button = bar.get_node("Row/PlayerCard")
+	var settings_b: Button = bar.get_node("Row/Settings")
+	_check(card.is_visible_in_tree() and card.size.y * _pt_ratio(t) >= 44.0, "%s player card %.1f pt" % [tag, card.size.y * _pt_ratio(t)])
+	_check(not settings_b.is_visible_in_tree(), "%s no Settings in the menu's bar (the menu row has it)" % tag)
+	_check(card.size.x <= t._content.size.x + 0.5, "%s player card inside the column" % tag)
+	var view: Rect2 = t._scroll.get_global_rect()
+	_check(t._scroll.scroll_vertical == 0 and view.grow(1).encloses(card.get_global_rect()) and view.grow(1).encloses(t._play.get_global_rect()), "%s player card and PLAY DOUBLES visible without scrolling" % tag)
 
 func _overlay_layout(tag: String) -> void:
 	var o = _title._overlay
@@ -245,6 +271,12 @@ func _tick(delta: float) -> void:
 			_check(_title._overlay != null and _title._overlay.get_script() == load("res://scripts/ui/court_board.gd"), "Open play opens the court board overlay")
 			if _title._overlay != null: _title._overlay._on_close()
 			_check(_title._overlay == null and not _title._loading, "_on_close() closes the court board, no load")
+			# The player card opens You in _overlay; _on_close() (Back) removes it.
+			_check(_home_pinned, "court home pinned off for the session")
+			_title._top_bar.get_node("Row/PlayerCard").pressed.emit()
+			_check(_overlay_is(YouScreen) and _title._overlay.get_parent() == _title, "player card opens You in the title's _overlay")
+			if _title._overlay != null: _title._overlay._on_close()
+			_check(_title._overlay == null, "_on_close() closes You")
 			# _fail clears the lesson meta and re-enables the menu.
 			set_meta("controls_lesson", true)
 			_title._fail("test")
