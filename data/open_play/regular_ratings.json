@@ -1,0 +1,48 @@
+{
+	"version": 1,
+	"placeholder": true,
+	"source": "tools/round_robin.sh games rr_g1,rr_g2,rr_g3,rr_g4,rr_g5,rr_g6, seed 1, 180 s, 2026-11-27",
+	"level": "Easy",
+	"points": {
+		"mara": [
+			4,
+			11
+		],
+		"dex": [
+			9,
+			10
+		],
+		"lito": [
+			9,
+			8
+		],
+		"june": [
+			9,
+			7
+		],
+		"rafa": [
+			8,
+			10
+		],
+		"pia": [
+			11,
+			4
+		]
+	},
+	"ratings": {
+		"mara": 3.0,
+		"dex": 3.0,
+		"lito": 3.0,
+		"june": 3.0,
+		"rafa": 3.0,
+		"pia": 3.0
+	},
+	"spread_ci": {
+		"mara": 2.1,
+		"dex": 2.2,
+		"lito": 1.9,
+		"june": 2.5,
+		"rafa": 2.4,
+		"pia": 2.1
+	}
+}
