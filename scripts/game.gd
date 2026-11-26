@@ -13,6 +13,17 @@ const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
 
 enum GameState{WAITING, SERVING, PLAYING, POINT_SCORED}
 
+## Emitted once on each false -> true change of match_over (singles and doubles).
+signal match_finished(winner_team: int, score: Array)
+## Emitted when the human commits a rally shot (and with serve: true on a serve release).
+## Keys: touch, name, zone, hold_s, flick (Vector2), target (Vector3)[, serve].
+signal human_shot_chosen(info: Dictionary)
+## Emitted at the start of _reset_match (rematch, pause-menu Reset) with the score being thrown away.
+signal match_reset(score_before: Array)
+## The controls lesson runs this match (tree meta "controls_lesson", set by the menu).
+var controls_lesson_active := false
+var _match_over_seen := false
+
 
 var score_left: = 0
 var score_right: = 0
@@ -499,6 +510,7 @@ func _setup_game() -> void :
 
 
 	call_deferred("_set_debug_visuals_visible_deferred", false)
+	var entry_practice: bool = bool(get_tree().get_meta("open_practice", false))   # the drill opens deferred below
 	if get_tree().has_meta("open_practice"):
 		var requested_practice: bool = bool(get_tree().get_meta("open_practice", false))
 		get_tree().remove_meta("open_practice")
@@ -511,6 +523,22 @@ func _setup_game() -> void :
 		get_tree().remove_meta("open_pose_studio")
 		pose_studio_from_title = true
 		call_deferred("open_pose_studio_phone")
+
+	if get_tree().has_meta("controls_lesson"):   # main menu > Controls lesson
+		var requested_lesson: bool = bool(get_tree().get_meta("controls_lesson", false))
+		get_tree().remove_meta("controls_lesson")
+		if requested_lesson and not entry_practice and not _is_practice():
+			controls_lesson_active = true
+			var lesson = preload("res://scripts/ui/controls_lesson.gd").new()
+			lesson.name = "ControlsLesson"
+			add_child(lesson)
+			lesson.setup(self)
+
+	if not RuntimePolicy.autoplay:   # the bench never writes the play log
+		var play_log = preload("res://scripts/play_log_recorder.gd").new()
+		play_log.name = "PlayLog"
+		add_child(play_log)
+		play_log.setup(self)
 
 func _setup_subsystems() -> void :
 
@@ -897,8 +925,12 @@ func _on_player_swing_release(charge_ratio: float) -> void :
 	if aim_focus: aim_focus.end_hold()
 	game_trajectory.clear()
 	if game_state == GameState.WAITING:
+		var serve_hold_s: float = serve_charge_time
+		var serve_was_charging: bool = game_serve.is_charging()
 		game_serve.release(charge_ratio)
 		serve_charge_time = 0.0
+		if serve_was_charging and not game_serve.is_charging(): human_shot_chosen.emit({"serve": true, "touch": false, "name": "SERVE", "zone": "", "hold_s": serve_hold_s,
+			"flick": _last_flick_dir(), "target": aim_controller.target if aim_controller != null and "target" in aim_controller else Vector3.ZERO})
 	elif game_state == GameState.PLAYING:
 		_perform_player_swing(charge_ratio)
 	_deactivate_reaction_button()
@@ -945,6 +977,10 @@ func _update_charge_ui(charge_ratio: float, pose_already_presented: bool = false
 			scoreboard_ui.set_state_text(preparation_status if hud._portrait else "%s · %s: %d%%\nRelease SPACE to queue" % [preparation_status, charge_label, roundi(charge_ratio * 100)])
 		else:
 			scoreboard_ui.set_state_text("Move into paddle reach" if hud._portrait else "Move into reach of the incoming ball\n%s: %d%%" % [charge_label, roundi(charge_ratio * 100)])
+
+func _last_flick_dir() -> Vector2:
+	if mobile_controls == null or not "last_flick" in mobile_controls: return Vector2.ZERO
+	return Vector2(mobile_controls.last_flick.get("dir", Vector2.ZERO))
 
 func _perform_player_swing(charge_ratio: float) -> void :
 	if _point_transition_blocks_attempt(): return
@@ -1007,6 +1043,8 @@ func _perform_player_swing(charge_ratio: float) -> void :
 			mobile_controls.show_shot_feedback(shown, Vector2(fl.get("dir", Vector2.ZERO)) if choice.touch else Vector2.ZERO, choice.touch)
 		PerfMonitor.note("human_input", {"touch": choice.touch, "name": choice.name, "zone": choice.zone, "charge": snappedf(charge_ratio, 0.01),
 			"hold_s": snappedf(hold_seconds, 0.01), "flick": [snappedf(Vector2(mobile_controls.last_flick.get("dir", Vector2.ZERO)).x, 0.01), snappedf(Vector2(mobile_controls.last_flick.get("dir", Vector2.ZERO)).y, 0.01)] if mobile_controls != null and "last_flick" in mobile_controls else [], "h": snappedf(contact_height, 0.01), "target": [snappedf(choice.target.x, 0.01), snappedf(choice.target.z, 0.01)]})
+		human_shot_chosen.emit({"touch": bool(choice.touch), "name": str(choice.name), "zone": choice.zone, "hold_s": hold_seconds,
+			"flick": _last_flick_dir(), "target": choice.target})
 	var swing_ok: bool = human != null and human.request_swing(charge_ratio)
 	if swing_ok and mobile_controls != null and mobile_controls.has_method("show_timing_word"):
 		# Your release against the ring cue, shown at once (the same read the mishit score uses).
@@ -1563,6 +1601,7 @@ func _on_point_scored(winning_team: int) -> void :
 		return
 	if game_state == GameState.POINT_SCORED or match_over or winning_team not in [0, 1]:
 		return
+	_match_over_seen = false
 	var side_out: bool = winning_team != serving_team
 	if doubles_mode:
 		var outcome: Dictionary = doubles_controller.settle_rally(winning_team)
@@ -1575,6 +1614,7 @@ func _on_point_scored(winning_team: int) -> void :
 			return
 		_settle_retry_team = -1
 		side_out = bool(outcome.side_out)
+		_note_match_over()   # doubles: match_over was copied from doubles_match_state
 	var presentations: Array = between_point_controller.capture_presentations()
 	_point_reset_generation += 1
 	_set_game_state(GameState.POINT_SCORED)
@@ -1603,6 +1643,7 @@ func _on_point_scored(winning_team: int) -> void :
 		ball.angular_velocity = Vector3.ZERO
 		match_over = true
 		match_winner = 0 if score_left > score_right else 1
+		_note_match_over()
 		var low_m: Array = []
 		for p in get_players(): low_m.append([p.get_actor_id(), snappedf(float(p.stamina.seconds_low), 0.1)])
 		PerfMonitor.note("match_summary", {"score": [score_left, score_right], "winner": match_winner, "difficulty": ai_difficulty, "seconds_low": low_m})
@@ -1614,6 +1655,12 @@ func _on_point_scored(winning_team: int) -> void :
 	scoreboard_ui.show_rally_result(winning_team, side_out)
 	if court_audio: court_audio.play_point_cue(winning_team, side_out, false)
 	if not _try_fast_point_transition(): between_point_controller.begin(presentations)
+
+## Emits match_finished once per false -> true change of match_over.
+func _note_match_over() -> void:
+	if not match_over or _match_over_seen: return
+	_match_over_seen = true
+	match_finished.emit(match_winner, [score_left, score_right])
 
 func _clear_finished_match_controls(presentations: Array) -> void :
 
@@ -1766,6 +1813,7 @@ func _reset_ball(preserve_positions: bool = false, quick_generation: int = -1) -
 		scoreboard_ui.set_state_text("%s..." % serve_call)
 
 func _reset_match() -> void :
+	match_reset.emit([score_left, score_right])
 	for actor in get_players(): actor.stamina.reset_match()
 	if doubles_mode:
 		doubles_controller.restart()

@@ -71,6 +71,7 @@ const DEFAULTS: Dictionary = {
 	"video.resolution": 0,   # 3D render resolution: 0 default, 1 = 1/3, 2 = 1/2, 3 = 2/3, 4 = full (graphics/pixel_post.gd)
 	"video.motion_smear": 1.0,   # motion blur strength, 0 = off: the stretched ball (fx/ball_trail.gd) and the smear behind fast limbs (pixel_card.gdshader)
 	"gameplay.stamina_bars": false,   # bars and numbers over the players; off = only the sweat shows
+	"gameplay.serve_kitchen_line_short": false,   # on = a serve on the kitchen line is short (rules); off = today's behaviour
 	"beta_debug.reach_rings": false, 
 	"beta_debug.preparation_blocks": false, 
 }
