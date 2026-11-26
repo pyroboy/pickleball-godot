@@ -23,6 +23,14 @@ extends SceneTree
 ## styles (only through rating_brand.gd) and a TODAY card; game 1 is Rec, then Rated is switched
 ## on the in-match board, so games 2 and 3 are Rated (RATED tag on board and matchup, the lineup's
 ## rated, game.rated_match, the result's RATED tag), and Rec is switched back before Leave court.
+## Stage 4 (s4-cup-screens): after game 3, the Court 1 Cup through the real match: the board's
+## Tournament entry (its tournament_pressed when the board has it) -> the tournament screen, the
+## cup saved in cup_active -> PLAY SEMIFINAL -> the matchup with the round -> the semifinal (won)
+## -> the result with the cup line -> ONE MORE -> the tournament screen -> PLAY FINAL -> the final
+## (lost) -> silver: the medal recorded once, cup_active cleared, the medal reward as a toast after
+## the reveal; ONE MORE -> NEW CUP. Then two challenge-court games won in a row record the reign
+## (king.best_reign 1, then 2 with the record reward as a toast), and a fake outcome's rewards show
+## as toasts and pop-ups after the reveal. Test folder user://swarm_test/s4-cup-screens/.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/open_play_screens_test.gd -- --mobile-runtime
 
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
@@ -35,12 +43,17 @@ const MatchupCard = preload("res://scripts/ui/matchup_card.gd")
 const ResultScreen = preload("res://scripts/ui/result_screen.gd")
 const ProgressService = preload("res://scripts/progress/progress_service.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
+const Tournament = preload("res://scripts/open_play/tournament.gd")
+const TournamentScreen = preload("res://scripts/ui/tournament_screen.gd")
+const RewardToast = preload("res://scripts/ui/reward_toast.gd")
+const RewardPopup = preload("res://scripts/ui/reward_popup.gd")
 const MAIN_CAPTIONS := ["PLAY", "Tap when ready"]
 const BACK_CAPTIONS := ["Back", "Leave court", "Menu"]
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/game.tscn"
 const TEST_PARENT := "user://swarm_test/"
-const TEST_ROOT := "user://swarm_test/s2-open-play-screens/"
+const TEST_ROOT := "user://swarm_test/s4-cup-screens/open_play/"
+const PKG_ROOT := "user://swarm_test/s4-cup-screens/"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
 
 var _title: Node
@@ -51,6 +64,7 @@ var _serves := 0
 var _numbers: Dictionary = {}
 var _gate_draws := 0
 var stand_in: Node
+var _games_total := 0
 
 
 ## Headless has no renderer, so RenderingServer never sends frame_pre_draw / frame_post_draw.
@@ -240,14 +254,21 @@ func _wait_for(cond: Callable, max_frames: int) -> bool:
 
 
 ## Ends the match through the ledger (as tools/lineup_swap_test.gd): the serving team stands one
-## point from the target, then wins the live rally through the real scorer.
-func _force_match_over() -> bool:
+## point from the target, then wins the live rally through the real scorer. want_team >= 0: the
+## other team loses its serve first (rallies won by want_team) until want_team serves.
+func _force_match_over(want_team := -1) -> bool:
 	var ds = _game.doubles_state
 	for i in 60 * 60:
 		await process_frame
 		if _game.match_over: return true
 		if _game.game_state == _game.GameState.PLAYING and _game.rally_scorer.get("_active") == true:
 			var t: int = int(ds.serving_team)
+			if want_team >= 0 and t != want_team:
+				_game.rally_scorer._emit({"valid": false, "winner": want_team, "reason": "OUT_OF_BOUNDS", "detail": "open play screens test: side out"})
+				for k in 30:
+					await process_frame
+					if _game.rally_scorer.get("_active") != true: break
+				continue
 			ds.scores[t] = int(ds.target_score) - 1
 			ds.scores[1 - t] = 0
 			ds.ends_changed = true
@@ -540,6 +561,16 @@ func _run() -> void:
 	await _frames(2)
 	PlayerProfile.drop_cache()
 	_check(not op._board._rated_tag.visible and not court.is_rated() and PlayerProfile.get_value("open_play_rated", true) == false, "Rec again: no RATED tag, court Rec, saved")
+	_games_total = 3
+	if not await _cup_flow(op, court):
+		_finish()
+		return
+	if not await _king_flow(op, court):
+		_finish()
+		return
+	await _fake_rewards(op)
+	_check(op.handle_back() and is_instance_valid(op._board), "back to the board before Leave court")
+	await _frames(3)
 	# --- Leave court -> the title -------------------------------------------------------
 	RuntimePolicy.autoplay = true
 	_press(op._board, "Leave court")
@@ -560,7 +591,7 @@ func _run() -> void:
 		_check(court.board().games_played >= 2, "the court remembers its games this session (%d)" % court.board().games_played)
 		_check(not rack_text.contains("Your paddle is not in yet") or not court.is_paddle_in(), "rack shows your paddle once it is in")
 		_check(not board._rated_tag.visible and not board.is_rated(), "the title board opens Rec, as saved")
-		_check(board.find_child("TodayLine", true, false).text.begins_with("3 games · "), "TODAY counts the three games (%s)" % board.find_child("TodayLine", true, false).text)
+		_check(board.find_child("TodayLine", true, false).text.begins_with("%d games · " % _games_total), "TODAY counts the %d games (%s)" % [_games_total, board.find_child("TodayLine", true, false).text])
 	_press(_overlay(), "PLAY")
 	await _frames(2)
 	matchup = _overlay()
@@ -605,6 +636,7 @@ func _cleanup() -> void:
 	OpenPlayCourt.reset_session()   # the session court would keep its script alive at exit
 	_remove_dir(TEST_ROOT)
 	_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "test folder removed")
+	DirAccess.remove_absolute(PKG_ROOT)      # only when empty
 	DirAccess.remove_absolute(TEST_PARENT)   # only when no other package's folder is left
 
 
@@ -614,3 +646,198 @@ func _finish() -> void:
 	_cleanup()
 	print("OPEN PLAY SCREENS  %d checks, %d failed (stopped early)" % [_checks, _fails])
 	quit(1)
+
+
+# --- Stage 4: the Court 1 Cup, the challenge court, rewards ---------------------------------------
+
+func _you_team() -> int:
+	return int(_game.player_left.team_id) if "team_id" in _game.player_left else 0
+
+
+func _open_tournament(op: Node) -> void:
+	if op._board.has_signal("tournament_pressed"): op._board.emit_signal("tournament_pressed")
+	else: op.open_tournament()
+	await _frames(4)
+
+
+func _saved_cup() -> Variant:
+	PlayerProfile.drop_cache()
+	return PlayerProfile.get_value("cup_active", {})
+
+
+func _cup_progress() -> Dictionary:
+	PlayerProfile.drop_cache()
+	return PlayerProfile.get_progress().get("cup", {})
+
+
+## One cup match from the tournament screen: PLAY -> matchup (round line) -> tap -> the game
+## (won or lost as asked) -> the result. Returns false when a step failed.
+func _play_cup_match(op: Node, caption: String, round_name: String, win: bool) -> bool:
+	_check(is_instance_valid(op._tournament) and op._tournament._main.text == caption, "tournament screen: %s (%s)" % [caption, op._tournament._main.text if is_instance_valid(op._tournament) else "-"])
+	if not is_instance_valid(op._tournament): return false
+	var opp: Array = op.cup.opponents_view()
+	var ttext := _texts(op._tournament)
+	_check(opp.size() == 2 and opp.all(func(p): return ttext.contains(str(p.name)) and ttext.contains(str(p.style_name))), "tournament screen: the next opponents with their styles")
+	op._tournament._main.pressed.emit()
+	await _frames(3)
+	_check(is_instance_valid(op._matchup) and op._matchup.is_ready(), "%s: the matchup, ready at once" % caption)
+	if not is_instance_valid(op._matchup): return false
+	var round_line: Node = op._matchup.find_child("Round", true, false)
+	_check(round_line != null and round_line.text == "Court 1 Cup · %s" % round_name, "matchup: the round line (%s)" % (round_line.text if round_line else "-"))
+	var lineup: Dictionary = op._lineup.duplicate(true)
+	_check(str(lineup.get("event", "")) == "tournament" and str(lineup.get("round", "")) == ("semi" if round_name == "Semifinal" else "final"), "the cup lineup carries event and round")
+	_serves = 0
+	_press(op._matchup, "Tap when ready")
+	await _frames(2)
+	_check(not op.is_open() and _game.score_left == 0 and _game.score_right == 0, "%s on court, 0-0" % round_name)
+	_check(_names_on_cues(lineup), "%s: the cup lineup's names on the identity cues" % round_name)
+	_check(await _wait_for(func(): return _serves > 0, 60 * 40), "%s serves" % round_name)
+	var want: int = _you_team() if win else 1 - _you_team()
+	_check(await _force_match_over(want), "%s over" % round_name)
+	_games_total += 1
+	var shown: bool = await _wait_for(func(): return is_instance_valid(op._result), 60 * 5)
+	_check(shown, "%s: the result" % round_name)
+	return shown
+
+
+func _cup_flow(op: Node, court: RefCounted) -> bool:
+	_check(_saved_cup().is_empty(), "no saved cup before the first")
+	await _open_tournament(op)
+	_check(is_instance_valid(op._tournament) and op._tournament.get_script() == TournamentScreen and op.is_open(), "the board's Tournament entry opens the tournament screen")
+	if not is_instance_valid(op._tournament): return false
+	_check(op._tournament.find_child("About", true, false) != null, "a new cup: what the cup is")
+	var saved: Variant = _saved_cup()
+	_check(saved is Dictionary and Tournament.from_dict(saved) != null, "the new cup saved in cup_active")
+	var pairs: Array = op.cup.bracket().seeds
+	_check(op.handle_back() and is_instance_valid(op._board) and not is_instance_valid(op._tournament), "Back on the tournament screen: the board")
+	await _frames(3)
+	op.cup = null      # as after a relaunch: the saved cup comes back
+	await _open_tournament(op)
+	_check(op.cup != null and op.cup.bracket().seeds == pairs, "the saved cup opens again, same pairs")
+	_check(op.cup.is_rated() == court.is_rated(), "the cup takes the court's Rated flag")
+	# Back from the cup matchup returns to the tournament screen.
+	op._tournament._main.pressed.emit()
+	await _frames(3)
+	_check(op.handle_back() and is_instance_valid(op._tournament), "Back on a cup matchup: the tournament screen")
+	await _frames(3)
+	# Semifinal, won.
+	if not await _play_cup_match(op, "PLAY SEMIFINAL", "Semifinal", true): return false
+	var cup_line: Node = op._result.find_child("CupLine", true, false)
+	_check(cup_line != null and cup_line.text == "Court 1 Cup · Semifinal won · Final next", "semifinal result: the cup line (%s)" % (cup_line.text if cup_line else "-"))
+	_check(op._result.info.get("outcome", {}).get("counted", false) == true, "the cup game's outcome (MatchStats -> ProgressService)")
+	saved = _saved_cup()
+	var mid: RefCounted = Tournament.from_dict(saved)
+	_check(mid != null and str(mid.next_match().get("round_id", "")) == "final", "cup_active saved with the final next")
+	_check(int(_cup_progress().get("played", 0)) == 0, "no medal yet")
+	var results_before: int = court.board().results.size()
+	_press(op._result, "ONE MORE")
+	await _frames(3)
+	_check(is_instance_valid(op._tournament) and not is_instance_valid(op._matchup), "cup ONE MORE: the tournament screen")
+	_check(court.board().results.size() == results_before, "a cup game is not a court game")
+	# Final, lost: silver.
+	if not await _play_cup_match(op, "PLAY FINAL", "Final", false): return false
+	cup_line = op._result.find_child("CupLine", true, false)
+	_check(cup_line != null and cup_line.text == "Court 1 Cup · Final lost · Silver medal", "final result: the medal on the cup line (%s)" % (cup_line.text if cup_line else "-"))
+	_check(op.cup.is_over() and op.cup.medal() == "silver", "the cup is over: silver")
+	var cp := _cup_progress()
+	_check(int(cp.get("played", 0)) == 1 and int(cp.get("silver", 0)) == 1, "the medal recorded (%s)" % [cp])
+	_check(_saved_cup().is_empty(), "cup_active cleared")
+	var rewards: Array = op._result.info.get("rewards", [])
+	_check(rewards.any(func(r): return str(r.get("kind", "")) == "medal" and str(r.get("id", "")) == "silver"), "the medal reward joins the result's rewards")
+	_check(not op._result.rewards_shown(), "no reward before the reveal")
+	op._result.reveal_all()
+	await _frames(2)
+	var toast: Node = op._result.get_node_or_null(RewardToast.NODE_NAME)
+	_check(toast != null and (toast.rewards as Array).any(func(r): return str(r.get("kind", "")) == "medal"), "after the reveal: the medal as a toast")
+	_press(op._result, "Result card")
+	await _frames(4)
+	var medal_line: Node = op._card.find_child("Medal", true, false) if is_instance_valid(op._card) else null
+	_check(medal_line != null and medal_line.text == "Court 1 Cup · Silver medal", "result card: the medal line")
+	op.handle_back()
+	await _frames(2)
+	_press(op._result, "ONE MORE")
+	await _frames(3)
+	_check(is_instance_valid(op._tournament) and op._tournament._main.text == "NEW CUP" and op._tournament.find_child("MedalWord", true, false) != null, "the tournament screen: SILVER MEDAL and NEW CUP")
+	await _layout_cup("match tournament (over)", op)
+	op._tournament._main.pressed.emit()
+	await _frames(3)
+	_check(is_instance_valid(op._tournament) and op._tournament._main.text == "PLAY SEMIFINAL" and not op.cup.is_over(), "NEW CUP draws a new cup")
+	_check(Tournament.from_dict(_saved_cup()) != null, "the new cup saved")
+	_check(int(_cup_progress().get("played", 0)) == 1, "the medal stays recorded once")
+	_check(op.handle_back() and is_instance_valid(op._board), "Back to the board")
+	await _frames(3)
+	return true
+
+
+## The tournament screen in the match at both sizes: Back and the main action inside the safe area.
+func _layout_cup(tag: String, op: Node) -> void:
+	for size in SIZES:
+		root.size = size
+		await _frames(6)
+		var screen: Control = op._tournament
+		var view: Rect2 = screen.get_viewport().get_visible_rect()
+		var safe: Rect2 = Layout.safe_rect(screen.get_viewport())
+		var ratio: float = float(root.size.x) / view.size.x
+		var buttons := _buttons(screen, [])
+		_check(buttons.size() == 2, "%s %s two actions" % [tag, size])
+		for b in buttons:
+			var r: Rect2 = b.get_global_rect()
+			_check(view.grow(1).encloses(r) and safe.grow(1).encloses(r) and b.size.y * ratio >= 44.0, "%s %s '%s' inside the safe area, %.1f pt" % [tag, size, b.text, b.size.y * ratio])
+	root.size = SIZES[0]
+	await _frames(4)
+
+
+func _king_progress() -> int:
+	PlayerProfile.drop_cache()
+	return int(PlayerProfile.get_progress().get("king", {}).get("best_reign", 0))
+
+
+func _king_flow(op: Node, court: RefCounted) -> bool:
+	_check(_king_progress() == 0, "no reign before the challenge court")
+	court.set_rule(OpenPlayCourt.RULE_CHALLENGE)
+	for n in [1, 2]:
+		if n == 1: _press(op._board, "PLAY")
+		else: _press(op._result, "ONE MORE")
+		await _frames(3)
+		if not is_instance_valid(op._matchup): return false
+		_serves = 0
+		_press(op._matchup, "Tap when ready")
+		await _frames(2)
+		_check(await _wait_for(func(): return _serves > 0, 60 * 40), "challenge game %d serves" % n)
+		_check(await _force_match_over(_you_team()), "challenge game %d won" % n)
+		_games_total += 1
+		if not await _wait_for(func(): return is_instance_valid(op._result), 60 * 5): return false
+		var reign: Dictionary = court.reign()
+		_check((reign.get("team", []) as Array).has("you") and int(reign.get("games", 0)) == n, "the reign: you on top, %d games (%s)" % [n, reign])
+		_check(_king_progress() == n, "the reign recorded: best %d (%d)" % [n, _king_progress()])
+	var rewards: Array = op._result.info.get("rewards", [])
+	_check(rewards.any(func(r): return str(r.get("kind", "")) == "record" and str(r.get("id", "")) == "king_reign"), "a longer reign: the record reward on the result")
+	op._result.reveal_all()
+	await _frames(2)
+	var toast: Node = op._result.get_node_or_null(RewardToast.NODE_NAME)
+	_check(toast != null and (toast.rewards as Array).any(func(r): return str(r.get("id", "")) == "king_reign"), "the reign record as a toast after the reveal")
+	court.set_rule(OpenPlayCourt.RULE_SPLIT)
+	return true
+
+
+## A fake outcome with one small and one big reward on the in-match result: nothing before the
+## reveal, then a toast and a pop-up over the result; the pop-up closes back to the result.
+func _fake_rewards(op: Node) -> void:
+	var info: Dictionary = op.result_info().duplicate(true)
+	info["rewards"] = [
+		{"kind": "badge", "id": "fake_badge", "big": true, "tier": 3, "title": "Gold Fake", "line": "A test badge"},
+		{"kind": "record", "id": "fake_record", "big": false, "tier": 0, "title": "Fake record", "line": "A test toast"},
+	]
+	op._result_info = info
+	op._show_result()
+	await _frames(2)
+	var r: Control = op._result
+	_check(is_instance_valid(r) and r.get_node_or_null(RewardToast.NODE_NAME) == null and not r.get_children().any(func(c): return c.get_script() == RewardPopup), "fake rewards: nothing before the reveal")
+	var done: bool = await _wait_for(func(): return is_instance_valid(r) and r.rewards_shown(), 60 * 4)
+	_check(done and r.all_revealed(), "fake rewards: shown once the reveal ends")
+	var pops: Array = r.get_children().filter(func(c): return c.get_script() == RewardPopup) if is_instance_valid(r) else []
+	_check(r.get_node_or_null(RewardToast.NODE_NAME) != null and pops.size() == 1 and str(pops[0].reward.id) == "fake_badge", "fake rewards: a toast and the gold badge pop-up")
+	if pops.size() == 1:
+		_press(pops[0], "Nice")
+		await _frames(2)
+	_check(is_instance_valid(op._result) and not op._result.get_children().any(func(c): return c.get_script() == RewardPopup), "Nice closes the pop-up back to the result")

@@ -11,6 +11,8 @@ extends Control
 ## Stage 3 (s3-home): each player's rating beside the style (yours, or Unrated); on a Rated court
 ## a RATED tag on the title and "Rating at stake" with your rating (or the placement game).
 ## The rating's words come only from scripts/progress/rating_brand.gd.
+## Stage 4 (s4-cup-screens): `info_for_cup` for a Court 1 Cup match; info's optional "round"
+## ("Court 1 Cup · Semifinal") shows as a gold line above the rules.
 
 signal ready_pressed
 signal back_requested
@@ -20,6 +22,7 @@ const MatchFormat = preload("res://scripts/match_format.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
 const Pupr = preload("res://scripts/progress/pupr.gd")
+const Tournament = preload("res://scripts/open_play/tournament.gd")
 
 ## Every word the matchup shows, in one place.
 const WORDS := {
@@ -38,6 +41,9 @@ const WORDS := {
 	"you_style": "Your own shots",
 	"stake": "Rating at stake · %s",
 	"stake_rating": "your %s %s",
+	"round": "%s · %s",
+	"cup_court": "Court 1",
+	"cup_rule": "Knockout",
 }
 
 
@@ -56,6 +62,27 @@ static func info_for(court: RefCounted, four: Dictionary, format: int, ready: bo
 	return {"court": str(data.get("court", "")), "rule": str(data.get("rule", "")), "format": format,
 		"team_a": team.call(four.get("team_a", [])), "team_b": team.call(four.get("team_b", [])), "ready": ready,
 		"rated": rated, "stake": stake_text(view) if rated else ""}
+
+
+## The matchup for your next cup match (`four` = cup.next_match(): {round_id, team_a (you first),
+## team_b}): the same shape as info_for plus "round" ("Court 1 Cup · Semifinal"), shown above the
+## rules line. The court and rule words are the cup's.
+static func info_for_cup(cup: RefCounted, four: Dictionary, format: int, ready: bool) -> Dictionary:
+	var view := CourtBoard.you_view()
+	var you := {"id": CourtBoard.YOU, "name": CourtBoard.WORDS.you, "look": "", "style_name": WORDS.you_style,
+		"rating_text": CourtBoard.you_rating_text(view)}
+	var player_of := func(id: Variant) -> Dictionary:
+		if str(id) == CourtBoard.YOU: return you
+		var p: Dictionary = cup.player(str(id))
+		if p.is_empty(): return {"id": str(id), "name": str(id)}
+		return {"id": str(id), "name": str(p.get("name", id)), "look": str(p.get("look", "")),
+			"style_name": str(p.get("style_name", "")), "rating_text": CourtBoard.regular_rating_text(float(p.get("rating", 0.0)))}
+	var rated: bool = cup.has_method("is_rated") and bool(cup.is_rated())
+	var round_id := str(four.get("round_id", ""))
+	return {"court": WORDS.cup_court, "rule": WORDS.cup_rule, "format": format,
+		"round": WORDS.round % [str(Tournament.WORDS.cup), str(Tournament.WORDS.get(round_id, round_id))],
+		"team_a": (four.get("team_a", []) as Array).map(player_of), "team_b": (four.get("team_b", []) as Array).map(player_of),
+		"ready": ready, "rated": rated, "stake": stake_text(view) if rated else ""}
 
 
 ## "Rating at stake · your PUPR 3.47", or "Rating at stake · Placement game 2 of 5" while unrated.
@@ -125,6 +152,10 @@ func _ready() -> void:
 		var stake := CourtBoard.body_label(str(info.get("stake", "")), UiTheme.GOLD)
 		stake.name = "Stake"
 		_column.add_child(stake)
+	if str(info.get("round", "")) != "":
+		var round_line := CourtBoard.body_label(str(info.round), UiTheme.GOLD)
+		round_line.name = "Round"
+		_column.add_child(round_line)
 	var rules := CourtBoard.body_label(WORDS.rules % [str(info.get("court", "")), MatchFormat.display_name(int(info.get("format", MatchFormat.SIDEOUT_7))), str(info.get("rule", ""))], UiTheme.BLUE)
 	rules.name = "Rules"
 	_column.add_child(rules)

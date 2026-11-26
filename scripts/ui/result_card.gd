@@ -6,6 +6,8 @@ extends Control
 ## (signal `closed`), and a one-line hint fades after HINT_S (a tween bound to this node, so it
 ## waits while the tree is paused). The picture is a 9:16 frame inside the safe area. No plugin,
 ## no _process. setup(info) takes the result screen's info (result_screen.gd info_for).
+## Stage 4 (s4-cup-screens): the frame is drawn in your Locker colour (Locker.colour()); the result
+## word keeps lime / coral. A finished cup adds its medal line ("Court 1 Cup · Gold medal").
 
 signal closed
 
@@ -15,6 +17,8 @@ const CourtBoard = preload("res://scripts/ui/court_board.gd")
 const RatingBadge = preload("res://scripts/ui/rating_badge.gd")
 const ResultScreen = preload("res://scripts/ui/result_screen.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
+const Locker = preload("res://scripts/progress/locker.gd")
+const Tournament = preload("res://scripts/open_play/tournament.gd")
 const LOGO := "res://assets/branding/title-logo.png"
 
 ## Every word the card shows, in one place.
@@ -26,6 +30,8 @@ const WORDS := {
 	"pair": "%s & %s",
 	"vs": "vs",
 	"hint": "Take a screenshot · tap to close",
+	"medal_line": "%s · %s medal",
+	"medals": {"gold": "Gold", "silver": "Silver", "bronze": "Bronze"},
 }
 
 const HINT_S := 2.0
@@ -58,6 +64,13 @@ static func shows_rating(result: Dictionary) -> bool:
 	return not outcome.is_empty() and not bool(outcome.get("unrated", true))
 
 
+## "Court 1 Cup · Gold medal" for a finished cup; "" otherwise.
+static func medal_text(cup: Variant) -> String:
+	if not cup is Dictionary or str(cup.get("medal", "")) == "": return ""
+	var m := str(cup.medal)
+	return WORDS.medal_line % [str(Tournament.WORDS.cup), str(WORDS.medals.get(m, m))]
+
+
 func _ready() -> void:
 	theme = UiTheme.create()
 	UiTheme.crisp(self)
@@ -74,7 +87,7 @@ func _ready() -> void:
 	_frame.name = "Picture"
 	_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var style := UiTheme.panel_style()
-	style.border_color = colour
+	style.border_color = Locker.colour()
 	style.set_border_width_all(6)
 	_frame.add_theme_stylebox_override("panel", style)
 	add_child(_frame)
@@ -106,6 +119,8 @@ func _ready() -> void:
 	_box.add_child(_body("Vs", WORDS.vs, UiTheme.MUTED))
 	var theirs := ResultScreen.names_text(info.get("opponents", []))
 	if theirs != "": _box.add_child(_pixel("TheirTeam", theirs, UiTheme.RED, TEAM_PX))
+	var medal := medal_text(info.get("cup", {}))
+	if medal != "": _box.add_child(_body("Medal", medal, UiTheme.GOLD))
 	if shows_rating(info):
 		_badge_holder = VBoxContainer.new()
 		_badge_holder.name = "BadgeHolder"

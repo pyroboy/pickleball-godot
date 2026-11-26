@@ -8,11 +8,19 @@ extends Control
 ##
 ## setup(info), info from info_for(summary, outcome, rec_court):
 ##   {won, score [ours, theirs], partner: String ("" in singles), opponents: [String],
-##    rated: bool, rec: bool, outcome: {} or ProgressBook's outcome, longest_rally: int, date}
+##    rated: bool, rec: bool, outcome: {} or ProgressBook's outcome, longest_rally: int, date,
+##    rewards: [reward dicts] (the outcome's; owners add the rewards of record_event),
+##    cup: {} or {"round": "semi" | "final", "won": bool, "medal": "" | gold | silver | bronze}}
+## Stage 4 (s4-cup-screens): once every step shows (the reveal's end, or a tap that shows all)
+## the small rewards go to RewardToast and the big ones (level up, gold badge, new shot) to
+## RewardPopup over this screen, once. The Level step adds the first-win and daily lines when the
+## outcome says so; a cup game adds the cup line under who you played. A new shot's pop-up offers
+## "See shot" only when `shot_book_reachable` (never in a match: the pop-up just closes on Nice).
 
 signal one_more
 signal show_board
 signal show_card
+signal see_shot(id: String)
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
@@ -20,6 +28,10 @@ const RatingBadge = preload("res://scripts/ui/rating_badge.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
 const Pupr = preload("res://scripts/progress/pupr.gd")
 const Level = preload("res://scripts/progress/level.gd")
+const Daily = preload("res://scripts/progress/daily.gd")
+const Tournament = preload("res://scripts/open_play/tournament.gd")
+const RewardToast = preload("res://scripts/ui/reward_toast.gd")
+const RewardPopup = preload("res://scripts/ui/reward_popup.gd")
 
 ## Every word the result screen shows, in one place. The rating's name comes from Brand.NAME.
 const WORDS := {
@@ -47,6 +59,15 @@ const WORDS := {
 	"board": "Court board",
 	"card": "Result card",
 	"tap_hint": "Tap to see it all",
+	"first_win": "First win today: double Level progress",
+	"daily_done": "Daily challenge done +%d",
+	"cup_line": "%s · %s",
+	"cup_won": "%s won",
+	"cup_lost": "%s lost",
+	"cup_next": "%s next",
+	"cup_medal": "%s medal",
+	"medals": {"gold": "Gold", "silver": "Silver", "bronze": "Bronze"},
+	"see_shot": "See shot",
 }
 
 ## Seconds between the reveal steps; each step fades in over FADE_S.
@@ -83,6 +104,10 @@ var _level_label: Label
 var _level_up_label: Label
 var _badge_holder: Control
 var _fit_pending := false
+var _rewards_shown := false
+## True only where the Shot book can open from here (not in a match): then a new shot's pop-up
+## offers "See shot" (signal see_shot).
+var shot_book_reachable := false
 
 
 ## The info the screen shows, from MatchStats' summary and ProgressService's outcome ({} when
@@ -97,7 +122,19 @@ static func info_for(summary: Dictionary, outcome: Dictionary, rec_court: bool) 
 		"partner": str(partner.get("name", "")) if partner is Dictionary else "", "opponents": names,
 		"rated": bool(summary.get("rated", false)), "rec": rec_court and not bool(summary.get("rated", false)),
 		"outcome": outcome.duplicate(true), "longest_rally": int(summary.get("longest_rally", 0)),
-		"date": str(summary.get("date", ""))}
+		"date": str(summary.get("date", "")), "rewards": (outcome.get("rewards", []) as Array).duplicate(true), "cup": {}}
+
+
+## The cup line: "Court 1 Cup · Semifinal won · Final next", or "... · Final won · Gold medal".
+static func cup_text(cup: Dictionary) -> String:
+	if cup.is_empty(): return ""
+	var round_name := str(Tournament.WORDS.get(str(cup.get("round", "")), ""))
+	var parts := PackedStringArray([(WORDS.cup_won if bool(cup.get("won", false)) else WORDS.cup_lost) % round_name])
+	var medal := str(cup.get("medal", ""))
+	if medal != "": parts.append(WORDS.cup_medal % str(WORDS.medals.get(medal, medal)))
+	elif bool(cup.get("won", false)) and str(cup.get("round", "")) == Tournament.ROUND_SEMI:
+		parts.append(WORDS.cup_next % str(Tournament.WORDS.final))
+	return WORDS.cup_line % [str(Tournament.WORDS.cup), " · ".join(parts)]
 
 
 static func names_text(names: Array) -> String:
@@ -228,6 +265,11 @@ func _head_card() -> Control:
 		var vs_line := CourtBoard.body_label(WORDS.against % against, UiTheme.RED)
 		vs_line.name = "Opponents"
 		box.add_child(vs_line)
+	var cup_line := cup_text(info.get("cup", {}))
+	if cup_line != "":
+		var line := CourtBoard.body_label(cup_line, UiTheme.GOLD)
+		line.name = "CupLine"
+		box.add_child(line)
 	return card
 
 
@@ -336,6 +378,14 @@ func _level_step(outcome: Dictionary) -> Control:
 	_level_up_label.name = "LevelUp"
 	_level_up_label.visible = false
 	box.add_child(_level_up_label)
+	if bool(outcome.get("first_win_bonus", false)):
+		var first := CourtBoard.body_label(WORDS.first_win, UiTheme.GOLD)
+		first.name = "FirstWin"
+		box.add_child(first)
+	if bool(outcome.get("daily_done", false)):
+		var daily := CourtBoard.body_label(WORDS.daily_done % Daily.BONUS_XP, UiTheme.GOLD)
+		daily.name = "DailyDone"
+		box.add_child(daily)
 	return card
 
 
@@ -354,11 +404,15 @@ func _takeaway_step(text: String) -> Control:
 # --- The reveal --------------------------------------------------------------------------------
 
 func _start_reveal() -> void:
-	if _steps.is_empty(): return
+	if _steps.is_empty():
+		_show_rewards.call_deferred()
+		return
 	_chain = create_tween()
 	for i in _steps.size():
 		_chain.tween_interval(STEP_S)
 		_chain.tween_callback(_reveal.bind(i))
+	_chain.tween_interval(FADE_S)
+	_chain.tween_callback(_show_rewards)
 
 
 func _reveal(i: int) -> void:
@@ -406,6 +460,31 @@ func reveal_all() -> void:
 	for i in _steps.size():
 		_steps[i].modulate.a = 1.0
 	_fill_bar(true)
+	_show_rewards()
+
+
+## The rewards of this game (info.rewards), once: small ones as toasts, big ones as pop-ups over
+## this screen, one after another.
+func _show_rewards() -> void:
+	if _rewards_shown or not is_inside_tree(): return
+	_rewards_shown = true
+	var list: Array = info.get("rewards", [])
+	if list.is_empty(): return
+	var split := RewardToast.split(list)
+	RewardToast.show_rewards(self, split.small)
+	if split.big.is_empty(): return
+	var opts := {}
+	if shot_book_reachable:
+		opts = {"actions": {"shot": {"action_caption": WORDS.see_shot}}, "on_action": _on_reward_action}
+	RewardPopup.queue(self, split.big, opts)
+
+
+func _on_reward_action(kind: String, id: String) -> void:
+	if kind == "shot": see_shot.emit(id)
+
+
+func rewards_shown() -> bool:
+	return _rewards_shown
 
 
 func revealed_count() -> int:

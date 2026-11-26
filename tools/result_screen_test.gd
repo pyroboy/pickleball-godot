@@ -5,7 +5,12 @@ extends SceneTree
 ## headings and buttons), the steps reveal in order and a tap reveals them all, a paused tree
 ## freezes the reveal and the card's hint fade, a Rec game shows no rating change, placement shows
 ## "game n of 5", the card shows the rating only after placement, the RATED tag, the dock signals.
-## Writes nothing.
+## Stage 4 (s4-cup-screens): rewards wait for the reveal (or a tap that shows all), then small ones
+## show as toasts and big ones as pop-ups, once, and not while paused; "See shot" only where the
+## Shot book is reachable; the Level step's first-win and daily lines; the cup line and the card's
+## medal line; the card's frame in the Locker colour.
+## Writes nothing (the profile root points at user://swarm_test/s4-cup-screens/result/, never
+## written, removed afterwards).
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/result_screen_test.gd -- --mobile-runtime
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
@@ -14,6 +19,9 @@ const ResultScreen = preload("res://scripts/ui/result_screen.gd")
 const ResultCard = preload("res://scripts/ui/result_card.gd")
 const ProgressBook = preload("res://scripts/progress/progress_book.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
+const PlayerProfile = preload("res://scripts/player_profile.gd")
+const Locker = preload("res://scripts/progress/locker.gd")
+const TEST_ROOT := "user://swarm_test/s4-cup-screens/result/"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
 
 var _fails := 0
@@ -21,6 +29,7 @@ var _checks := 0
 
 
 func _initialize() -> void:
+	PlayerProfile.root = TEST_ROOT
 	process_frame.connect(_run, CONNECT_ONE_SHOT)
 
 
@@ -222,7 +231,7 @@ func _run() -> void:
 	s.one_more.connect(func(): got.append("one_more"))
 	s.show_board.connect(func(): got.append("board"))
 	s.show_card.connect(func(): got.append("card"))
-	for b in _buttons(s, []): b.pressed.emit()
+	for b in _buttons(s._dock, []): b.pressed.emit()
 	_check(got == ["board", "card", "one_more"], "dock signals (%s)" % [got])
 	_drop(s)
 
@@ -317,6 +326,154 @@ func _run() -> void:
 	_check(card.find_child("RatedTag", true, false) == null, "card: no RATED tag on a Rec game")
 	_drop(card)
 
+	await _rewards_checks()
+	await _cup_checks()
 	await _frames(2)
+	_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "nothing written to the test profile")
+	DirAccess.remove_absolute(TEST_ROOT)
+	DirAccess.remove_absolute("user://swarm_test/s4-cup-screens/")
+	DirAccess.remove_absolute("user://swarm_test/")
 	print("RESULT SCREEN  %d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
+
+
+# --- Stage 4: rewards, the Level step's lines, the cup -------------------------------------------
+
+func _popups(node: Node) -> Array:
+	return node.get_children().filter(func(c): return c.get_script() == ResultScreen.RewardPopup)
+
+
+func _toast(node: Node) -> Node:
+	return node.get_node_or_null(ResultScreen.RewardToast.NODE_NAME)
+
+
+## A fake outcome: a counted Rec game with the first win of the day and the daily challenge done,
+## two small rewards and two big ones (level up, a new shot).
+func _reward_outcome() -> Dictionary:
+	return {"counted": true, "rated": false, "level_before": 2, "level_after": 3, "xp_before": 230, "xp_after": 40,
+		"xp_needed": 300, "levelled_up": true, "takeaway": {"cause": "", "text": "Keep the dink low"}, "unrated": true,
+		"first_win_bonus": true, "daily_done": true,
+		"rewards": [
+			ProgressBook.reward("level_up", "level_3", true, "Level 3", "New looks may be open"),
+			{"kind": "shot", "id": "roll_dink", "big": true, "title": "Roll Dink", "line": "Opened in a match", "tier": 1},
+			ProgressBook.reward("first_win", "first_win_x", false, "First win of the day", "Double Level progress: +40 XP"),
+			ProgressBook.reward("daily", "daily_x", false, "Daily challenge done", "Win a game: +100 XP"),
+		]}
+
+
+func _rewards_checks() -> void:
+	var info := ResultScreen.info_for(_summary(false), _reward_outcome(), true)
+	_check((info.rewards as Array).size() == 4, "info_for carries the outcome's rewards (%d)" % (info.rewards as Array).size())
+	var s: Control = _add(ResultScreen.new(), info)
+	await _frames(2)
+	var text := _texts(s)
+	var first: Label = s.find_child("FirstWin", true, false)
+	var daily: Label = s.find_child("DailyDone", true, false)
+	_check(first != null and first.text == "First win today: double Level progress", "Level step: the first-win line")
+	_check(daily != null and daily.text == "Daily challenge done +100", "Level step: the daily challenge line")
+	_check(first != null and s.find_child("LevelStep", true, false).is_ancestor_of(first), "the lines sit in the Level step")
+	_check(_toast(s) == null and _popups(s).is_empty() and not s.rewards_shown(), "no reward before the reveal")
+	# Paused: the reveal and the rewards wait.
+	paused = true
+	await _frames(60 * 3)
+	_check(_toast(s) == null and _popups(s).is_empty(), "paused: no reward shows")
+	paused = false
+	var n: int = s.step_count()
+	var shown_at := -1
+	for f in 60 * 4:
+		await process_frame
+		if shown_at < 0 and s.rewards_shown(): shown_at = f
+		if shown_at < 0 and not s.all_revealed() and (_toast(s) != null or not _popups(s).is_empty()):
+			_check(false, "a reward showed before the reveal ended")
+			break
+	_check(shown_at >= 0 and s.all_revealed(), "rewards after the reveal (frame %d of a %d-step reveal)" % [shown_at, n])
+	_check(shown_at >= int(n * ResultScreen.STEP_S * 60) - 2, "not before the last step (frame %d)" % shown_at)
+	var toast := _toast(s)
+	_check(toast != null and (toast.rewards as Array).size() == 2 and (toast.rewards as Array).all(func(r): return not r.big), "the two small rewards as toasts")
+	var pops := _popups(s)
+	_check(pops.size() == 1 and str(pops[0].reward.kind) == "level_up", "one pop-up at a time, the level up first")
+	_check(pops.size() == 1 and _buttons(pops[0], []).map(func(b): return b.text) == ["Nice"], "in a match: no See shot, only Nice (%s)" % [_buttons(pops[0], []).map(func(b): return b.text) if pops.size() == 1 else []])
+	if pops.size() == 1:
+		pops[0]._on_close()
+		await _frames(2)
+	pops = _popups(s)
+	_check(pops.size() == 1 and str(pops[0].reward.kind) == "shot" and _buttons(pops[0], []).map(func(b): return b.text) == ["Nice"], "then the new shot, Nice only")
+	if pops.size() == 1:
+		pops[0]._on_close()
+		await _frames(2)
+	_check(_popups(s).is_empty(), "every pop-up closed")
+	s.reveal_all()
+	await _frames(2)
+	_check(_popups(s).is_empty(), "the rewards show once")
+	_drop(s)
+	# A tap that shows everything shows the rewards at once.
+	s = _add(ResultScreen.new(), info)
+	await _frames(6)
+	var head: Control = s.find_child("Head", true, false)
+	_tap(_to_window(head, head.size * 0.5))
+	await _frames(2)
+	_check(s.all_revealed() and s.rewards_shown() and _toast(s) != null and _popups(s).size() == 1, "a tap shows every step and the rewards at once")
+	_drop(s)
+	# Where the Shot book is reachable, the new shot offers See shot.
+	s = ResultScreen.new()
+	s.shot_book_reachable = true
+	_add(s, ResultScreen.info_for(_summary(false), {"counted": false, "rewards": [{"kind": "shot", "id": "roll_dink", "big": true, "title": "Roll Dink", "line": "", "tier": 1}]}, true))
+	var seen: Array = []
+	s.see_shot.connect(func(id): seen.append(id))
+	s.reveal_all()
+	await _frames(2)
+	pops = _popups(s)
+	var see: Button = null
+	if pops.size() == 1:
+		for b in _buttons(pops[0], []):
+			if b.text == "See shot": see = b
+	_check(see != null, "Shot book reachable: the new shot offers See shot")
+	if see != null: see.pressed.emit()
+	await _frames(2)
+	_check(seen == ["roll_dink"] and _popups(s).is_empty(), "See shot emits see_shot(id) and closes (%s)" % [seen])
+	_drop(s)
+	# No steps and no rewards: nothing shows.
+	s = _add(ResultScreen.new(), {"won": true, "score": [7, 2], "partner": "", "opponents": [], "outcome": {}, "rewards": []})
+	await _frames(3)
+	_check(s.rewards_shown() and _toast(s) == null and _popups(s).is_empty(), "no rewards: no toast, no pop-up")
+	_drop(s)
+
+
+func _cup_checks() -> void:
+	var info := _info(_outcome_after(1, false), false, true)
+	info["cup"] = {"round": "semi", "won": true, "medal": ""}
+	var s: Control = _add(ResultScreen.new(), info)
+	await _frames(3)
+	var line: Label = s.find_child("CupLine", true, false)
+	_check(line != null and line.text == "Court 1 Cup · Semifinal won · Final next", "cup line after a semifinal win (%s)" % (line.text if line else "-"))
+	_drop(s)
+	info["cup"] = {"round": "final", "won": true, "medal": "gold"}
+	s = _add(ResultScreen.new(), info)
+	await _frames(3)
+	line = s.find_child("CupLine", true, false)
+	_check(line != null and line.text == "Court 1 Cup · Final won · Gold medal", "cup line with the medal (%s)" % (line.text if line else "-"))
+	_drop(s)
+	info["cup"] = {"round": "semi", "won": false, "medal": "bronze"}
+	s = _add(ResultScreen.new(), info)
+	await _frames(3)
+	line = s.find_child("CupLine", true, false)
+	_check(line != null and line.text == "Court 1 Cup · Semifinal lost · Bronze medal", "cup line after a semifinal loss (%s)" % (line.text if line else "-"))
+	_drop(s)
+	s = _add(ResultScreen.new(), _info(_outcome_after(1, false), false, true))
+	await _frames(3)
+	_check(s.find_child("CupLine", true, false) == null, "no cup line for a court game")
+	_drop(s)
+	# The card: frame in the Locker colour, a medal line for a finished cup.
+	info["cup"] = {"round": "final", "won": false, "medal": "silver"}
+	var card: Control = _add(ResultCard.new(), info)
+	await _frames(3)
+	var medal: Label = card.find_child("Medal", true, false)
+	_check(medal != null and medal.text == "Court 1 Cup · Silver medal", "card: the medal line (%s)" % (medal.text if medal else "-"))
+	var frame_style: StyleBoxFlat = card._frame.get_theme_stylebox("panel")
+	_check(frame_style != null and frame_style.border_color == Locker.colour(), "card: frame in the Locker colour")
+	_drop(card)
+	info["cup"] = {"round": "semi", "won": true, "medal": ""}
+	card = _add(ResultCard.new(), info)
+	await _frames(3)
+	_check(card.find_child("Medal", true, false) == null, "card: no medal line before the cup is over")
+	_drop(card)
