@@ -2302,3 +2302,25 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. 0 script errors; pose_diff against swarm_base says IDENTICAL (1800 of 1800 ticks), same points, rally and serves: the guide text is not read by gameplay.
+## 2026-11-27 02:02 · s1_kline_off · bench
+- Objective: kitchen-line serve switch off plays as today
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. Switch gameplay.serve_kitchen_line_short off (default): pose_diff against swarm_base IDENTICAL within 1.00 mm, so today's game plays exactly as before. Serial budget: scoped tick 2.89 ms (budget 3 ms, OK), worst tick p90 11.2 ms (over the 6 ms budget, as on the base tree; this change adds no per-tick work).
+
+## 2026-11-27 02:03 · s1_kline_on · bench
+- Objective: kitchen-line serve switch on: do serves now fault on the painted line (SHORT_SERVE), and does anything else move?
+- Seeds: 1 × 60 s · wall 14 s
+- Base: s1_kline_off: IDENTICAL within 1.00 mm
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Bench cannot see the rule: all 4 serves first bounced 4.49-4.87 m deep (|z|), about 2.3 m past the kitchen line, so no serve touched the line; points, hits, faults (no SHORT_SERVE) and rally length are unchanged and poses are IDENTICAL to s1_kline_off. Stopped at one seed: AI serves aim deep and the human aim box starts at 2.6 m (44 cm past the line's far edge), so more seeds would not change the decision. Timing here is tainted by FRAME_LOG (see s1_kline_on2). The rule itself is proven by tools/fault_tests.gd (both ends, both diagonals).
+
+## 2026-11-27 02:03 · s1_kline_on2 · bench
+- Objective: switch-on serial tick cost and worst tick without the frame log (s1_kline_on wrote a frame log, which taints timing)
+- Seeds: 1 × 60 s · wall 11 s
+- Base: s1_kline_off: IDENTICAL within 1.00 mm
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Timing only: switch on, no frame log. IDENTICAL to s1_kline_off. Serial scoped tick 2.87 ms (budget 3 ms, OK; off 2.89), worst tick p90 8.6 ms (over 6 ms as on the base; off 11.2 ms, run-to-run noise). The rule is read only on a serve bounce, no per-tick cost.

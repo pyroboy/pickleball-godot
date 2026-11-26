@@ -361,8 +361,26 @@ static func is_outside_painted_court(bounce_pos: Vector3) -> bool:
 
 
 
+## Tests set this to true / false to pin the kitchen-line serve rule without touching
+## Settings (Settings.set_value saves the user's settings.cfg). null = read the setting.
+var serve_line_short_override: Variant = null
+
+## Setting gameplay.serve_kitchen_line_short (default false = today's rule: only the nominal
+## kitchen line position is compared). On: the painted kitchen line is part of the kitchen, so a
+## serve bouncing on any part of it is short. Read per serve bounce only, no per-tick cost.
+func serve_line_short() -> bool:
+	if serve_line_short_override != null:
+		return bool(serve_line_short_override)
+	var settings: Node = get_node_or_null("/root/Settings") if is_inside_tree() else null
+	if settings == null or not settings.has_method("get_value"):
+		return false
+	return bool(settings.get_value("gameplay.serve_kitchen_line_short", false))
+
 func check_service_ball_landed(bounce_pos: Vector3) -> Dictionary:
 	var nvz: float = PickleballConstants.NON_VOLLEY_ZONE
+	if serve_line_short():
+		# Same epsilon style as is_outside_painted_court: the line's far edge still counts as line.
+		nvz += PickleballConstants.LINE_WIDTH * 0.5 + COURT_LINE_EPSILON
 	if _serve_court_side == 0:
 
 		var correct_side: bool = bounce_pos.z < - nvz
