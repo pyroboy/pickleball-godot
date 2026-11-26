@@ -30,6 +30,9 @@ const CourtMode = preload("res://scripts/open_play/court_mode.gd")
 const MATCH_STATS_PATH := "res://scripts/progress/match_stats.gd"
 ## The controls lesson runs this match (tree meta "controls_lesson", set by the menu).
 var controls_lesson_active := false
+## The Shot book's "shot_trial" tree meta {key, mode, speed} (s4-trials-locks), read once in
+## _setup_game and removed; {} for every other match.
+var shot_trial_request: Dictionary = {}
 var _match_over_seen := false
 ## The format this game is played in (scripts/match_format.gd), read when a match starts.
 var match_format_id := MatchFormat.CLASSIC
@@ -285,6 +288,15 @@ func get_team_court_side(team: int) -> int:
 		side = actor.court_side
 	return side
 
+## A locked style withheld from your stroke (gameplay.shot_locks on): the profile carries its key
+## so MatchStats' ShotTracker still counts the chance toward that shot's unlock. Nothing is
+## added when the context has none (the switch off: today's profile).
+func _note_withheld_style(profile: Dictionary, context: Dictionary) -> void:
+	var withheld: String = str(context.get("withheld_style", ""))
+	if withheld == "": return
+	profile["withheld_style"] = withheld
+	PerfMonitor.note("shot_withheld", {"style": withheld})
+
 func _is_practice() -> bool:
 	return _practice_mode or (practice_launcher != null and practice_launcher.is_active)
 
@@ -373,7 +385,11 @@ func _setup_game() -> void :
 	if RuntimePolicy.bench_seed >= 0:
 		seed(RuntimePolicy.bench_seed)
 		get_tree().set_meta("match_ai_seed", RuntimePolicy.bench_seed)
-	doubles_mode = bool(get_tree().get_meta("local_doubles", false)) and not bool(get_tree().get_meta("open_practice", false))
+	if get_tree().has_meta("shot_trial"):
+		var trial_meta: Variant = get_tree().get_meta("shot_trial")
+		get_tree().remove_meta("shot_trial")
+		if trial_meta is Dictionary: shot_trial_request = (trial_meta as Dictionary).duplicate(true)
+	doubles_mode = bool(get_tree().get_meta("local_doubles", false)) and not bool(get_tree().get_meta("open_practice", false)) and shot_trial_request.is_empty()
 	var court_script: Script = load("res://scripts/court.gd")
 	var net_script: Script = load("res://scripts/net.gd")
 	var ball_script: Script = load("res://scripts/ball.gd")
@@ -567,6 +583,12 @@ func _setup_game() -> void :
 			if not pause.defer_entry_practice(self, practice_panel):
 				practice_panel.call_deferred("open_practice")
 
+	if not shot_trial_request.is_empty():   # Shot book > Trial / Practise / Watch: the drill, no picker
+		var trial = preload("res://scripts/progress/shot_trial.gd").new()
+		trial.name = "ShotTrial"
+		add_child(trial)
+		trial.setup(self, shot_trial_request)
+
 	if get_tree().has_meta("open_pose_studio"):   # main menu > Pose Studio (title_screen.gd)
 		get_tree().remove_meta("open_pose_studio")
 		pose_studio_from_title = true
@@ -575,7 +597,7 @@ func _setup_game() -> void :
 	if get_tree().has_meta("controls_lesson"):   # main menu > Controls lesson
 		var requested_lesson: bool = bool(get_tree().get_meta("controls_lesson", false))
 		get_tree().remove_meta("controls_lesson")
-		if requested_lesson and not entry_practice and not _is_practice():
+		if requested_lesson and not entry_practice and not _is_practice() and shot_trial_request.is_empty():
 			controls_lesson_active = true
 			var lesson = preload("res://scripts/ui/controls_lesson.gd").new()
 			lesson.name = "ControlsLesson"
@@ -1520,6 +1542,7 @@ func _apply_player_contact_hit(charge_ratio: float, _contact_posture: int, spin_
 	launch["profile"] = launch.profile.duplicate(true)
 	launch.profile["motion_profile"] = str(human.motion_context.get("profile", "LEGACY"))
 	launch.profile["style"] = str(human.motion_context.get("style", ""))
+	_note_withheld_style(launch.profile, human.motion_context)
 	_pending_shot_type = str(launch.profile.get("shot_type", _pending_shot_type))
 	ball.set_meta("aim_target", launch.target)
 	ball.suppress_paddle_collision(player_left.paddle_node)
@@ -1601,6 +1624,7 @@ func settle_human_contact_intent(actor, intent: Dictionary, certificate: Diction
 	launch["profile"] = launch.profile.duplicate(true)
 	launch.profile["motion_profile"] = str(intent.motion_context.get("profile", "LEGACY"))
 	launch.profile["style"] = str(intent.motion_context.get("style", ""))
+	_note_withheld_style(launch.profile, intent.motion_context)
 	_pending_shot_type = str(launch.profile.get("shot_type", _pending_shot_type))
 	ball.set_meta("aim_target", launch.target)
 	ball.suppress_paddle_collision(actor.paddle_node)

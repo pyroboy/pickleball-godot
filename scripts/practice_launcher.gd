@@ -10,6 +10,9 @@ const Scenarios = preload("res://scripts/kitchen_exchange_scenarios.gd")
 const Tactics = preload("res://scripts/ai_kitchen_tactics.gd")
 ## Emitted when practice ends (Return to match, pause-menu Reset); the play log closes its practice entry.
 signal practice_stopped
+## Emitted once per drill attempt when it ends (finish_attempt): who won it and why. The Shot
+## book's trial (scripts/progress/shot_trial.gd) settles your last shot on it; nothing else listens.
+signal attempt_finished(winner: int, reason: String)
 var wall_practice
 var _game: Node
 var _ball: RigidBody3D
@@ -175,8 +178,18 @@ func _feed_pose_test() -> void:
 func is_wall() -> bool:
 	return is_active and drill_mode == "WALL"
 
+## A drill ball is always fed inside a physics tick: one fed between ticks (from a button, the
+## loop timer in _process or the contact referee's deferred replay) is rejected by the referee
+## on its first step and replayed forever (the drill stalls). Called outside a tick, the feed
+## waits for the next one (_perf_physics_process), as the Pose Studio test feed does.
+var _repeat_pending := false
+
 func repeat_drill() -> void :
 	if not is_active or _game._tool_state_active(): return
+	if not Engine.is_in_physics_frame():
+		_repeat_pending = true
+		return
+	_repeat_pending = false
 	_loop_timer = 0.0
 	_attempt_timer = 0.0
 	_attempt_finished = false
@@ -267,6 +280,7 @@ func finish_attempt(winner: int, reason: String, detail: String) -> void :
 	_ball.linear_velocity = Vector3.ZERO
 	_ball.angular_velocity = Vector3.ZERO
 	_game.scoreboard_ui.show_fault(reason.replace("_", " "), detail)
+	attempt_finished.emit(winner, reason)
 	if is_wall():
 		_set_status("%s · next ball shortly" % reason.capitalize())
 		return
@@ -301,6 +315,7 @@ func stop_practice() -> void :
 	if not is_active: return
 	if is_wall(): wall_practice.leave()
 	is_active = false
+	_repeat_pending = false
 	demo_enabled = false
 	_game.selected_shot_intent = _saved_shot_intent
 	_player_right.ai_brain.ai_difficulty = _saved_ai_difficulty
@@ -488,6 +503,9 @@ func _physics_process(_delta: float) -> void:
 func _perf_physics_process(_delta: float) -> void:
 	# A ball fed between physics ticks is rejected by the contact referee on its first step
 	# (it tracks the ball by flight) and replayed forever; fed here, inside the tick, it is accepted.
+	if _repeat_pending:
+		_repeat_pending = false
+		if is_active and not _game._tool_state_active(): repeat_drill()
 	if _pose_feed_pending:
 		_pose_feed_pending = false
 		if pose_test and is_active and not _game._tool_state_active(): _feed_pose_test()

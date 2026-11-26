@@ -1091,7 +1091,21 @@ func _capture_motion_context(selected: Dictionary, ball) -> Dictionary:
 		"shot_type": _swing_shot_type,
 		"trait": preload("res://scripts/player_traits.gd").for_player(int(Settings.get_value("gameplay.player_trait", 0))),
 		"target": _swing_aim_target, "arc": _swing_arc,
-		"bounces": ball.bounces_since_last_hit + int(selected.get("bounces", 0))})
+		"bounces": ball.bounces_since_last_hit + int(selected.get("bounces", 0))}.merged(lock_options(game)))
+
+## Stage 4 (s4-trials-locks) raw keys for your own stroke, {} by default (today's play):
+## "force_style" while a ShotTrial runs (trial, practise, watch); "withheld_styles" (the Shot
+## book's locked styles) only with gameplay.shot_locks on and outside practice.
+func lock_options(game) -> Dictionary:
+	var out: Dictionary = {}
+	if game == null: return out
+	var trial = game.get_node_or_null("ShotTrial") if game is Node else null
+	if trial != null and trial.has_method("forced_style"):
+		var forced: String = str(trial.forced_style())
+		if forced != "": out["force_style"] = forced
+	if bool(Settings.get_value("gameplay.shot_locks", false)) and not (game.has_method("_is_practice") and game._is_practice()):
+		out["withheld_styles"] = load("res://scripts/progress/shot_book.gd").withheld_now()
+	return out
 
 func _fit_planned_contact_grip(selected: Dictionary, ball, previous: PostureDefinition) -> PostureDefinition:
 	# Fit the actual contextual Contact endpoint, then carry only its seated
@@ -1107,7 +1121,7 @@ func _fit_planned_contact_grip(selected: Dictionary, ball, previous: PostureDefi
 			"charge": charge_ratio, "spin_mode": int(game.selected_spin_mode), "shot_intent": str(game.selected_shot_intent),
 			"trait": preload("res://scripts/player_traits.gd").for_player(int(Settings.get_value("gameplay.player_trait", 0))),
 			"shot_type": str(game._pending_shot_type), "target": game.aim_controller.get_target() if game.aim_controller else Vector3.INF, "arc": float(game.trajectory_arc_offset),
-			"bounces": ball.bounces_since_last_hit + int(selected.get("bounces", 0))})
+			"bounces": ball.bounces_since_last_hit + int(selected.get("bounces", 0))}.merged(lock_options(game)))
 	var endpoint: PostureDefinition = DriveMotion.sample_drive(base, .5, charge_ratio, bool(context.is_volley), int(context.spin_mode), bool(context.near_kitchen), str(context.shot_intent), context)
 	endpoint = BodyTurn.sample(endpoint)
 	var fitted: PostureDefinition = PlannedGrip.fit_planned_contact_grip(player, endpoint, previous)
