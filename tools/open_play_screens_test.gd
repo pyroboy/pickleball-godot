@@ -3,16 +3,19 @@ extends SceneTree
 ## driven through the real flow from scenes/title.tscn:
 ## title -> Open play -> board (Back closes it) -> PLAY -> matchup, "Tap when ready" disabled
 ## while the court loads -> enabled -> tap -> the match has OpenPlay, open_play_active and the
-## lineup's names on the identity cues; the match is ended through the ledger -> board with the
-## result on top -> PLAY -> matchup (ready at once) -> tap -> same game instance, 0-0, the new
-## lineup; ms from each tap to the next first serve (CHECK 2 in the real flow). A second game is
-## ended too; then Leave court -> the title -> board with the results -> PLAY -> ready -> Back
+## lineup's names on the identity cues; the match is ended through the ledger -> the result screen
+## (Stage 3: this game's outcome from MatchStats, Rec court) -> Back -> board with the result on
+## top -> PLAY -> matchup (ready at once) -> tap -> same game instance, 0-0, the new lineup; ms
+## from each tap to the next first serve (CHECK 2 in the real flow). Game 2 ends -> result ->
+## Result card -> Back -> result -> ONE MORE -> matchup -> game 3 -> result -> Court board ->
+## board; then Leave court -> the title -> board with the results -> PLAY -> ready -> Back
 ## (back to the board) -> PLAY -> Back while loading -> the title drains the load and quits.
 ## Layout of board and matchup at 720x1280 and a 375x667 pt phone, on the title and in the
 ## match: every button inside the viewport and the safe area, >= 44 pt, captions fit; body text
 ## >= 14 pt; the main action docked at the bottom. One play-log entry per open play game (mode
 ## "open_play", a format key) in the test folder user://swarm_test/s2-open-play-screens/
-## (deleted afterwards). Never writes the real user:// and never calls Settings.set_value: the
+## (deleted afterwards), and one "progress" line per game (MatchStats, added by this test after
+## the load as game.gd adds none under autoplay). Never writes the real user:// and never calls Settings.set_value: the
 ## four seats are AI (RuntimePolicy.autoplay while the match loads, so the human seat plays
 ## itself), gameplay settings pinned (RuntimePolicy.pin_settings). The play log recorder is
 ## added by this test after the load, as game.gd adds none under autoplay.
@@ -25,6 +28,9 @@ const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const OpenPlayCourt = preload("res://scripts/open_play/open_play_court.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
 const MatchupCard = preload("res://scripts/ui/matchup_card.gd")
+const ResultScreen = preload("res://scripts/ui/result_screen.gd")
+const ProgressService = preload("res://scripts/progress/progress_service.gd")
+const Brand = preload("res://scripts/progress/rating_brand.gd")
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/game.tscn"
 const TEST_PARENT := "user://swarm_test/"
@@ -230,6 +236,38 @@ func _names_on_cues(l: Dictionary) -> bool:
 	return true
 
 
+func _progress_lines() -> Array:
+	return PlayerProfile.read_play_log().filter(func(e): return str(e.get("event", "")) == "progress" and str(e.get("mode", "")) == "open_play")
+
+
+## The result screen at both sizes: its three actions inside the viewport and the safe area,
+## >= 44 pt, ONE MORE docked at the bottom with the options above it, text >= 14 pt.
+func _result_layout_both(tag: String, screen_of: Callable) -> void:
+	for size in SIZES:
+		root.size = size
+		await _frames(6)
+		var screen: Control = screen_of.call()
+		if screen == null:
+			_check(false, "%s %s screen present" % [tag, size])
+			continue
+		var t := "%s %s" % [tag, size]
+		var view: Rect2 = screen.get_viewport().get_visible_rect()
+		var safe: Rect2 = Layout.safe_rect(screen.get_viewport())
+		var ratio: float = float(root.size.x) / view.size.x
+		var buttons := _buttons(screen, [])
+		_check(buttons.map(func(b): return b.text) == ["Court board", "Result card", "ONE MORE"], "%s actions (%s)" % [t, buttons.map(func(b): return b.text)])
+		for b in buttons:
+			var r: Rect2 = b.get_global_rect()
+			_check(view.grow(1).encloses(r) and safe.grow(1).encloses(r) and b.size.y * ratio >= 44.0, "%s '%s' inside the safe area, %.1f pt" % [t, b.text, b.size.y * ratio])
+		if buttons.size() == 3:
+			_check(buttons[2].get_global_rect().end.y >= safe.end.y - 0.15 * safe.size.y, "%s ONE MORE docked at the bottom" % t)
+		var small := 999.0
+		for l in _labels(screen, []): small = minf(small, l.get_theme_font_size("font_size") * ratio)
+		_check(small >= 14.0 - 0.01, "%s every text >= 14 pt (smallest %.1f pt)" % [t, small])
+	root.size = SIZES[0]
+	await _frames(4)
+
+
 func _open_play_entries() -> Array:
 	return PlayerProfile.read_play_log().filter(func(e): return str(e.get("event", "")) == "match" and str(e.get("mode", "")) == "open_play")
 
@@ -328,6 +366,11 @@ func _run() -> void:
 		log_node.name = "PlayLog"
 		_game.add_child(log_node)
 		log_node.setup(_game)
+	if _game.get_node_or_null("MatchStats") == null:
+		var stats: Node = load("res://scripts/progress/match_stats.gd").new()
+		stats.name = "MatchStats"
+		_game.add_child(stats)
+		stats.setup(_game)
 	_game.game_serve.serve_launched.connect(func(_t): _serves += 1)
 	_check(_game.get_node_or_null("OpenPlay") != null and bool(_game.open_play_active), "the match has OpenPlay and open_play_active")
 	_check(_names_on_cues(lineup_1), "the lineup's names on the identity cues")
@@ -335,21 +378,30 @@ func _run() -> void:
 	_numbers["title_tap_to_first_serve_ms"] = (Time.get_ticks_usec() - t_tap) / 1000.0
 	_check(first, "first serve after the tap")
 	var instance_id := _game.get_instance_id()
-	# --- Game 1 ends -> board in the match ------------------------------------------------
+	# --- Game 1 ends -> the result -> Court board -> the board -----------------------------
 	_check(await _force_match_over(), "game 1 over through the ledger")
 	var op: Node = _game.open_play_node
-	var shown: bool = await _wait_for(func(): return is_instance_valid(op._board), 60 * 5)
-	_check(shown and op.is_open(), "the court board shows after the game (is_open)")
+	var shown: bool = await _wait_for(func(): return is_instance_valid(op._result), 60 * 5)
+	_check(shown and op.is_open() and not is_instance_valid(op._board), "the result screen shows after the game, not the board (is_open)")
 	if not shown:
 		_finish()
 		return
-	_check(op._layer.layer > 1 and op._layer.layer < 100, "board layer %d: above the HUD, below the pause menu" % op._layer.layer)
-	var card: Node = op._board.find_child("YourGame", true, false)
+	_check(op._layer.layer > 1 and op._layer.layer < 100, "result layer %d: above the HUD, below the pause menu" % op._layer.layer)
 	var results: Array = court.board().results
 	var last: Dictionary = results.back()
-	_check(card != null and (last.team_a + last.team_b).has("you"), "this game's result on top, recorded in the court")
+	_check((last.team_a + last.team_b).has("you"), "this game recorded in the court")
+	var you_won: bool = int(last.winner) == 0
+	var rtext := _texts(op._result)
+	_check(rtext.contains("YOU WON" if you_won else "YOU LOST") and rtext.contains("%d-%d" % [int(last.score[0]), int(last.score[1])]), "result word and score match the court (%s)" % rtext.left(60).replace("\n", " | "))
+	_check(op._result.info.get("outcome", {}).get("counted", false) == true and ProgressService.last_summary.get("mode") == "open_play", "the result carries this game's outcome (MatchStats -> ProgressService)")
+	_check(op._result.find_child("RecLine", true, false) != null and op._result.find_child("RatingStep", true, false) == null, "Rec court: no rating change on the result")
+	_check(_progress_lines().size() == 1, "one progress line in the play log after game 1 (%d)" % _progress_lines().size())
+	await _result_layout_both("match result", func(): return op._result)
+	_check(op.handle_back() and is_instance_valid(op._board) and not is_instance_valid(op._result), "Back on the result opens the board")
+	await _frames(3)
+	var card: Node = op._board.find_child("YourGame", true, false)
 	var card_text := _texts(card) if card != null else ""
-	_check(card_text.contains("YOUR GAME") and (card_text.contains("WON") or card_text.contains("LOST")) and card_text.contains("%d-%d" % [int(last.score[0]), int(last.score[1])]), "result card says WON/LOST and the score (%s)" % card_text.replace("\n", " | "))
+	_check(card != null and card_text.contains("YOUR GAME") and (card_text.contains("WON") or card_text.contains("LOST")) and card_text.contains("%d-%d" % [int(last.score[0]), int(last.score[1])]), "board: this game's card on top (%s)" % card_text.replace("\n", " | "))
 	_check(_button(op._board, "Leave court") != null, "Leave court on the board")
 	await _layout_both("match board", func(): return op._board)
 	var entries := _open_play_entries()
@@ -380,11 +432,42 @@ func _run() -> void:
 	_numbers["check2_tap_to_first_serve_ms"] = (Time.get_ticks_usec() - t2) / 1000.0
 	_numbers["check2_tap_handler_ms"] = swap_ms
 	_check(second, "next first serve after the tap, no loading")
+	# --- Game 2 ends -> result -> Result card -> Back -> result -> ONE MORE -> next game ----------
 	_check(await _force_match_over(), "game 2 over")
-	shown = await _wait_for(func(): return is_instance_valid(op._board), 60 * 5)
-	_check(shown, "board again after game 2")
+	shown = await _wait_for(func(): return is_instance_valid(op._result), 60 * 5)
+	_check(shown, "the result again after game 2")
 	entries = _open_play_entries()
 	_check(entries.size() == 2 and entries.all(func(e): return str(e.get("format", "")) in ["sideout7", "rally7"]), "two open_play entries, one per game (%d)" % entries.size())
+	_check(_progress_lines().size() == 2, "two progress lines, one per game (%d)" % _progress_lines().size())
+	if not shown:
+		_finish()
+		return
+	_press(op._result, "Result card")
+	await _frames(4)
+	_check(is_instance_valid(op._card) and is_instance_valid(op._result) and op._card.get_index() > op._result.get_index(), "Result card shows the card over the result")
+	var ctext := _texts(op._card) if is_instance_valid(op._card) else ""
+	_check(ctext.contains("Take a screenshot") and not ctext.contains(Brand.NAME), "card: hint, nothing about the rating on a Rec court before placement")
+	_check(op.handle_back() and not is_instance_valid(op._card) and is_instance_valid(op._result), "Back on the card returns to the result")
+	_press(op._result, "Result card")
+	await _frames(3)
+	op._card.closed.emit()
+	await _frames(2)
+	_check(not is_instance_valid(op._card) and is_instance_valid(op._result), "a tap on the card closes it")
+	_press(op._result, "ONE MORE")
+	await _frames(3)
+	_check(is_instance_valid(op._matchup) and op._matchup.is_ready() and not is_instance_valid(op._result), "ONE MORE: paddle in, the matchup of who you play next, ready at once")
+	_check(court.is_paddle_in() and court.next_game_has_you(), "ONE MORE put your paddle in")
+	_serves = 0
+	_press(op._matchup, "Tap when ready")
+	await _frames(2)
+	_check(not op.is_open() and _game.score_left == 0 and _game.score_right == 0, "ONE MORE -> next game, 0-0")
+	_check(await _wait_for(func(): return _serves > 0, 60 * 40), "game 3 serves")
+	_check(await _force_match_over(), "game 3 over")
+	shown = await _wait_for(func(): return is_instance_valid(op._result), 60 * 5)
+	_check(shown, "the result after game 3")
+	_press(op._result, "Court board")
+	await _frames(3)
+	_check(is_instance_valid(op._board) and not is_instance_valid(op._result), "Court board on the result opens the board")
 	# --- Leave court -> the title -------------------------------------------------------
 	RuntimePolicy.autoplay = true
 	_press(op._board, "Leave court")

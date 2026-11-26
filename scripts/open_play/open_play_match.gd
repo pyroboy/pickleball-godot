@@ -1,18 +1,25 @@
 extends Node
-## Open play inside the match (docs/GAME_INTERFACE_UPDATE.md Stage 2). game.gd adds this node as
-## "OpenPlay" when the tree meta "open_play_lineup" started an open play game, and calls
-## setup(game). When the game ends the result goes to the court (OpenPlayCourt.current()) and
-## the court board shows on its own CanvasLayer (below the pause menu, above the HUD) with this
-## game's result on top. PLAY -> the next four (games you sit out are drawn), the matchup (ready
-## at once: the court is loaded) -> "Tap when ready" -> game.start_next_game(lineup), no loading.
-## Leave court -> the title, by the pause menu's Main menu path.
-## game.gd asks is_open() (pauses aim and tools while true) and handle_back() (Back).
+## Open play inside the match (docs/GAME_INTERFACE_UPDATE.md Stages 2 and 3). game.gd adds this
+## node as "OpenPlay" when the tree meta "open_play_lineup" started an open play game, and calls
+## setup(game). When the game ends the result goes to the court (OpenPlayCourt.current()) and,
+## after BOARD_DELAY_S, the result screen shows on its own CanvasLayer (below the pause menu,
+## above the HUD) with ProgressService's outcome for this game (none recorded: a result without
+## rating and Level rows). ONE MORE = the board's PLAY: the next four (games you sit out are
+## drawn), the matchup (ready at once: the court is loaded) -> "Tap when ready" ->
+## game.start_next_game(lineup), no loading. "Court board" -> the board with this game on top;
+## "Result card" -> the card over the result. Leave court (board) -> the title, by the pause
+## menu's Main menu path.
+## game.gd asks is_open() (pauses aim and tools while true) and handle_back() (Back): card ->
+## result, result -> board, matchup -> board, board -> false (the pause menu opens).
 ## Event-driven: no _process; the layer holds nothing until a game ends.
 
 const OpenPlayCourt = preload("res://scripts/open_play/open_play_court.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
 const MatchupCard = preload("res://scripts/ui/matchup_card.gd")
 const MatchFormat = preload("res://scripts/match_format.gd")
+const ResultScreen = preload("res://scripts/ui/result_screen.gd")
+const ResultCard = preload("res://scripts/ui/result_card.gd")
+const ProgressService = preload("res://scripts/progress/progress_service.gd")
 
 ## Every word this node adds (the screens hold their own).
 const WORDS := {
@@ -20,7 +27,7 @@ const WORDS := {
 	"levels": ["Easy", "Medium", "Hard"],
 }
 const LAYER := 95            # HUD is 1, banners 60; pause menu 100, practice panel 110
-const BOARD_DELAY_S := 1.2   # let the last point land before the board covers the court
+const BOARD_DELAY_S := 1.2   # let the last point land before the result covers the court
 const TITLE_SCENE := "res://scenes/title.tscn"
 
 var game: Node
@@ -28,8 +35,12 @@ var court: RefCounted
 var _layer: CanvasLayer
 var _board: Control
 var _matchup: Control
+var _result: Control
+var _card: Control
 var _lineup: Dictionary = {}
 var _latest: Dictionary = {}
+var _result_info: Dictionary = {}
+var _finish_frame := -1
 var _pending_board := false
 
 
@@ -41,12 +52,17 @@ func setup(owner_game: Node) -> void:
 
 
 func is_open() -> bool:
-	return _pending_board or is_instance_valid(_board) or is_instance_valid(_matchup)
+	return _pending_board or is_instance_valid(_board) or is_instance_valid(_matchup) \
+		or is_instance_valid(_result) or is_instance_valid(_card)
 
 
-## Back: the matchup goes back to the board (true); on the board the pause menu opens (false).
+## Back: card -> result, result -> board, matchup -> board (true); on the board the pause menu
+## opens (false).
 func handle_back() -> bool:
-	if is_instance_valid(_matchup):
+	if is_instance_valid(_card):
+		_close_card()
+		return true
+	if is_instance_valid(_result) or is_instance_valid(_matchup):
 		_show_board()
 		return true
 	return false
@@ -75,8 +91,10 @@ func _on_match_finished(winner_team: int, score: Array) -> void:
 	court.record_result(winner_team == you_team, ours)
 	var results: Array = court.board().get("results", [])
 	_latest = results.back() if not results.is_empty() else {}
+	_finish_frame = Engine.get_physics_frames()
+	_result_info = {}
 	_pending_board = true
-	get_tree().create_timer(BOARD_DELAY_S, false).timeout.connect(_show_board)
+	get_tree().create_timer(BOARD_DELAY_S, false).timeout.connect(_show_result)
 
 
 func _ensure_layer() -> void:
@@ -88,12 +106,65 @@ func _ensure_layer() -> void:
 
 
 func _clear_screens() -> void:
-	for node in [_board, _matchup]:
+	for node in [_board, _matchup, _result, _card]:
 		if is_instance_valid(node):
 			node.get_parent().remove_child(node)
 			node.queue_free()
 	_board = null
 	_matchup = null
+	_result = null
+	_card = null
+
+
+## This game's result: MatchStats' summary and outcome when they were recorded for this game
+## (the same physics frame as match_finished), else the court's result without rating or Level.
+func result_info() -> Dictionary:
+	if not _result_info.is_empty(): return _result_info
+	var rec_court: bool = not court.is_rated()
+	if ProgressService.last_frame == _finish_frame and str(ProgressService.last_summary.get("mode", "")) == "open_play":
+		_result_info = ResultScreen.info_for(ProgressService.last_summary, ProgressService.last_outcome, rec_court)
+		return _result_info
+	var names: Dictionary = CourtBoard.names_by_id(court.board())
+	var ours: Array = _latest.get("team_a", [])
+	var theirs: Array = _latest.get("team_b", [])
+	var partner := ""
+	for id in ours:
+		if str(id) != CourtBoard.YOU: partner = str(names.get(str(id), id))
+	_result_info = {"won": int(_latest.get("winner", 1)) == 0, "score": _latest.get("score", [0, 0]),
+		"partner": partner, "opponents": theirs.map(func(id): return str(names.get(str(id), id))),
+		"rated": false, "rec": rec_court, "outcome": {}, "longest_rally": 0,
+		"date": Time.get_date_string_from_system()}
+	return _result_info
+
+
+func _show_result() -> void:
+	_pending_board = false
+	if not is_inside_tree(): return
+	_ensure_layer()
+	_clear_screens()
+	_result = ResultScreen.new()
+	_result.name = "Result"
+	_result.setup(result_info())
+	_result.one_more.connect(_on_play)
+	_result.show_board.connect(_show_board)
+	_result.show_card.connect(_show_card)
+	_layer.add_child(_result)
+
+
+func _show_card() -> void:
+	if not is_instance_valid(_result) or is_instance_valid(_card): return
+	_card = ResultCard.new()
+	_card.name = "ResultCard"
+	_card.setup(result_info())
+	_card.closed.connect(_close_card)
+	_layer.add_child(_card)
+
+
+func _close_card() -> void:
+	if not is_instance_valid(_card): return
+	_card.get_parent().remove_child(_card)
+	_card.queue_free()
+	_card = null
 
 
 func _show_board() -> void:
@@ -134,6 +205,7 @@ func _on_ready() -> void:
 		if is_instance_valid(_matchup): _matchup.clear_starting()
 		return
 	_latest = {}
+	_result_info = {}
 	_clear_screens()
 
 
