@@ -2608,3 +2608,44 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, Stage 2 plays as the base with every new switch off. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.68 ms (budget 3, OK; base 2.66), worst tick mean 7.8 / p90 8.2 ms (over 6 ms, as on the base 8.0 / 8.4). Serial run under the team lock, nothing else running. No bisect needed.
+
+## 2026-11-27 05:16 · s3core_off · bench
+- Objective: s3-match-core with every new switch off: does the match play exactly as the base? keep if IDENTICAL, find the cause if not
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm (1800 of 1800 ticks), 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: with every Stage 3 switch off (split, touch fix, court home; no lineup so no court pins) the match plays as today. Budget: scoped tick 2.67 ms (budget 3, OK; base 2.66), worst tick mean 7.8 / p90 8.3 ms (over 6 ms, as on the base). Serial run under the team lock.
+
+## 2026-11-27 05:16 · s3core_split_same · bench
+- Objective: split on with every level equal: does it play exactly as the base (expect IDENTICAL; if not, find why before the mixed run)
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. Split on, no level pins: bench_settings ai_levels [0, 0, 0, 0], pose_diff against swarm_base IDENTICAL within 1.00 mm, points 3 / serves 4 / rally 7.0 s, 0 script errors. With equal levels the split reads the same values in the same order (brain level = ai_difficulty, commit_execution_settings from ai_level_for instead of the Settings read, the same number). Scoped tick 2.67 ms OK, worst tick 7.8 / 8.3 ms (as base).
+
+## 2026-11-27 05:16 · s3core_split_mixed · bench
+- Objective: split on, team B (actors 1, 3) Hard against team A Easy: do per-player levels reach play, and what moves (points, hits, misses, faults, rally length, stretched contacts)?
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 2 (double_bounce 2) | rally 15.6s, between 7.5s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: Report (gameplay moves as intended). ai_levels [0, 2, 0, 2]: team B Hard against team A Easy. Points 2, both to team B (DOUBLE_BOUNCE winners, 4 and 23 shots) against the base's 3 (team A 2, team B 1); rally 15.6 s vs 7.0 s; serves 3; rally hits A 17 / B 19 (base A 12 / B 14); team B rally timing PERFECT 10 of 17 contacts (base 4 of 12), mishit > 0.3 1 of 17 (base 7 of 12), mean timing error 0.050 s (base 0.114); faults 0; contact_inaccuracy (stretched-arm error) 0 vs 2. One 60 s seed and 2 points: the per-point result says nothing; the per-contact timing shows the Hard level reaching play for actors 1 and 3 only. 0 script errors. No more seeds: the switch stays off, and the testers decide levels.
+
+## 2026-11-27 05:17 · s3core_touch_false · human_seat
+- Objective: touch stamp fix false: how many point stamps name a different player after a paddle touch that is not a shot (keep the fix behind its switch if it names the toucher)
+- Seeds: 1 × 180 s · wall 29 s
+- Data:
+  - human seat: sets gameplay.touch_stamp_fix=false, styles 0,1,0,2, difficulty 0, aim 0
+  - serves 1, hits 7, misses 0, errors 0, faults 0
+  - points won 1 lost 9, mean 4.7 shots per rally, endings {'UNCOVERED': 4, 'WINNER': 2, 'FORCED_ERROR': 1, 'UNFORCED_ERROR': 2, 'BODY_HIT': 1}
+  - aim focus engaged 5, 1.17 s real time in aim slow motion
+- Verdict: Baseline for the touch fix (switch off). 10 points, team 0 won 1. Two stamps (points 6 and 10, UNFORCED_ERROR net, actor 3) blame the team that won the point: the untracked-touch pattern s2-checks found (a team-0 touch that was not a shot left the opponent's earlier hit as the last contact). Seat 17.3 ms/s of rally, worst frame 5.17 ms. 0 script errors.
+
+## 2026-11-27 05:18 · s3core_touch_true · human_seat
+- Objective: touch stamp fix true: how many point stamps name a different player after a paddle touch that is not a shot (keep the fix behind its switch if it names the toucher)
+- Seeds: 1 × 180 s · wall 28 s
+- Data:
+  - human seat: sets gameplay.touch_stamp_fix=true, styles 0,1,0,2, difficulty 0, aim 0
+  - serves 1, hits 7, misses 1, errors 2, faults 0
+  - points won 0 lost 9, mean 7.22 shots per rally, endings {'UNCOVERED': 4, 'UNFORCED_ERROR': 3, 'WINNER': 2}
+  - aim focus engaged 5, 1.43 s real time in aim slow motion
+- Verdict: Keep behind its switch (default off). 9 points, team 0 won 0; every UNFORCED_ERROR stamp (3: actors 2, 0, 0) now names a player of the team that lost the point; 0 stamps blame the winner (2 of 10 with the switch off). By index 5 of 9 stamps name a different actor (points 3, 5, 7, 8, 9), but the runs diverge from the third rally on: record_contact also counts the touch as a shot and in power_streak / recent_power, which the AI tactics read, so rallies differ (mean 7.2 vs 4.7 shots). That is a gameplay change and why it stays behind gameplay.touch_stamp_fix. Seat 19.6 ms/s, worst frame 5.82 ms (scripted seat; not a cost of the fix: one call per touch). 0 script errors.

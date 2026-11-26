@@ -21,6 +21,13 @@ signal match_finished(winner_team: int, score: Array)
 signal human_shot_chosen(info: Dictionary)
 ## Emitted at the start of _reset_match (rematch, pause-menu Reset) with the score being thrown away.
 signal match_reset(score_before: Array)
+## Emitted once per finished point (not in practice), right after last_point_ending is set.
+signal point_finished(ending: Dictionary)
+## Emitted at your rally contact's timing read (PERFECT / GOOD / EARLY / LATE), whether or not
+## the phone controls are there to show it.
+signal human_timing_read(word: String)
+const CourtMode = preload("res://scripts/open_play/court_mode.gd")
+const MATCH_STATS_PATH := "res://scripts/progress/match_stats.gd"
 ## The controls lesson runs this match (tree meta "controls_lesson", set by the menu).
 var controls_lesson_active := false
 var _match_over_seen := false
@@ -148,6 +155,12 @@ var game_sound_tune
 
 
 var ai_difficulty: int = 0
+## Stage 3, AI skill per player (switch gameplay.ai_skill_per_player, default off = today: one
+## difficulty for every AI and for your own timing help). Cached at load and on settings_changed.
+var _ai_split := false
+var _assist_setting := 0      # gameplay.assist_level: 0 follow ai_difficulty, 1..3 = level 0..2
+## The lineup came with "rated": true (the Rated court rules are in effect: court_mode.gd).
+var rated_match := false
 var debug_visuals_visible: bool = false
 var _practice_mode: bool = false
 var ai_serve_timer: float = 0.0
@@ -482,6 +495,12 @@ func _setup_game() -> void :
 	stamina_tips.game = self
 	add_child(stamina_tips)
 
+	# Rec / Rated court rules before any setting is read: a match without a valid open play
+	# lineup never keeps a Rated court's overrides; a rated lineup applies them.
+	rated_match = open_play_active and bool(lineup.get("rated", false))
+	if rated_match: CourtMode.apply(true)
+	else: CourtMode.clear()
+	if hud != null and hud.has_method("set_rated_tag"): hud.set_rated_tag(rated_match)
 	_wire_settings()
 
 
@@ -568,6 +587,7 @@ func _setup_game() -> void :
 		play_log.name = "PlayLog"
 		add_child(play_log)
 		play_log.setup(self)
+		if not pose_studio_from_title: _start_match_stats()
 
 func _setup_subsystems() -> void :
 
@@ -657,6 +677,8 @@ func _wire_settings() -> void :
 	_apply_setting("video.fov", s.call("get_value", "video.fov", 60.0))
 	for style_key in preload("res://scripts/ai_playing_styles.gd").SETTINGS.values():
 		_apply_setting(style_key, s.call("get_value", style_key))
+	_ai_split = bool(s.call("get_value", "gameplay.ai_skill_per_player", false))
+	_assist_setting = int(s.call("get_value", "gameplay.assist_level", 0))
 	_apply_setting("gameplay.difficulty", s.call("get_value", "gameplay.difficulty", 0))
 	_apply_setting("gameplay.reaction_delay", s.call("get_value", "gameplay.reaction_delay", 0.0))
 	if RuntimePolicy.autoplay: _note_bench_settings(s)
@@ -681,6 +703,12 @@ func _note_bench_settings(s: Node) -> void:
 		var pp = get_player_by_actor_id(int(actor_id))
 		if pp != null: pp.stamina.pinned = float(pins[actor_id]); pp.stamina._pin()
 	note["stamina_pins"] = pins
+	if _ai_split:   # the per-actor levels (pins gameplay.ai_level_N), only with the split on
+		var levels: Array = []
+		for actor_id in [0, 1, 2, 3]:
+			var pa = get_player_by_actor_id(actor_id)
+			levels.append(ai_level_for(pa) if pa != null else -1)
+		note["ai_levels"] = levels
 	PerfMonitor.note("bench_settings", note)
 
 func _apply_setting(key: String, value: Variant) -> void :
@@ -703,10 +731,17 @@ func _apply_setting(key: String, value: Variant) -> void :
 				ai_difficulty = d
 				if scoreboard_ui != null:
 					scoreboard_ui.update_difficulty(ai_difficulty)
-			for actor in get_players():
-				if actor.is_ai and actor.ai_brain != null: actor.ai_brain.ai_difficulty = ai_difficulty
-			for actor in get_players():
-				actor.stamina.penalty_scale = float(preload("res://scripts/gameplay_tuning.gd").STAMINA_PENALTY_SCALE[ai_difficulty])
+			_apply_ai_levels()
+		"gameplay.ai_skill_per_player":
+			var on: bool = bool(value)
+			if on != _ai_split:
+				_ai_split = on
+				_apply_ai_levels()
+		"gameplay.assist_level":
+			var a: int = int(value)
+			if a != _assist_setting:
+				_assist_setting = a
+				_apply_ai_levels()
 		"gameplay.reaction_delay":
 			for actor in get_players():
 				if actor.is_ai and actor.ai_brain != null: actor.ai_brain.extra_reaction_delay = clampf(float(value), 0.0, 0.5)
@@ -717,6 +752,60 @@ func _apply_setting(key: String, value: Variant) -> void :
 
 
 
+
+## Every AI brain's level and every player's stamina penalty. Switch off: today's two loops
+## exactly (all brains and penalties from ai_difficulty). Switch on: an AI plays its seat's
+## level (open play: the lineup's "level"; elsewhere the bench pin gameplay.ai_level_N; else
+## ai_difficulty) and its stamina follows that level; a human's stamina follows assist_level().
+func _apply_ai_levels() -> void:
+	var stamina_scale: Array = preload("res://scripts/gameplay_tuning.gd").STAMINA_PENALTY_SCALE
+	if not _ai_split:
+		for actor in get_players():
+			if actor.is_ai and actor.ai_brain != null: actor.ai_brain.ai_difficulty = ai_difficulty
+		for actor in get_players():
+			actor.stamina.penalty_scale = float(stamina_scale[ai_difficulty])
+		return
+	for actor in get_players():
+		if actor.is_ai and actor.ai_brain != null: actor.ai_brain.ai_difficulty = _seat_level(actor.get_actor_id())
+	for actor in get_players():
+		actor.stamina.penalty_scale = float(stamina_scale[clampi(ai_level_for(actor) if actor.is_ai else assist_level(), 0, 2)])
+
+## The level a seat's AI plays with the split on (see _apply_ai_levels).
+func _seat_level(actor_id: int) -> int:
+	if open_play_active:
+		var entry: Variant = _lineup_actor(lineup, actor_id)
+		if entry is Dictionary and (entry as Dictionary).has("level"): return clampi(int(entry.level), 0, 2)
+		return ai_difficulty
+	var pin: Variant = RuntimePolicy.setting_override("gameplay.ai_level_%d" % actor_id)
+	if typeof(pin) == TYPE_INT: return clampi(int(pin), 0, 2)
+	return ai_difficulty
+
+## The AI skill split is on (gameplay.ai_skill_per_player, cached).
+func ai_skill_split() -> bool:
+	return _ai_split
+
+## The level an AI actor plays at: ai_difficulty with the split off (today); with it on, the
+## AI's own brain level. Non-AI actors get ai_difficulty (their help is assist_level()).
+func ai_level_for(actor) -> int:
+	if not _ai_split or actor == null or not actor.is_ai or actor.ai_brain == null: return ai_difficulty
+	return clampi(int(actor.ai_brain.ai_difficulty), 0, 2)
+
+## Your own timing help (0 wide = Easy, 1 normal, 2 tight): ai_difficulty with the split off
+## (today); with it on, gameplay.assist_level - 1, or ai_difficulty when that is 0 (follow).
+func assist_level() -> int:
+	if not _ai_split or _assist_setting <= 0: return ai_difficulty
+	return clampi(_assist_setting - 1, 0, 2)
+
+## s3-result's match statistics node, when that file exists (written in a later wave).
+func _start_match_stats() -> void:
+	if get_node_or_null("MatchStats") != null or not ResourceLoader.exists(MATCH_STATS_PATH): return
+	var script: Variant = load(MATCH_STATS_PATH)
+	if not script is GDScript: return
+	var node: Variant = (script as GDScript).new()
+	if not node is Node: return
+	node.name = "MatchStats"
+	add_child(node)
+	if node.has_method("setup"): node.setup(self)
 
 func _setup_camera_rig() -> void :
 	camera_rig = CameraRigScript.new()
@@ -1077,12 +1166,15 @@ func _perform_player_swing(charge_ratio: float) -> void :
 		human_shot_chosen.emit({"touch": bool(choice.touch), "name": str(choice.name), "zone": choice.zone, "hold_s": hold_seconds,
 			"flick": _last_flick_dir(), "target": choice.target})
 	var swing_ok: bool = human != null and human.request_swing(charge_ratio)
-	if swing_ok and mobile_controls != null and mobile_controls.has_method("show_timing_word"):
+	if swing_ok:
 		# Your release against the ring cue, shown at once (the same read the mishit score uses).
+		# A pure read: computing it without the phone controls changes nothing.
 		var tune = preload("res://scripts/gameplay_tuning.gd")
 		var read: Dictionary = preload("res://scripts/shot_execution_error.gd").timing_read(human.release_error, 99.0 if rally_hold.touch else tune.TIMING_GOOD_EARLY,
-			float(tune.TIMING_GOOD_LATE[clampi(ai_difficulty, 0, 2)]), tune.TIMING_OPENING_SCALE if not ball.both_bounces_complete else 1.0)
-		if tune.MISHIT_ON: mobile_controls.show_timing_word(str(read.word))
+			float(tune.TIMING_GOOD_LATE[clampi(assist_level(), 0, 2)]), tune.TIMING_OPENING_SCALE if not ball.both_bounces_complete else 1.0)
+		if tune.MISHIT_ON:
+			if mobile_controls != null and mobile_controls.has_method("show_timing_word"): mobile_controls.show_timing_word(str(read.word))
+			human_timing_read.emit(str(read.word))
 	if not restore_choice.is_empty():
 		selected_shot_intent = restore_choice[0]; selected_spin_mode = restore_choice[1]
 	if not swing_ok:
@@ -1097,7 +1189,7 @@ func _perform_player_swing(charge_ratio: float) -> void :
 		scoreboard_ui.set_state_text("Swing queued · %s" % prepared.display_name)
 
 func commit_execution_settings(actor) -> void:
-	var difficulty: int = clampi(int(Settings.get_value("gameplay.difficulty", 0)), 0, 2)
+	var difficulty: int = clampi(int(Settings.get_value("gameplay.difficulty", 0)), 0, 2) if not _ai_split else ai_level_for(actor)
 	_execution_commits[actor.get_actor_id()] = {"flight_id": ball.flight_id,
 		"perfect": int(Settings.get_value("gameplay.execution_accuracy", 1)) == 0,
 		"skill_scale": [1.25, 1.0, 0.75][difficulty] if actor.is_ai else 1.0,
@@ -1120,7 +1212,7 @@ func apply_contact_execution(actor, launch: Dictionary, charge: float, timing_er
 			# The AI's release error: one draw per ball, wider when the ball is hard to time.
 			var hard: float = float(quality.carry(actor, ball, point_ending.seconds_since_contact()).carry)
 			var rolls: Vector2 = _miss_rolls(actor)
-			var late: float = float(sq.AI_TIMING_SIGMA[clampi(ai_difficulty, 0, 2)]) * (1.0 + hard) * -log(maxf(1.0 - rolls.x, 0.0001))
+			var late: float = float(sq.AI_TIMING_SIGMA[clampi(ai_level_for(actor), 0, 2)]) * (1.0 + hard) * -log(maxf(1.0 - rolls.x, 0.0001))
 			read = model.timing_read(-late, sq.AI_TIMING_GOOD, sq.AI_TIMING_GOOD, widen)
 			if rolls.y >= 0.6 and str(read.word) == "LATE": read.word = "EARLY"; read.dir = 1.0
 			context["timing_error_seconds"] = -late
@@ -1129,7 +1221,7 @@ func apply_contact_execution(actor, launch: Dictionary, charge: float, timing_er
 			# A touch shot (tap or flick) may be released as early as you like: the swing waits for
 			# the ball, so only a late tap is a mishit. Dinks must be easy to produce.
 			var soft_shot: bool = str(launch.get("tactic", launch.get("shot_type", ""))) in sq.DINK_TACTICS
-			read = model.timing_read(release, 99.0 if soft_shot else sq.TIMING_GOOD_EARLY, float(sq.TIMING_GOOD_LATE[clampi(ai_difficulty, 0, 2)]), widen)
+			read = model.timing_read(release, 99.0 if soft_shot else sq.TIMING_GOOD_EARLY, float(sq.TIMING_GOOD_LATE[clampi(assist_level(), 0, 2)]), widen)
 			context["timing_error_seconds"] = release if is_finite(release) else 0.0
 		context["timing"] = read.part
 		context["timing_dir"] = read.dir
@@ -1193,7 +1285,7 @@ func apply_contact_execution(actor, launch: Dictionary, charge: float, timing_er
 	# Dink fit: a soft shot to the kitchen crosses the net by the hitter's margin (dink_solver.gd).
 	var soft_fit: bool = false
 	if tuning.DINK_FIT_ON and not serve and not peripheral and str(launch.get("tactic", launch.get("shot_type", ""))) in tuning.DINK_TACTICS:
-		var margin: float = float(tuning.DINK_MARGIN_AI[clampi(ai_difficulty, 0, 2)])
+		var margin: float = float(tuning.DINK_MARGIN_AI[clampi(ai_level_for(actor), 0, 2)])
 		if not actor.is_ai: margin = tuning.DINK_MARGIN_PERFECT if timing_word == "PERFECT" else (tuning.DINK_MARGIN_GOOD if timing_word in ["GOOD", ""] else tuning.DINK_MARGIN_OFF)
 		var fitted: Vector3 = preload("res://scripts/dink_solver.gd").fit(ball.global_position, intended_velocity, intended_omega, margin)
 		soft_fit = not fitted.is_equal_approx(intended_velocity)
@@ -1274,7 +1366,7 @@ var _loose_rngs: Dictionary = {}
 var _loose_rolls: Dictionary = {}
 func _ai_loose_roll(actor) -> float:
 	if not actor.is_ai: return 0.0
-	var spread: float = float(preload("res://scripts/gameplay_tuning.gd").AI_LOOSE_SPREAD[clampi(ai_difficulty, 0, 2)])
+	var spread: float = float(preload("res://scripts/gameplay_tuning.gd").AI_LOOSE_SPREAD[clampi(ai_level_for(actor), 0, 2)])
 	if preload("res://scripts/gameplay_tuning.gd").DINK_FIT_ON and preload("res://scripts/gameplay_tuning.gd").MISHIT_ON: spread = 0.0   # floats come from timing and footing
 	if spread <= 0.0: return 0.0
 	var id: int = actor.get_actor_id()
@@ -1586,6 +1678,7 @@ func _on_rally_ended(winner: int, reason: String, detail: String) -> void :
 	ending["human_touched"] = point_ending.human_team_touched
 	PerfMonitor.note("point_ending", ending)
 	last_point_ending = ending
+	point_finished.emit(ending)
 	point_ending.reset()
 	var tuning = preload("res://scripts/gameplay_tuning.gd")
 	if tuning.LONG_RALLY_REFILL_ON and int(ending.shots) >= tuning.LONG_RALLY:
@@ -1788,6 +1881,8 @@ static func _valid_lineup(l: Variant) -> bool:
 		if not entry.get("name", null) is String or str(entry.name).strip_edges().is_empty(): return false
 		if not looks.has(str(entry.get("look", ""))): return false
 		if not entry.get("style", null) is int or styles.valid_id(entry.style) != int(entry.style): return false
+		if (entry as Dictionary).has("level") and not (entry.level is int and int(entry.level) >= 0 and int(entry.level) <= 2): return false
+	if (l as Dictionary).has("rated") and not l.rated is bool: return false
 	return true
 
 func _lineup_name(actor_id: int) -> String:
@@ -1801,8 +1896,13 @@ func apply_lineup(l: Dictionary) -> bool:
 	for actor_id in LINEUP_SEATS:
 		var actor = get_player_by_actor_id(actor_id)
 		if actor == null or actor.ai_brain == null: return false
+	# Rec / Rated court rules first, so every setting read below sees them.
+	rated_match = bool(l.get("rated", false))
+	CourtMode.apply(rated_match)
 	lineup = l.duplicate(true)
 	open_play_active = true
+	_apply_ai_levels()   # split on: the lineup's levels; off: every brain back to ai_difficulty (today's values)
+	if hud != null and hud.has_method("set_rated_tag"): hud.set_rated_tag(rated_match)
 	var names: Dictionary = {}
 	for actor_id in LINEUP_SEATS:
 		var entry: Dictionary = _lineup_actor(lineup, actor_id)
@@ -2124,7 +2224,7 @@ var _editor_previous_camera_mode: int = 0
 
 
 func compute_shot_velocity(ball_pos: Vector3, charge_ratio: float, player_num: int, shot_type: String) -> Vector3:
-	return shot_physics.compute_shot_velocity(ball_pos, charge_ratio, player_num, shot_type, ai_difficulty)
+	return shot_physics.compute_shot_velocity(ball_pos, charge_ratio, player_num, shot_type, ai_level_for(player_right) if player_num != 0 else ai_difficulty)
 
 func solve_ai_launch(ball_pos: Vector3, charge: float, posture: int, paddle_pos: Vector3,
 		paddle_velocity: Vector3, transfer: float, actor = null) -> Dictionary:
@@ -2181,6 +2281,7 @@ func _on_drop_test_complete() -> void :
 	pass
 
 func _exit_tree() -> void :
+	CourtMode.clear()   # a Rated court's overrides never outlive its match
 
 
 
@@ -2236,7 +2337,7 @@ func _toggle_sound_panel() -> void :
 		_resume_tool_gameplay()
 		scoreboard_ui.show_all_hud()
 		scoreboard_ui.set_debug_visuals_active(debug_visuals_visible)
-		if ai_difficulty == 0:
+		if assist_level() == 0:
 			reaction_button.enter_idle()
 
 func _suspend_tool_gameplay() -> void :

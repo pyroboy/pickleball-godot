@@ -8,6 +8,10 @@ extends SceneTree
 ##   (it starts itself again with --pin-settings --set=... as a child process)
 
 const KEYS := ["gameplay.aim_speed", "gameplay.match_format"]
+## Stage 3 (s3-match-core): new keys, session overrides and the disabled-row note.
+const S3_ROW_KEYS := ["gameplay.aim_speed", "gameplay.match_format", "gameplay.assist_level"]
+const S3_BOOL_KEYS := ["gameplay.ai_skill_per_player", "gameplay.touch_stamp_fix", "interface.court_home"]
+const S3_OVERRIDE_KEY := "gameplay.aim_speed"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
 const TEST_ROOT := "user://swarm_test/s2-settings-probe/"
 const CHILD_ARG := "--settings-keys-child"
@@ -55,6 +59,7 @@ func _tick(delta: float) -> void:
 	match _step:
 		0:
 			_value_checks()
+			_s3_value_checks()
 			_child_run()
 			_step = 1
 		1:
@@ -72,20 +77,55 @@ func _tick(delta: float) -> void:
 			_step = 4
 		4:
 			# Each new row scrolled into view, then measured.
-			if _key_i < KEYS.size():
+			if _key_i < S3_ROW_KEYS.size():
 				var gameplay: ScrollContainer = _panel._tabs.get_node("Gameplay")
-				var opt: Control = gameplay.find_child(KEYS[_key_i].replace(".", "_"), true, false)
+				var opt: Control = gameplay.find_child(S3_ROW_KEYS[_key_i].replace(".", "_"), true, false)
 				if opt != null: gameplay.ensure_control_visible(opt)
 				_step = 5; _wait = 0.15
 			else:
-				_panel.queue_free(); _panel = null
-				_size_i += 1
-				_step = 1 if _size_i < SIZES.size() else 6
-				_wait = 0.1
+				_step = 10
 		5:
-			_row_check(_tag(), KEYS[_key_i])
+			_row_check(_tag(), S3_ROW_KEYS[_key_i])
 			_key_i += 1
 			_step = 4
+		10:
+			# The Beta debug tab's three test switches.
+			_panel._tabs.current_tab = _panel._tabs.get_node("Beta debug").get_index()
+			_step = 11; _wait = 0.2
+		11:
+			_beta_check(_tag())
+			# A session override (the Rated court) set while the panel is open.
+			_panel._tabs.current_tab = _panel._tabs.get_node("Gameplay").get_index()
+			_settings().set_session_override(S3_OVERRIDE_KEY, 2)
+			_step = 16; _wait = 0.2
+		16:
+			_scroll_to_note()
+			_step = 12; _wait = 0.2
+		12:
+			_override_row_check(_tag(), true, 2)
+			_settings().clear_session_override(S3_OVERRIDE_KEY)
+			_step = 13; _wait = 0.1
+		13:
+			_override_row_check(_tag(), false, 0)
+			_panel.queue_free(); _panel = null
+			# A panel built while the override is already in effect.
+			_settings().set_session_override(S3_OVERRIDE_KEY, 1)
+			_panel = load("res://scripts/ui/settings_panel.gd").new()
+			root.add_child(_panel)
+			_step = 14; _wait = 0.3
+		14:
+			_panel._tabs.current_tab = _panel._tabs.get_node("Gameplay").get_index()
+			_step = 17; _wait = 0.2
+		17:
+			_scroll_to_note()
+			_step = 15; _wait = 0.2
+		15:
+			_override_row_check(_tag() + " (built with override)", true, 1)
+			_settings().clear_session_overrides()
+			_panel.queue_free(); _panel = null
+			_size_i += 1
+			_step = 1 if _size_i < SIZES.size() else 6
+			_wait = 0.1
 		6:
 			_check(_settings_mtime() == _mtime, "user://settings.cfg not written by this test (mtime %d)" % _mtime)
 			_cleanup()
@@ -141,6 +181,10 @@ func _child_tick() -> void:
 			if s._pinned():
 				s.set_value("gameplay.aim_speed", 2)
 				_check(s.get_value("gameplay.aim_speed") == 1, "pinned value wins over a change made during the run")
+				s.set_session_override("gameplay.aim_speed", 2)
+				_check(s.get_value("gameplay.aim_speed") == 2, "a session override wins over a --set pin")
+				s.clear_session_override("gameplay.aim_speed")
+				_check(s.get_value("gameplay.aim_speed") == 1, "clearing it returns to the pin")
 			_step = 1; _wait = 0.2
 		1:
 			_check(_settings_mtime() == _mtime, "no save after set_value under --pin-settings")
@@ -199,7 +243,7 @@ func _row_check(tag: String, key: String) -> void:
 	var opt: OptionButton = gameplay.find_child(key.replace(".", "_"), true, false)
 	_check(opt != null, "%s %s row exists in Settings > Gameplay" % [tag, key])
 	if opt == null: return
-	var names: Array = p.S2_WORDS.format_options if key == "gameplay.match_format" else p.S2_WORDS.aim_options
+	var names: Array = p.S2_WORDS.format_options if key == "gameplay.match_format" else (p.S3_WORDS.assist_options if key == "gameplay.assist_level" else p.S2_WORDS.aim_options)
 	var listed: Array = []
 	for i in opt.item_count: listed.append(opt.get_item_text(i))
 	_check(listed == names, "%s %s lists %s" % [tag, key, str(listed)])
@@ -211,6 +255,84 @@ func _row_check(tag: String, key: String) -> void:
 	for c in [opt] + _controls(row, "Label", []):
 		var px: int = c.get_theme_font_size("font_size")
 		_check(px * ratio >= 14.0 - 0.01, "%s %s '%s' text %.1f pt" % [tag, key, str(c.text).left(24), px * ratio])
+
+## Stage 3 keys: defaults, assist_level's four choices, bench-only level pins kept out of DEFAULTS,
+## and session overrides (in memory only; INT_CHOICES sanitised; a change emits the value in effect).
+func _s3_value_checks() -> void:
+	var s := _settings()
+	var config: ConfigFile = s.get("_config")
+	for key in S3_BOOL_KEYS:
+		_check(s.DEFAULTS.has(key) and s.DEFAULTS[key] == false, "%s in DEFAULTS as false" % key)
+	_check(s.DEFAULTS.has("gameplay.assist_level") and s.DEFAULTS["gameplay.assist_level"] == 0 and int(s.INT_CHOICES.get("gameplay.assist_level", 0)) == 4, "gameplay.assist_level in DEFAULTS as 0, 4 choices")
+	for n in 4:
+		_check(not s.DEFAULTS.has("gameplay.ai_level_%d" % n), "gameplay.ai_level_%d is not in DEFAULTS (bench pin only)" % n)
+	var had: bool = config.has_section_key("gameplay", "assist_level")
+	var saved: Variant = config.get_value("gameplay", "assist_level") if had else null
+	for bad in [4, -1, "x", 1.5, true]:
+		config.set_value("gameplay", "assist_level", bad)
+		_check(s.get_value("gameplay.assist_level") == 0, "gameplay.assist_level = %s reads 0" % var_to_str(bad))
+	for good in [0, 1, 2, 3]:
+		config.set_value("gameplay", "assist_level", good)
+		_check(s.get_value("gameplay.assist_level") == good, "gameplay.assist_level = %d reads %d" % [good, good])
+	config.erase_section_key("gameplay", "assist_level")
+	if had: config.set_value("gameplay", "assist_level", saved)
+	var seen: Array = []
+	var cb := func(k: String, v: Variant) -> void: seen.append([k, v])
+	s.settings_changed.connect(cb)
+	var before: Variant = s.get_value("gameplay.match_format")
+	s.set_session_override("gameplay.match_format", 2)
+	_check(s.get_value("gameplay.match_format") == 2 and s.has_session_override("gameplay.match_format") and s.session_override("gameplay.match_format") == 2, "override wins in get_value")
+	_check(seen.size() == 1 and seen[0] == ["gameplay.match_format", 2], "set_session_override emits settings_changed(key, 2)")
+	s.set_session_override("gameplay.match_format", 7)
+	_check(s.get_value("gameplay.match_format") == 0, "an out-of-range override is sanitised (reads 0)")
+	_check(not config.has_section_key("gameplay", "match_format") or config.get_value("gameplay", "match_format") != 7, "an override never enters the ConfigFile")
+	s.clear_session_override("gameplay.match_format")
+	_check(s.get_value("gameplay.match_format") == before and not s.has_session_override("gameplay.match_format") and s.session_override("gameplay.match_format") == null, "clear_session_override restores the value")
+	_check(seen.size() == 3 and seen[2][1] == before, "clearing emits the restored value")
+	s.clear_session_override("gameplay.match_format")
+	_check(seen.size() == 3, "clearing a key with no override emits nothing")
+	s.settings_changed.disconnect(cb)
+
+func _beta_check(tag: String) -> void:
+	var beta: ScrollContainer = _panel._tabs.get_node("Beta debug")
+	var ratio := _ratio()
+	var labels: Array = [_panel.S3_WORDS.split_label, _panel.S3_WORDS.touch_label, _panel.S3_WORDS.court_home_label]
+	for i in S3_BOOL_KEYS.size():
+		var key: String = S3_BOOL_KEYS[i]
+		var cb: CheckButton = beta.find_child(key.replace(".", "_"), true, false)
+		_check(cb != null, "%s Beta debug has %s" % [tag, key])
+		if cb == null: continue
+		var row: Control = cb.get_parent()
+		var lbl: Label = row.get_child(0)
+		_check(lbl.text == labels[i], "%s %s labelled '%s'" % [tag, key, lbl.text])
+		_check(not cb.button_pressed, "%s %s shows off" % [tag, key])
+		_check(lbl.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s %s label %.1f pt" % [tag, key, lbl.get_theme_font_size("font_size") * ratio])
+	var note: Label = beta.find_child("S3SwitchNote", true, false)
+	_check(note != null and note.text == _panel.S3_WORDS.switch_note and note.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s switch note present, >= 14 pt" % tag)
+	var gameplay: ScrollContainer = _panel._tabs.get_node("Gameplay")
+	var an: Label = gameplay.find_child("S3AssistNote", true, false)
+	_check(an != null and an.text == _panel.S3_WORDS.assist_note and an.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s timing help note present, >= 14 pt" % tag)
+
+func _scroll_to_note() -> void:
+	var gameplay: ScrollContainer = _panel._tabs.get_node("Gameplay")
+	var note: Control = gameplay.find_child("OverrideNote_" + S3_OVERRIDE_KEY.replace(".", "_"), true, false)
+	gameplay.ensure_control_visible(note if note != null else gameplay.find_child(S3_OVERRIDE_KEY.replace(".", "_"), true, false))
+
+func _override_row_check(tag: String, on: bool, value: int) -> void:
+	var gameplay: ScrollContainer = _panel._tabs.get_node("Gameplay")
+	var opt: OptionButton = gameplay.find_child(S3_OVERRIDE_KEY.replace(".", "_"), true, false)
+	var note: Label = gameplay.find_child("OverrideNote_" + S3_OVERRIDE_KEY.replace(".", "_"), true, false)
+	var ratio := _ratio()
+	_check(opt != null and opt.selected == value, "%s override %s: row shows %d (got %d)" % [tag, "on" if on else "off", value, opt.selected if opt != null else -1])
+	_check(opt != null and opt.disabled == on, "%s override %s: row %s" % [tag, "on" if on else "off", "disabled" if on else "enabled"])
+	if on:
+		_check(note != null and note.is_visible_in_tree() and note.text == _panel.S3_WORDS.override_note and note.text == "Set by the Rated court", "%s note 'Set by the Rated court' shown" % tag)
+		if note != null:
+			_check(note.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s note %.1f pt" % [tag, note.get_theme_font_size("font_size") * ratio])
+			var view: Rect2 = _panel._panel.get_viewport().get_visible_rect()
+			_check(view.encloses(note.get_global_rect()) and gameplay.get_global_rect().grow(1).encloses(note.get_global_rect()), "%s note inside the viewport and scroller (note %s, scroller %s)" % [tag, note.get_global_rect(), gameplay.get_global_rect()])
+	else:
+		_check(note == null or not note.visible, "%s note hidden once the override is cleared" % tag)
 
 func _cleanup() -> void:
 	var dir := ProjectSettings.globalize_path(TEST_ROOT)

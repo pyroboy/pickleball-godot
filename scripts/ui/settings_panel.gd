@@ -18,7 +18,22 @@ const S2_WORDS := {
 	"aim_options": ["Casual (slow motion)", "Real speed", "Short window (0.3 s)"],
 	"note": "The rally aim window below applies to Casual only. A new game format starts with the next game.",
 }
+## Stage 3 words: your timing help, the test switches, and the note on a row the Rated court sets.
+const S3_WORDS := {
+	"assist_label": "Your timing help",
+	"assist_options": ["Follow AI difficulty", "Wide (Easy)", "Normal (Medium)", "Tight (Hard)"],
+	"assist_note": "How early or late your release may be and still count as good. It applies when AI skill per player is on; otherwise AI Difficulty sets it.",
+	"split_label": "AI skill per player (test)",
+	"touch_label": "Point stamp after a touch (test)",
+	"court_home_label": "Court board as home (test)",
+	"switch_note": "Test switches. AI skill per player: each AI plays its own level, and your timing help is set above. Point stamp after a touch: a paddle touch that is not a shot names its player in the point stamp. Court board as home: the open play board opens instead of the menu.",
+	"override_note": "Set by the Rated court",
+}
 var _vbox: VBoxContainer
+## Every setting row by key: {"row": the row node, "control": its input}. Used to show a
+## session override (the Rated court) as a disabled row with a note.
+var _rows: Dictionary = {}
+var _override_notes: Dictionary = {}
 var _portrait_note: Label
 var _panel: Panel
 var _closing: = false
@@ -35,6 +50,7 @@ func _ready() -> void :
 func _on_setting_changed(key: String, value: Variant) -> void:
 	if key == "video.camera_mode":
 		_fit_panel()
+	if _rows.has(key) and (Settings.has_session_override(key) or _override_notes.has(key)): _show_override(key, value)
 	if not _focus_controls.has(key):
 		return
 	var control: Control = _focus_controls[key]
@@ -221,6 +237,14 @@ func _build_gameplay_tab() -> ScrollContainer:
 	_option_row(v, "AI Difficulty", "gameplay.difficulty", 
 		["Easy", "Medium", "Hard"])
 	_option_row(v, S2_WORDS.format_label, "gameplay.match_format", S2_WORDS.format_options)
+	_option_row(v, S3_WORDS.assist_label, "gameplay.assist_level", S3_WORDS.assist_options)
+	var assist_note := Label.new()
+	assist_note.name = "S3AssistNote"
+	assist_note.text = S3_WORDS.assist_note
+	assist_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	assist_note.add_theme_font_size_override("font_size", 16)
+	assist_note.add_theme_color_override("font_color", UiTheme.MUTED)
+	v.add_child(assist_note)
 	var style_options: Array = preload("res://scripts/ai_playing_styles.gd").NAMES
 	_option_row(v, "Your shot trait", "gameplay.player_trait", preload("res://scripts/player_traits.gd").PLAYER_OPTIONS)
 	_option_row(v, "Partner style (doubles)", "gameplay.ai_style_partner", style_options)
@@ -300,6 +324,16 @@ func _build_beta_debug_tab() -> ScrollContainer:
 	scroll.add_child(v)
 	_checkbox_row(v, "Show reach rings", "beta_debug.reach_rings")
 	_checkbox_row(v, "Show preparation blocks", "beta_debug.preparation_blocks")
+	_checkbox_row(v, S3_WORDS.split_label, "gameplay.ai_skill_per_player")
+	_checkbox_row(v, S3_WORDS.touch_label, "gameplay.touch_stamp_fix")
+	_checkbox_row(v, S3_WORDS.court_home_label, "interface.court_home")
+	var switch_note := Label.new()
+	switch_note.name = "S3SwitchNote"
+	switch_note.text = S3_WORDS.switch_note
+	switch_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	switch_note.add_theme_font_size_override("font_size", 16)
+	switch_note.add_theme_color_override("font_color", UiTheme.MUTED)
+	v.add_child(switch_note)
 	var note: = Label.new()
 	note.text = "BLUE PLAYER REACH\n\nInner cyan ring: normal reach guide.\nOuter ring: wider and extended reach guide.\n\nThe outer ring glows amber when a valid longer contact is planned. A bright arc points toward that contact.\n\nThese are ground guides. Ball height, angle, bounce rules and swing timing still determine the hit.\n\nPREPARATION BLOCKS\n\nEight colored outer blocks suggest low, mid, high or overhead preparation while Hit is held. Gray zones show the existing preparation areas.\n\nThe low display reaches the floor, but actual paddle/floor clearance is unchanged. These blocks never grant extra reach or hit permission."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -396,6 +430,8 @@ func _slider_row(parent: Node, label_text: String, key: String, vmin: float, vma
 		if on_change.is_valid():
 			on_change.call(key, v)
 	)
+	_rows[key] = {"row": row, "control": slider, "value_label": value_lbl, "step": step}
+	if Settings.has_session_override(key): _show_override(key, Settings.get_value(key))
 
 func _format_slider_value(v: float, step: float, key: String = "") -> String:
 	if key == "video.focus_dim":
@@ -429,6 +465,8 @@ func _checkbox_row(parent: Node, label_text: String, key: String) -> void :
 		Settings.set_value(key, on)
 	)
 	row.add_child(cb)
+	_rows[key] = {"row": row, "control": cb}
+	if Settings.has_session_override(key): _show_override(key, Settings.get_value(key))
 
 func _option_row(parent: Node, label_text: String, key: String, options: Array) -> void :
 	var row: HBoxContainer = HBoxContainer.new()
@@ -456,6 +494,37 @@ func _option_row(parent: Node, label_text: String, key: String, options: Array) 
 	row.add_child(opt)
 	_style_option_popup(opt.get_popup())
 	if key == "video.focus_arc_style": _focus_controls[key] = opt
+	_rows[key] = {"row": row, "control": opt}
+	if Settings.has_session_override(key): _show_override(key, Settings.get_value(key))
+
+## A row whose key has a session override shows the value in effect, is disabled and carries
+## S3_WORDS.override_note under it; once the override is cleared it is editable again.
+func _show_override(key: String, value: Variant) -> void:
+	var entry: Dictionary = _rows[key]
+	var on: bool = Settings.has_session_override(key)
+	var control: Control = entry.control
+	if control is HSlider:
+		control.set_value_no_signal(float(value))
+		control.editable = not on
+		entry.value_label.text = _format_slider_value(control.value, entry.step, key)
+	elif control is CheckButton:
+		control.set_pressed_no_signal(bool(value))
+		control.disabled = on
+	elif control is OptionButton:
+		control.select(clampi(int(value), 0, control.item_count - 1))
+		control.disabled = on
+	var note: Label = _override_notes.get(key, null)
+	if on and note == null:
+		note = Label.new()
+		note.name = "OverrideNote_" + key.replace(".", "_")
+		note.text = S3_WORDS.override_note
+		note.add_theme_font_size_override("font_size", 16)
+		note.add_theme_color_override("font_color", UiTheme.GOLD)
+		note.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		entry.row.add_sibling(note)
+		_override_notes[key] = note
+		if is_inside_tree(): call_deferred("_fit_panel")   # the 14 pt floor and scale for the new note
+	if note != null: note.visible = on
 
 
 
