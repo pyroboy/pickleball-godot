@@ -702,7 +702,9 @@ func _serve_side_text(game: Node) -> String:
 		var ds = game.doubles_state
 		var court: int = int(ds.service_context().get("serving_court", -1))
 		return "" if court < 0 else ("RIGHT" if court == ds.RIGHT else "LEFT")
-	var points: int = int(game.get("score_left")) if _server == 0 else int(game.get("score_right"))
+	var raw = game.get("score_left") if _server == 0 else game.get("score_right")
+	if raw == null: return ""   # the title's prewarm builds a HUD with no match behind it
+	var points: int = int(raw)
 	return "RIGHT" if points % 2 == 0 else "LEFT"
 
 func set_spin_selection(mode: String, locked_mode: String = "", intent: String = "AUTO", locked_intent: String = "") -> void :

@@ -34,12 +34,17 @@ const TIP_LOCAL := Vector3(0, PaddleSize.LENGTH, 0)
 
 # Points read per evaluation (indices).
 enum { R_HAND, L_HAND, R_ELBOW, L_ELBOW, R_KNEE, L_KNEE, R_FOOT, L_FOOT, HIPS, TORSO, HEAD, PADDLE,
-	TIP, R_ANKLE, L_ANKLE, R_THIGH, L_THIGH, GRIP, R_SHOULDER, L_SHOULDER, R_WRIST, L_WRIST, EDGE_A, EDGE_B, R_TOE, L_TOE, NPTS }
+	TIP, R_ANKLE, L_ANKLE, R_THIGH, L_THIGH, GRIP, R_SHOULDER, L_SHOULDER, R_WRIST, L_WRIST, EDGE_A, EDGE_B, R_TOE, L_TOE, HEAD_AIM, NPTS }
 const HANDLES := {"right_hand": R_HAND, "left_hand": L_HAND, "right_elbow": R_ELBOW, "left_elbow": L_ELBOW,
 	"right_knee": R_KNEE, "left_knee": L_KNEE, "right_foot": R_FOOT, "left_foot": L_FOOT, "hips": HIPS,
 	"torso": TORSO, "chest": TORSO, "head": HEAD, "paddle": PADDLE, "paddle_tip": TIP,
 	"right_shoulder": R_SHOULDER, "left_shoulder": L_SHOULDER, "right_hip": R_THIGH, "left_hip": L_THIGH,
-	"paddle_edge_a": EDGE_A, "paddle_edge_b": EDGE_B, "right_toe": R_TOE, "left_toe": L_TOE}
+	"paddle_edge_a": EDGE_A, "paddle_edge_b": EDGE_B, "right_toe": R_TOE, "left_toe": L_TOE, "head_aim": HEAD_AIM}
+## Head aim handle: a point this far in front of the face; dragging it turns the head (head yaw
+## and pitch only) so the face points at the drag.
+const HEAD_AIM_M := 0.32
+## Guide arrows (drawn only): how long they are, in metres.
+const GUIDE_M := 0.17
 ## Toe handles turn that foot around its ankle (foot yaw only; the ankle stays pinned).
 const TOE_LOCAL := Vector3(0, -0.015, -0.34)   # ahead of the toes, clear of the foot ring (the foot points along its pivot's -Z)
 ## Rotate handles (6c step 4): shoulders turn the upper body only (torso yaw / pitch / roll; hips and
@@ -161,6 +166,147 @@ func _read() -> PackedVector3Array:
 	out[EDGE_B] = pt * EDGE_B_LOCAL
 	out[R_TOE] = p.right_leg_node.foot_pivot.global_transform * TOE_LOCAL
 	out[L_TOE] = p.left_leg_node.foot_pivot.global_transform * TOE_LOCAL
+	var head_node: Node3D = p.body_pivot.get_node("TorsoMesh/HeadMesh")
+	out[HEAD_AIM] = out[HEAD] + head_node.global_transform.basis.orthonormalized() * p._get_forward_axis() * HEAD_AIM_M
+	return out
+
+## Which face of the paddle points at the net, and is it the forehand or the backhand face?
+## {from, to, label, palm_dot, palm, ...}: an arrow from the middle of the paddle head along the
+## face that points toward the net. FOREHAND = the palm of the paddle hand is behind that face
+## (palm and face point the same way); BACKHAND = the back of the hand is. "" without a hand model.
+const FACE_ARROW_M := 0.22
+func paddle_face(player) -> Dictionary:
+	if player == null or not is_instance_valid(player) or player.paddle_node == null: return {}
+	var pt: Transform3D = player.paddle_node.global_transform
+	var normal: Vector3 = pt.basis.z.normalized()
+	if normal.dot(player._get_forward_axis()) < 0.0: normal = -normal
+	var head_node: Node3D = player.paddle_node.get_node_or_null("Head")
+	var from: Vector3 = head_node.global_position if head_node != null else pt * Vector3(0, PaddleSize.HEAD_CENTER_Y, 0)
+	var arm = player.right_arm_node
+	if player.left_arm_node != null and player.left_arm_node.anatomical_wrist_world.distance_to(pt.origin) < arm.anatomical_wrist_world.distance_to(pt.origin): arm = player.left_arm_node
+	# The palm's direction comes from the hand model as the pose's grip holds it (main grip and
+	# in-hand rotation included). Probed on the stroke poses (2026-11-26): 9 of 10 agree with one
+	# physical face being the palm's, so the reading is steady. Reading it from the joints alone
+	# (handle x forearm) flipped from pose to pose: this rig has no forearm roll.
+	var label: String = ""
+	var palm_dot: float = 0.0
+	var palm: Vector3 = Vector3.ZERO
+	var hand = arm.get("articulated_hand")
+	var mesh = arm.get("hand_mesh")
+	if hand != null and mesh != null and hand.get("palm_normal") != null:
+		palm = (mesh.global_basis * Vector3(hand.palm_normal)).normalized()
+		palm_dot = palm.dot(normal)
+		label = "FOREHAND" if palm_dot >= 0.0 else "BACKHAND"
+	# Both faces, each with its own arrow: the forehand face is the one the palm is behind.
+	var forehand_dir: Vector3 = normal if palm_dot >= 0.0 else -normal
+	return {"forehand_to": from + forehand_dir * FACE_ARROW_M, "backhand_to": from - forehand_dir * FACE_ARROW_M, "known": label != "",
+		"from": from, "to": from + normal * FACE_ARROW_M, "label": label, "palm_dot": palm_dot, "palm": palm, "wrist": arm.anatomical_wrist_world,
+		"to_net": normal.dot(player._get_forward_axis()), "face": "A" if pt.basis.z.dot(normal) > 0.0 else "B", "side": "right" if arm == player.right_arm_node else "left"}
+
+## Is each joint in a natural range? id -> [level, text]: level 0 fine (green), 1 close to a limit
+## (amber), 2 past it (red). The limits are the pose checker's own (the Relax rules): knee bend,
+## elbow bend and elbow height, wrist bend and wrist-to-paddle angle, trunk lean, wind-up coil.
+## Ids match guide_arrows(). `pose_key` / `at_stage` say which rules apply (a held pose and a
+## body stance are not judged on swing rules).
+func joint_checks(player, pose_key: String, at_stage: int, is_stroke: bool, family: int = -1) -> Dictionary:
+	if player == null or not is_instance_valid(player): return {}
+	var keep = _player
+	var keep_pop: Dictionary = _pop
+	_player = player; _pop = {}
+	var p := _read()
+	var m: Dictionary = _rule_metrics(p)
+	_player = keep; _pop = keep_pop
+	var swung: bool = is_stroke and not (pose_key in HOLDS)
+	var overhead: bool = pose_key in OVERHEADS
+	var out: Dictionary = {}
+	var grade := func(value: float, amber: float, red: float, low_is_bad: bool) -> int:
+		if low_is_bad: return 2 if value < red else (1 if value < amber else 0)
+		return 2 if value > red else (1 if value > amber else 0)
+	for side in ["right", "left"]:
+		var bend: float = float(m[side + "_knee_bend"])
+		var lvl: int = grade.call(bend, 25.0, 21.0, true) if swung else (1 if bend < 12.0 else 0)
+		out[side + "_knee"] = [lvl, "knee bent %.0f°" % bend + (" · too straight for a swing (25° or more)" if lvl > 0 else "")]
+	# The paddle arm (the checker's rules read the right arm).
+	var elbow: float = float(m.right_elbow_bend)
+	var up: float = float(m.elbow_above_shoulder_m)
+	var e_lvl: int = 0
+	var e_text: String = "elbow bent %.0f°" % elbow
+	if swung and not overhead:
+		e_lvl = grade.call(elbow, 18.0, 15.0, true)
+		if e_lvl > 0: e_text += " · arm too straight (18° or more)"
+		var up_lvl: int = grade.call(up, 0.02, 0.03, false)
+		if up_lvl > 0: e_text += " · elbow %.0f cm above the shoulder" % (up * 100.0)
+		e_lvl = maxi(e_lvl, up_lvl)
+	out["right_elbow"] = [e_lvl, e_text]
+	var l_bend: float = 180.0 - rad_to_deg((p[L_SHOULDER] - p[L_ELBOW]).angle_to(p[L_WRIST] - p[L_ELBOW]))
+	out["left_elbow"] = [1 if l_bend < 5.0 else 0, "elbow bent %.0f°" % l_bend + (" · locked straight" if l_bend < 5.0 else "")]
+	var flex: float = absf(float(m.wrist_flex_deg))
+	var angle: float = float(m.wrist_angle_deg)
+	var w_lvl: int = maxi(grade.call(flex, 52.0, 55.0, false), grade.call(angle, 96.0, 100.0, false)) if swung else maxi(grade.call(flex, 60.0, 75.0, false), grade.call(angle, 105.0, 120.0, false))
+	var w_text: String = "wrist bent %.0f°, paddle %.0f° from the forearm" % [flex, angle]
+	if w_lvl > 0: w_text += " · past a natural wrist (55° bend, 100° angle)"
+	out["right_wrist"] = [w_lvl, w_text]; out["left_wrist"] = [w_lvl, w_text]
+	var fwd: float = float(m.trunk_lean_fwd)
+	var side_lean: float = absf(float(m.trunk_lean_side))
+	var t_lvl: int = maxi(grade.call(fwd, 32.0, 35.0, false), grade.call(side_lean, 18.0, 20.0, false))
+	var t_text: String = "trunk leans %.0f° forward, %.0f° sideways" % [fwd, side_lean] + (" · too far (35° / 20°)" if t_lvl > 0 else "")
+	out["right_hip"] = [t_lvl, t_text]; out["left_hip"] = [t_lvl, t_text]
+	var sep: float = absf(float(m.separation))
+	var s_lvl: int = (grade.call(sep, 12.0, 10.0, true) if swung and at_stage == 0 else 0)
+	var s_text: String = "shoulders turned %.0f° from the hips" % sep + (" · a wind-up wants 12° or more of coil" if s_lvl > 0 else "")
+	out["right_shoulder"] = [s_lvl, s_text]; out["left_shoulder"] = [s_lvl, s_text]
+	# Paddle face at Contact: a forehand stroke (family 0, and overheads) should meet the ball with
+	# the palm behind the face, a backhand stroke (family 1) with the back of the hand.
+	var face: Dictionary = paddle_face(player)
+	if str(face.get("label", "")) != "":
+		var want: String = "FOREHAND" if family in [0, 3] else ("BACKHAND" if family == 1 else "")
+		if pose_key == "s70": want = "BACKHAND"   # the backhand overhead
+		var got: String = str(face.label)
+		var f_lvl: int = 1 if is_stroke and at_stage == 1 and want != "" and got != want else 0
+		var f_text: String = "%s face to the net (%s behind it)" % [got.to_lower(), "palm" if got == "FOREHAND" else "back of the hand"]
+		if f_lvl > 0: f_text += " · this is a %s stroke" % want.to_lower()
+		out["paddle"] = [f_lvl, f_text]
+	return out
+
+## Guide arrows for the pose as it stands (drawn by the studio viewport, never dragged):
+## [{id, from, to}] in world space.
+##   elbows, knees   which way the joint is bent out: from the joint, straight away from the
+##                   line shoulder-wrist / hip-ankle (where its pole pulls it)
+##   shoulders       which way the chest faces, from each shoulder
+##   hips            which way the pelvis faces, from each hip joint
+##   wrist           which way the paddle face points, from the paddle hand's wrist
+func guide_arrows(player) -> Array:
+	if player == null or not is_instance_valid(player): return []
+	var keep = _player
+	_player = player
+	var p := _read()
+	_player = keep
+	var out: Array = []
+	var bend := func(id: String, top: int, joint: int, end: int) -> void:
+		var line: Vector3 = p[end] - p[top]
+		if line.length_squared() < 1e-6: return
+		var along: float = clampf((p[joint] - p[top]).dot(line) / line.length_squared(), 0.0, 1.0)
+		var away: Vector3 = p[joint] - (p[top] + line * along)
+		if away.length() < 0.012: return   # a straight limb has no bend to show
+		out.append({"id": id, "from": p[joint], "to": p[joint] + away.normalized() * GUIDE_M})
+	bend.call("right_elbow", R_SHOULDER, R_ELBOW, R_WRIST)
+	bend.call("left_elbow", L_SHOULDER, L_ELBOW, L_WRIST)
+	bend.call("right_knee", R_THIGH, R_KNEE, R_ANKLE)
+	bend.call("left_knee", L_THIGH, L_KNEE, L_ANKLE)
+	var chest_up: Vector3 = (p[R_SHOULDER] + p[L_SHOULDER]) * 0.5 - p[HIPS]
+	var chest: Vector3 = (p[L_SHOULDER] - p[R_SHOULDER]).cross(chest_up)
+	if chest.length_squared() > 1e-8:
+		for pair in [["right_shoulder", R_SHOULDER], ["left_shoulder", L_SHOULDER]]:
+			out.append({"id": pair[0], "from": p[pair[1]], "to": p[pair[1]] + chest.normalized() * GUIDE_M})
+	var pelvis: Vector3 = (p[L_THIGH] - p[R_THIGH]).cross(Vector3.UP)
+	if pelvis.length_squared() > 1e-8:
+		for pair in [["right_hip", R_THIGH], ["left_hip", L_THIGH]]:
+			out.append({"id": pair[0], "from": p[pair[1]], "to": p[pair[1]] + pelvis.normalized() * GUIDE_M})
+	# Wrist: which way the palm faces (the hand model's palm); without one, the paddle face.
+	var pf: Dictionary = paddle_face(player)
+	if not pf.is_empty():
+		var dir: Vector3 = pf.palm if Vector3(pf.palm).length_squared() > 0.5 else (Vector3(pf.to) - Vector3(pf.from)).normalized()
+		out.append({"id": str(pf.side) + "_wrist", "from": pf.wrist, "to": Vector3(pf.wrist) + dir * GUIDE_M})
 	return out
 
 ## World points of every handle on `player` as it stands now (no evaluation): the AutoPose
@@ -272,6 +418,15 @@ func _build_params(main: String) -> Array:
 		if stage == 1 and not _paddle_free: return   # Contact paddle moves only with Gameplay edit
 		for f in _engine.POS: _p(list, f, "paddle", 0.05)
 		_p(list, "paddle_pitch_base_deg", "paddle", 10.0); _p(list, "paddle_yaw_base_deg", "paddle", 10.0)
+		# Pointing the paddle (a tip drag) needs all three turns. With pitch and yaw alone the tip
+		# could not be swung toward the forearm's line on the backhand poses: the turn it needed
+		# was the third one, so the drag stalled 30 cm short with nothing at a limit (user,
+		# 2026-11-26: "I cannot point with the paddle"). The roll's prior keeps the face from
+		# spinning when the other two can do the job.
+		# Not on a two-handed grip (both hands on the paddle): there the extra turn pulled the
+		# pinned hand 15 cm off its pin (probe on s02), so those keep pitch and yaw only.
+		var two_handed: bool = _engine != null and _engine._edit != null and _engine._edit.get("left_hand_mode") != null and int(_engine._edit.left_hand_mode) == 1
+		if handle == "paddle_tip" and not two_handed: _p(list, "paddle_roll_base_deg", "paddle", 10.0)
 	var chest := func(list: Array) -> void:
 		for f in ["torso_yaw_deg", "torso_pitch_deg", "torso_roll_deg", "spine_curve_deg"]: _p(list, f, "chest", 10.0)
 		_p(list, "shoulder_protraction_m", "chest", 0.01)
@@ -320,6 +475,8 @@ func _build_params(main: String) -> Array:
 		else: _p(out, "paddle_in_hand_rotation_deg", "paddle", 10.0)
 	elif h == "torso" or h == "chest":
 		chest.call(out); hips.call(out)
+	elif h == "head_aim":   # turn the head only: the face follows the arrow
+		_p(out, "head_yaw_deg", "head", 10.0); _p(out, "head_pitch_deg", "head", 10.0)
 	elif h == "head":
 		_p(out, "head_yaw_deg", "head", 10.0); _p(out, "head_pitch_deg", "head", 10.0)
 		if full: chest.call(out)
@@ -332,7 +489,7 @@ func _build_params(main: String) -> Array:
 		_p(out, h.trim_suffix("_foot") + "_foot_offset", "foot", 0.05, 3)
 		_p(out, h.trim_suffix("_foot") + "_knee_pole", "legs", 0.25, 3)
 		if full: hips.call(out)
-	if _look_at.is_finite() and h != "head":   # look-at: set after each move, not solved
+	if _look_at.is_finite() and h != "head" and h != "head_aim":   # look-at: set after each move, not solved
 		_p(out, "head_yaw_deg", "look", 10.0); _p(out, "head_pitch_deg", "look", 10.0)
 	return out
 
@@ -374,6 +531,7 @@ func begin(h: String, opts: Dictionary = {}) -> Dictionary:
 	_balance_on = bool(opts.get("balance", true))
 	var la = opts.get("look_at")
 	_look_at = Vector3.INF
+	if h == "head_aim": la = null   # the arrow sets the head: the automatic look at the ball stays out of this drag
 	if la is Vector3: _look_at = la
 	elif la is Array and la.size() == 3: _look_at = Vector3(float(la[0]), float(la[1]), float(la[2]))
 	_evals = 0; _eval_usec.clear(); _arm_eval_usec.clear(); _lambda = 0.01

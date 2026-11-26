@@ -10,7 +10,8 @@ const DROP_HOLD_Y: = 0.25
 # Per-style ball column (x = forehand side, y = toward the net), so each serve meets the ball
 # where real players do: Flat just in front; Topspin and Drop Drive further out front; Slice
 # and Banana a little wider (brush the outside / across); Screwball closer (brush the inside);
-# High Soft later, nearer full extension. Order: ServeStyle.Style.
+# High Soft later, nearer full extension; Backhand on the non-paddle side (negative x), about
+# 35 cm in front of the body, where the arm swinging across meets it. Order: ServeStyle.Style.
 const STYLE_COLUMNS: = [
 	COLUMN,                     # Flat
 	Vector2(0.40, 0.68),        # Topspin
@@ -19,6 +20,7 @@ const STYLE_COLUMNS: = [
 	Vector2(0.41, 0.68),        # Drop Drive
 	Vector2(0.46, 0.64),        # Banana
 	Vector2(0.36, 0.64),        # Screwball
+	Vector2(-0.16, 0.45),       # Backhand
 ]
 
 static func hold_offset(drop: bool, style: int = -1) -> Vector3:

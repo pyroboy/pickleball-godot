@@ -114,12 +114,22 @@ static func predicted_fault_time(player, ball, flight: Dictionary) -> float:
 			break
 	return fault
 
+## Who may meet the ball behind the body (poses with zone_behind): AI players with the Trickster
+## trait (player_traits.gd), while gameplay_tuning.BEHIND_CONTACT_ON. Your own player cannot yet:
+## the hold and aim tracking stop when the ball is behind you.
+static func may_contact_behind(player) -> bool:
+	if not preload("res://scripts/gameplay_tuning.gd").BEHIND_CONTACT_ON or player == null or not player.is_ai or player.ai_brain == null: return false
+	var traits = preload("res://scripts/player_traits.gd")
+	return traits.has(traits.for_ai(int(player.ai_brain.playing_style_id), int(player.get_actor_id())), traits.TRICKSTER)
+
 static func point_fits(player, def: PostureDefinition, point: Vector3, margin: float = CONTACT_MARGIN) -> bool:
 	var offset: Vector3 = point - player.global_position
 	var lateral: float = offset.dot(player._get_forehand_axis())
 	var forward: float = offset.dot(player._get_forward_axis())
 	var height: float = point.y - player.COURT_FLOOR_Y
-	if forward < 0.0 or absf(point.z) < 0.02: return false
+	# Behind the body only for a pose made for it (tweener, behind-the-back) and a player allowed to.
+	if forward < (-def.zone_behind if def.zone_behind > 0.0 and may_contact_behind(player) else 0.0) or absf(point.z) < 0.02: return false
+	if def.zone_behind > 0.0 and not may_contact_behind(player): return false
 	if point.z * player.global_position.z < 0.0: return false
 	if not ActivationZones.contains(def, lateral, height, margin): return false
 	if _authored_reach_fits(player, def, point): return true

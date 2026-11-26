@@ -139,6 +139,7 @@ func _ready() -> void :
  _play = _button("Play doubles", _start_doubles)
  _button("Play singles", start_match)
  _button("Practice", _start_practice)
+ if preload("res://scripts/runtime_policy.gd").mobile_runtime: _button("Pose Studio", _start_pose_studio)
  _controls = _button("Controls", _toggle_controls)
  _settings = _button("Settings", _open_settings)
  _status = Label.new()
@@ -381,6 +382,13 @@ func _start_practice() -> void :
  if _loading or is_instance_valid(_overlay): return
  start_match("practice")
 
+## Pose Studio from the main menu: the court loads (the studio poses its players) and the
+## studio opens over it at once; leaving the studio comes back here.
+func _start_pose_studio() -> void:
+ if _loading or is_instance_valid(_overlay): return
+ get_tree().set_meta("open_pose_studio", true)
+ start_match("singles")
+
 func _start_doubles() -> void:
  start_match("doubles")
 
@@ -490,6 +498,7 @@ func _enter_match() -> void :
 func _fail(message: String) -> void :
  if get_tree().has_meta("local_doubles"): get_tree().remove_meta("local_doubles")
  if get_tree().has_meta("open_practice"): get_tree().remove_meta("open_practice")
+ if get_tree().has_meta("open_pose_studio"): get_tree().remove_meta("open_pose_studio")
  _loading = false
  _finishing = false
  _progress.visible = false

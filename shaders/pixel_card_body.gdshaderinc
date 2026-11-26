@@ -24,6 +24,10 @@ uniform float rim_mix = 0.7;
 // this tick's corner, CUSTOM0 the same corner one tick ago, tick_blend the share of the tick
 // that has passed (the engine's physics interpolation fraction). 1 = VERTEX as it is.
 uniform float tick_blend = 1.0;
+uniform float ground_y = 0.075;                    // court surface (Ball.FLOOR_Y)
+uniform vec3 shoe_rows = vec3(8.0, 15.0, 19.0);    // atlas rows of the shoe drawings (mid, low and top view)
+uniform float shoe_sink = 0.15;                    // m of a front-view shoe drawing that would be under the court
+uniform float floor_lift = 1.0;                    // 0 = shoe cards stay where they stand (the old look)
 // Motion blur (pixel_card_rig.gd, Settings video.motion_smear; 0 = off). The two corners above
 // give each part's real motion this tick for free. For a part that moved, every card pixel
 // averages BLUR_TAPS reads of the art along the way that part came during the shutter time
@@ -52,6 +56,24 @@ void vertex() {
 	float across = length(tick_motion.xy);
 	if (across > 1e-5) tick_motion.xy *= mix(1.0, min(length(tick_motion) / across, DEPTH_STRETCH_MAX), DEPTH_STRETCH);
 	VERTEX = mix(CUSTOM0.xyz, VERTEX, tick_blend);
+	// Toes on the floor. A shoe seen from the front and from above is drawn below its ankle (the
+	// toe is nearer the camera), but the card stands upright at the ankle, so that part of it was
+	// under the court and hidden: players facing the camera had no feet (user, 2026-11-26).
+	// The whole shoe card moves toward the camera along the lines of sight, all four corners by
+	// the same share: its picture on the screen is exactly the same (no stretch at any distance;
+	// the first version moved only the corners under the court and broke the legs in close views),
+	// and the part that was `shoe_sink` under the court now sits on it, in front of the floor.
+	float atlas_row = UV.y / cell_uv.y;
+	float card_row = (VERTEX_ID % 4 < 2) ? floor(atlas_row + 0.001) : floor(atlas_row - 0.001);   // corners 0, 1 are the top edge
+	if (floor_lift > 0.5 && (card_row == shoe_rows.x || card_row == shoe_rows.y || card_row == shoe_rows.z)) {
+		float above = CAMERA_POSITION_WORLD.y - ground_y;
+		float sink = shoe_sink * smoothstep(0.2, 0.6, above);   // a camera near the floor sees the shoe from the side: nothing to lift
+		if (sink > 0.0) {
+			vec3 world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+			world = CAMERA_POSITION_WORLD + (world - CAMERA_POSITION_WORLD) * max(above / (above + sink), 0.75);
+			VERTEX = (inverse(MODEL_MATRIX) * vec4(world, 1.0)).xyz;
+		}
+	}
 }
 const float SHADE_BAND = 3.0;
 

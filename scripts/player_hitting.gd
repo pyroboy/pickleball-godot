@@ -248,7 +248,12 @@ func set_serve_charge_visual(charge_ratio: float, control_delta: float = -1.0) -
 		if current_def:
 			# The AI's committed plan (power, tactical/compact/volley rules) shapes its held Wind-up too.
 			var plan: Dictionary = _player.ai_brain.motion_context if _player.is_ai and _player.ai_brain != null else {}
-			_apply_motion_pose(Motion.held_drive_pose(current_def, clamped_ratio, context.volley, context.spin, context.near, str(plan.get("shot_intent", "AUTO")), plan))
+			# Its named shot (shot_style.gd) too: the AI's plan is fixed for the ball, so its held
+			# Wind-up can already be the style's. (Before, the held Wind-up was the pose's own and the
+			# swing then started from the style's: a jump at the start of every styled AI swing.)
+			var held_def: PostureDefinition = preload("res://scripts/shot_style.gd").styled_for(current_def, plan)
+			preload("res://scripts/shot_style.gd").count_played(held_def, -1.0)
+			_apply_motion_pose(Motion.held_drive_pose(held_def, clamped_ratio, context.volley, context.spin, context.near, str(plan.get("shot_intent", "AUTO")), plan))
 			return
 	if current_def and current_def.charge_paddle_offset.length_squared() > 0.0001:
 		var windup: PostureDefinition = SwingPath.endpoint(current_def, 0)

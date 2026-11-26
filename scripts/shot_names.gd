@@ -26,17 +26,20 @@ const NAMES := {
 	"LOB": ["LOB", Color("6ec8ff")],
 	"SMASH": ["SMASH", Color("ff5a4a")],
 	"ERNE": ["ERNE", Color("ff7ad9")],
+	"BERT": ["BERT", Color("ff7ad9")],
 	"DIVE": ["DIVE", Color("ff7ad9")],
 	"STRETCH": ["STRETCH", Color("c9b8ff")],
 	"MISHIT": ["MISHIT", Color("bbbbbb")],
 	"GROUNDSTROKE": ["GROUNDSTROKE", Color("e8f1ff")],
 }
 
+const ShotStyle := preload("res://scripts/shot_style.gd")
+
 static func display(key: String) -> String:
-	return str(NAMES[key][0]) if NAMES.has(key) else ""
+	return str(NAMES[key][0]) if NAMES.has(key) else ShotStyle.display(key)
 
 static func color(key: String) -> Color:
-	return NAMES[key][1] if NAMES.has(key) else Color.WHITE
+	return NAMES[key][1] if NAMES.has(key) else ShotStyle.color(key)
 
 ## Court zone of the hitter by distance from the net.
 const KITCHEN_DEPTH := 2.75      # kitchen line area (NVZ 2.13 m + a step)
@@ -71,6 +74,10 @@ static func classify(profile: Dictionary, velocity: Vector3, volley: bool, rally
 	if motion == "EMERGENCY_DIVE": return "DIVE"
 	if motion == "LONG_REACH": return "STRETCH"
 	if tactic == "ERNE" or motion == "ERNE": return "ERNE"
+	# The stroke's named shot (shot_style.gd), when it had one. Third shots keep their own names.
+	var style: String = str(profile.get("style", ""))
+	if style == "OVERHEAD_SMASH": return "SMASH"
+	if style != "" and ShotStyle.exists(style) and not (rally_hit == 3 and style in ["DROP_SHOT", "DRIVE", "TWOEY_DRIVE", "DRIP"]): return style
 	var speed: float = velocity.length()
 	var horizontal: float = Vector2(velocity.x, velocity.z).length()
 	var arc: float = velocity.y / maxf(horizontal, 0.01)

@@ -146,6 +146,20 @@ const WIDE_DINK_LANE := Vector2(2.2, 2.5)
 ## AI Erne as an attack: when the flight allows one (the Erne's own geometry check:
 ## a wide volley beside the post), try it with this chance per flight, by difficulty.
 const ERNE_CHANCE := [0.35, 0.55, 0.7]
+## The Bert: an Erne launched from the partner's side. The player runs along the kitchen
+## line in front of the partner and jumps outside the PARTNER's sideline to volley a ball
+## close to the net there. AI only, and only a player with the Poacher trait tries it
+## (scripts/bert_plan.gd holds the decision, match_erne_action.gd plays it).
+const BERT_ON := true
+## Longest ground run before the jump, in metres (the jump itself adds up to 1.55 m).
+const BERT_RUN_MAX := 3.2
+## The partner must be out of the play: either this deep from the net (metres) ...
+const BERT_PARTNER_BACK := 3.6
+## ... or at least this much farther from the contact point than the jumper (metres).
+const BERT_PARTNER_MARGIN := 0.0
+## The run and the jump never pass closer than this to where the partner stands (metres);
+## a path that would is not planned, and a run is dropped if the partner steps this close.
+const BERT_PARTNER_CLEAR := 0.7
 const SALT_SPECIAL := 0x6d05
 ## Pop-up attack: a kitchen ball at least POPUP_MIN_EXCESS over the tape, within
 ## POPUP_REACH m, is attacked even when the hitter is moving or not yet balanced.
@@ -223,6 +237,39 @@ const BRACE_DEPTH := 3.7
 const BRACE_REACH := 1.6           # m from an opponent to the high ball for it to count
 const BRACE_READ_AT := [0.75, 0.45, 0.1]
 const BRACE_EASY_READS := 0.5
+## Shot styles (docs/SHOT_STYLES_PLAN.md, scripts/shot_style.gd): named shots laid over the
+## contact poses. ON: the style's Wind-up / Finish plays and its name shows. SPIN: the style
+## also sets the ball's spin (topspin / slice / flat), which changes how the ball flies and bounces.
+const SHOT_STYLES_ON := true
+## Contact behind the body (poses with zone_behind: tweener 71, behind-the-back 72). First
+## attempt, AI tricksters only (incoming_contact_planner.may_contact_behind). Off = those two
+## poses are never picked and every player reaches exactly what they did before.
+const BEHIND_CONTACT_ON := false
+const SHOT_STYLE_SPIN := true
+## Doubles pair movement (docs/POSITION_PLAN.md, "Pair movement"; scripts/pair_positioning.gd).
+## While the other team has the ball, both partners slide toward the ball's side: the near
+## one guards the line, the far one the middle. A partner pulled wide is followed (the gap is
+## closed), depth stays linked, and a middle ball goes to the forehand. Same at every level.
+const PAIR_ON := true
+const PAIR_LANE := 1.35            # m from the centre line: each partner's spot with the ball in the middle
+const PAIR_SLIDE_GAIN := 0.36      # m of slide per m the ball is off the centre line
+const PAIR_SLIDE_MAX := 1.1        # m
+const PAIR_GAP_MAX := 3.0          # m between partners before the other one closes in
+const PAIR_GAP_MIN := 1.7          # m: never crowd the partner's swing
+const PAIR_GAP_COVER := 2.7        # m kept from a partner who is hitting wide
+const PAIR_COVER_CROSS := 0.4      # m past the centre line the covering partner may go
+# Timing is rolled per player and per shot (own stream SALT_PAIR), so two partners never start
+# or travel alike (user, 2026-11-26: the first version was too fast and too synchronized).
+const PAIR_START_DELAY := [0.06, 0.20]   # s before the near partner starts to slide
+const PAIR_FOLLOW_DELAY := [0.01, 0.40]  # s the far partner starts after the near one (user's range: 10-400 ms apart)
+const PAIR_SLIDE_SPEED := [1.4, 2.2]     # m/s: a side shuffle, not a run (top speed is 5.8)
+const PAIR_SLIDE_ONLY_Z := 0.6           # m: with more depth than this still to cover, the player runs as usual
+const SALT_PAIR := 9100
+const PAIR_STEP := 0.15            # m: the spot only moves in steps this big (no shuffling on the spot)
+const PAIR_DEPTH_LEAD := 1.0       # m one partner may be ahead of the other while moving up
+const PAIR_DEPTH_SET := 3.6        # m from the net: closer than this a player holds the line, whatever the partner does
+const PAIR_MIDDLE_STRIP := 0.5     # m each side of the point half-way between the partners
+const PAIR_MIDDLE_FOREHAND := 0.2  # s of advantage the forehand player gets on a middle ball
 ## Deep recovery: a contact beyond RESET_DEEP_FROM m with an opponent at the net is reset
 ## into the kitchen this often (then the AI moves up behind it).
 const RESET_FROM_DEEP := [0.45, 0.7, 0.6]   # Hard was 0.9: it now drives more from deep

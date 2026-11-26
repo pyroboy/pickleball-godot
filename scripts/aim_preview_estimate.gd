@@ -22,9 +22,9 @@ static func solve(start: Vector3, target: Vector3, charge: float, mode: int, int
 	elif drop: shot_type = "DROP"
 	elif shot_type in ["DINK", "DROP", ""]: shot_type = "GROUNDSTROKE"
 	var profile: Dictionary = Profiles.create(mode, power, shot_type).duplicate()
-	if serve_style in [Styles.Style.BANANA, Styles.Style.SCREWBALL]:
-		profile.topspin_rads = lerpf(9.0, 14.0, charge)
-		profile["sidespin_rads"] = (1.0 if serve_style == Styles.Style.BANANA else -1.0) * lerpf(14.0, 22.0, charge)
+	if serve and Styles.has_sidespin(serve_style):
+		profile.topspin_rads = Styles.sidespin_topspin_rads(serve_style, charge)
+		profile["sidespin_rads"] = Styles.sidespin_rads(serve_style, charge)
 	var horizontal: float = Vector2(target.x - start.x, target.z - start.z).length()
 	var speed_cap: float = clampf(10.0 + horizontal * 0.27, 11.5, 12.5) if drop else BallModel.MAX_SPEED
 	var gravity: float = BallModel.get_effective_gravity()

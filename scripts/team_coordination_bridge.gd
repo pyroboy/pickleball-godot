@@ -22,6 +22,7 @@ var _seen_generation:=-1
 var _style_preferences_frame:=-1
 var _noted_owner:Dictionary={}
 var _noted_flight:Dictionary={}
+var _pair_noted:Dictionary={}
 
 func setup(owner) -> bool:
  game=owner
@@ -35,7 +36,7 @@ func _configure_roster() -> bool:
   var home:Vector3=actor.global_position
   if absf(home.x)<.3:home.x=1.35 if actor.get_actor_id() in [0,3] else -1.35
   records.append({"actor_id":actor.get_actor_id(),"team_id":actor.get_team_id(),"court_side":actor.get_court_side(),"human":not actor.is_ai or actor.get_actor_id()==RuntimePolicy.bench_human,
-   "home":home,"min_x":actor.min_x,"max_x":actor.max_x,"min_z":actor.min_z,"max_z":actor.max_z})
+   "home":home,"forehand_x":actor._get_forehand_axis().x,"pair":RuntimePolicy.pair_rules_for(actor.get_team_id()),"min_x":actor.min_x,"max_x":actor.max_x,"min_z":actor.min_z,"max_z":actor.max_z})
  if key==_roster_key:return true
  if not policy.configure(records):return false
  _roster_key=key;_history.clear();_world_history.clear();last_decision_by_actor.clear();_style_preferences_frame=-1
@@ -229,6 +230,19 @@ func advise(brain,ordinary_offer:Dictionary,delta:float) -> Dictionary:
    policy.publish(int(teammate_id),_human_offer(brain,observed.visible[teammate_id],observed.age,observed.latency,observed.ready,flight,int(observed.bounces)))
  var decision:Dictionary=policy.decision(id)
  last_decision_by_actor[id]=decision.duplicate(true)
+ # One bench note per shot the other team hits at this pair: where the ball was struck and where
+ # the two partners stood (left / right x, depth from the net). Reads the pair movement.
+ if flight!=int(_pair_noted.get(actor.get_team_id(),-1)):
+  _pair_noted[actor.get_team_id()]=flight
+  var ctx:Dictionary=policy._context
+  if int(ctx.get("incoming_team",-1))==actor.get_team_id() and bool(ctx.get("in_play",false)) and bool(ctx.get("both_bounces_complete",false)):
+   var mates:Array=[]
+   for other in game.get_players():
+    if other.get_team_id()==actor.get_team_id():mates.append(other.global_position)
+   if mates.size()==2:
+    mates.sort_custom(func(a,b):return a.x<b.x)
+    PerfMonitor.note("pair_pos",{"team":actor.get_team_id(),"flight":flight,"ball_x":game.ball.global_position.x,"ball_depth":absf(game.ball.global_position.z),
+     "left_x":mates[0].x,"right_x":mates[1].x,"left_depth":absf(mates[0].z),"right_depth":absf(mates[1].z),"pair":RuntimePolicy.pair_rules_for(actor.get_team_id())})
  # One bench note per change of owner (a few per rally): who took the ball and both offers.
  var team:int=actor.get_team_id();var owner:int=int(decision.get("owner",-1))
  if owner!=int(_noted_owner.get(team,-1)) or flight!=int(_noted_flight.get(team,-1)):

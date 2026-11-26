@@ -23,7 +23,7 @@ class PickleCards : public RefCounted {
 
 	struct Card {
 		bool limb = false, has_prev = false, hand = false, mirror = false, sided = false;
-		int facing = 0; // 0 body, 1 torso, 2 head
+		int facing = 0; // 0 body, 1 torso, 2 head, 3 / 4 the first / second shoe (its own foot's view cell)
 		double anchor_x = 0.0, anchor_y = 0.0, end_y = 0.0, detail = 1.0, bias = 0.0;
 		int row = 0, low_row = -1, top_row = -1;
 		int var_start = 0, var_count = 0;

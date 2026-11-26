@@ -78,11 +78,15 @@ static func refresh(margin: float = DEFAULT_MARGIN) -> void:
 		var rect := Rect2(def.zone_x_min - margin, bottom,
 			def.zone_x_max - def.zone_x_min + margin * 2.0, def.zone_y_max + margin - bottom)
 		var item := {"rect": rect, "owners": [int(def.posture_id)], "forward_min": def.zone_forward_offset - LIVE_HALF_DEPTH, "forward_max": def.zone_forward_offset + LIVE_HALF_DEPTH, "bridge": false}
+		_regions[def.posture_id] = [rect]
+		_display.append(item)
+		# Behind-the-body poses (tweener, behind-the-back) keep their own plain rectangle only:
+		# they sit in another plane, so they must not grow bridges into the ordinary poses'
+		# reach, nor widen the floor bounds.
+		if def.zone_behind > 0.0: continue
 		authored.append(item)
 		if def.height_tier == 0:
 			_floor_bounds = rect if _floor_bounds.size == Vector2.ZERO else _floor_bounds.merge(rect)
-		_regions[def.posture_id] = [rect]
-		_display.append(item)
 		for x in [rect.position.x, rect.end.x]:
 			if not xs.has(x): xs.append(x)
 		for y in [rect.position.y, rect.end.y]:

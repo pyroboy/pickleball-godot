@@ -5,6 +5,7 @@ const ServeGrasp = preload("res://scripts/serve_ball_grasp_profile.gd")
 const Orientation = preload("res://scripts/stroke_preparation_orientation.gd")
 const Calibration = preload("res://scripts/paddle_pose_calibration.gd")
 const Takeback = preload("res://scripts/serve_takeback_profile.gd")
+const Backhand = preload("res://scripts/serve_backhand.gd")
 const CONTACT_INPLANE_DEG: = -80.0
 const EXACT_APPROACH_PROGRESS: = 0.65
 const FINISH_JOIN_PROGRESS: = 0.18
@@ -41,6 +42,7 @@ static func prepare(pose: PostureDefinition, style: int, charge: float, held_off
 	return pose
 
 static func finish(pose: PostureDefinition, style: int) -> PostureDefinition:
+	if style == Backhand.STYLE: return Backhand.finish(pose)
 	var values: Array = FINISH_SLICE if style == 2 else (FINISH_HIGH_SOFT if style == 3 else FINISH_STANDARD)
 	var head: Vector3 = Calibration.non_contact_head_from_legacy(values[0], _basis(values[1]))
 	pose.paddle_forehand_mul = head.x;pose.paddle_y_offset = head.y;pose.paddle_forward_mul = head.z

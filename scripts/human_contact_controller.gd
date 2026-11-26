@@ -522,8 +522,16 @@ func _held_preparation(fresh: Dictionary, delta: float) -> Dictionary:
 func _held_blend_halflife() -> float:
 	return lerpf(HOLD_SWITCH_HALFLIFE, 0.055, clampf(_held_since_switch_s / HOLD_SWITCH_BLEND_S, 0.0, 1.0))
 
+## The pose on show when HIT went down (the pre-pose, if the ball was already coming). The hold's
+## Ready -> Wind-up move starts from it, so holding carries the preparation on instead of
+## sending the body back to Ready first (measured: the paddle went back up to 60 cm).
+var _hold_start_pose: PostureDefinition = null
+
 func begin_held_hit() -> void:
 	if phase >= 0: return
+	_hold_start_pose = null
+	if PerfToggles.hold_continues_prepose and visual_pose != null and not preparation_contact().is_empty() and not _charge_cancel_recovering:
+		_hold_start_pose = ReadyTracking.untracked(visual_pose).duplicate()
 	_reset_held_target()
 	held_hit_seconds = 0.0
 	_charge_control_clock = false
@@ -622,7 +630,7 @@ func _update_charge_pose(delta: float, from_control_clock: bool = false, prepare
 
 func _held_preparation_pose(preparation: Dictionary) -> PostureDefinition:
 	if phase < 0:
-		return held_hit_motion.sample(preparation.def, _ready_pose(0.0), held_hit_seconds, player, bool(preparation.get("directional_only", false)))
+		return held_hit_motion.sample(preparation.def, _hold_start_pose if _hold_start_pose != null else _ready_pose(0.0), held_hit_seconds, player, bool(preparation.get("directional_only", false)))
 	# Released early: existing queued preparation can meet the contact deadline;
 	# visual hold duration is never an additional gate on the actual shot.
 
@@ -719,6 +727,12 @@ func request_swing(ratio: float) -> bool:
 	game.freeze_spin_selection(_swing_spin_mode, _swing_shot_intent)
 	motion_context = {}
 	preparation_motion_context = _capture_motion_context(preparation, ball)
+	# The named shot for this swing also sets its spin (shot_style.gd); the pick never reads spin.
+	var style_spin: int = preload("res://scripts/shot_style.gd").spin_mode(str(preparation_motion_context.get("style", "")), _swing_spin_mode)
+	if style_spin != _swing_spin_mode:
+		_swing_spin_mode = style_spin
+		game.freeze_spin_selection(_swing_spin_mode, _swing_shot_intent)
+		preparation_motion_context = _capture_motion_context(preparation, ball)
 	MotionContext.apply_feet(player, preparation_motion_context)
 	player.hitting.charge_visual_active = true
 	if not player.erne_action.active and _swing_shot_intent != "DROP" and player.has_method("request_contextual_jump"):
@@ -1075,6 +1089,7 @@ func _capture_motion_context(selected: Dictionary, ball) -> Dictionary:
 	return MotionContext.capture(player, ball, selected.def, selected.get("point", ball.global_position), float(selected.get("time", 0.0)), {
 		"charge": charge_ratio, "spin_mode": _swing_spin_mode, "shot_intent": _swing_shot_intent,
 		"shot_type": _swing_shot_type,
+		"trait": preload("res://scripts/player_traits.gd").for_player(int(Settings.get_value("gameplay.player_trait", 0))),
 		"target": _swing_aim_target, "arc": _swing_arc,
 		"bounces": ball.bounces_since_last_hit + int(selected.get("bounces", 0))})
 
@@ -1090,6 +1105,7 @@ func _fit_planned_contact_grip(selected: Dictionary, ball, previous: PostureDefi
 	if phase < 0:
 		context = MotionContext.capture(player, ball, base, selected.get("point", ball.global_position), float(selected.get("time", 0.0)), {
 			"charge": charge_ratio, "spin_mode": int(game.selected_spin_mode), "shot_intent": str(game.selected_shot_intent),
+			"trait": preload("res://scripts/player_traits.gd").for_player(int(Settings.get_value("gameplay.player_trait", 0))),
 			"shot_type": str(game._pending_shot_type), "target": game.aim_controller.get_target() if game.aim_controller else Vector3.INF, "arc": float(game.trajectory_arc_offset),
 			"bounces": ball.bounces_since_last_hit + int(selected.get("bounces", 0))})
 	var endpoint: PostureDefinition = DriveMotion.sample_drive(base, .5, charge_ratio, bool(context.is_volley), int(context.spin_mode), bool(context.near_kitchen), str(context.shot_intent), context)

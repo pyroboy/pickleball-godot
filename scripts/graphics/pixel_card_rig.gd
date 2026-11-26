@@ -322,6 +322,7 @@ func _ready() -> void:
 	var torso: Node3D = _player.body_pivot.get_node_or_null("TorsoMesh")
 	var head: Node3D = torso.get_node_or_null("HeadMesh") if torso else null
 	var hips: Node3D = _player.body_pivot.get_node_or_null("HipsMesh")
+	_shoe_nodes.clear()
 	_add("head", head, null, false, meta, "head")
 	_add("torso", torso, null, false, meta, "torso")
 	_add("shorts", hips if hips else _player.body_pivot, null, false, meta, "body")
@@ -362,6 +363,11 @@ func _pick_profile(meta: Dictionary) -> String:
 	rng.randomize()
 	return str(free[rng.randi_range(0, free.size() - 1)])
 
+static var debug_no_floor_lift := false      # tools: shoe corners under the court stay hidden (the look before build 163)
+static var debug_shoes_with_body := false   # tools: draw shoes from the body's facing (the look before build 156), for A/B captures
+var _shoe_nodes: Array = []      # the two foot joints, in card order (their own view cells)
+var _shoe_cells: Array[int] = [0, 0]
+
 func _add(part: String, a: Node3D, b: Node3D, mirror: bool, meta: Dictionary, facing: String, prev: Node3D = null, root: Node3D = null, arm = null) -> void:
 	if a == null or not meta.parts.has(part): return
 	var info: Dictionary = meta.parts[part]
@@ -384,7 +390,13 @@ func _add(part: String, a: Node3D, b: Node3D, mirror: bool, meta: Dictionary, fa
 			var base_row: int = int(meta.parts[str(q.of)].row)
 			if not hand_variants.has(base_row): hand_variants[base_row] = [[0.0, base_row]]
 			hand_variants[base_row].append([float(q.axial), int(q.row)])
-	_cards.append({"part": part, "a": a, "b": b, "prev": prev, "mirror": mirror, "row": int(info.row),
+	# A shoe is drawn turned the way its own foot points (foot yaw), not the way the body faces:
+	# its view cell comes from the foot joint. (Before, turning a foot never turned its drawing.)
+	var shoe_slot: int = -1
+	if part == "shoe" and _shoe_nodes.size() < 2:
+		shoe_slot = _shoe_nodes.size()
+		_shoe_nodes.append(a)
+	_cards.append({"shoe": shoe_slot, "part": part, "a": a, "b": b, "prev": prev, "mirror": mirror, "row": int(info.row),
 		"low_row": extra.call("_low"), "top_row": extra.call("_top"), "view": 0,
 		"variants": variants, "hand_variants": hand_variants, "axial": 0.0,
 		"grip_row": extra.call("_grip"), "reach_row": extra.call("_reach"), "cup_row": extra.call("_cup"), "detail": float(info.get("detail", 1.0)),
@@ -462,6 +474,11 @@ func _build_mesh(tex_path: String, other_path: String, meta: Dictionary) -> void
 	_atlas_px = Vector2(own.img.get_width(), own.img.get_height())
 	_card_param("atlas_px", _atlas_px)
 	_card_param("cell_uv", Vector2(float(meta.cell[0]) / _atlas_px.x, float(meta.cell[1]) / _atlas_px.y))
+	if meta.parts.has("shoe"):
+		var shoe_row: float = float(meta.parts.shoe.row)
+		_card_param("shoe_rows", Vector3(shoe_row, float(meta.parts.shoe_low.row) if meta.parts.has("shoe_low") else shoe_row, float(meta.parts.shoe_top.row) if meta.parts.has("shoe_top") else shoe_row))
+	_card_param("ground_y", PickleballConstants.FLOOR_Y)
+	_card_param("floor_lift", 0.0 if debug_no_floor_lift else 1.0)
 	_card_param("gain", float(meta.get("gain", 1.0)))
 	_card_param("shading", 1.0)   # stepped golden-hour sun bands + sun-side rim
 	_shadow_mat = GroundShadows.card_shadow_material(own.tex)
@@ -824,10 +841,10 @@ func _native_cards():
 			for base_row in c.hand_variants:
 				for v in c.hand_variants[base_row]: variants.append_array([float(base_row), float(v[0]), float(v[1])])
 		statics.append_array([1.0 if c.limb else 0.0, 1.0 if c.prev != null else 0.0, 1.0 if c.part == "hand" else 0.0,
-			1.0 if c.mirror else 0.0, 2.0 if c.facing == "head" else (1.0 if c.facing == "torso" else 0.0), float(c.side),
+			1.0 if c.mirror else 0.0, (3.0 + float(c.shoe)) if int(c.shoe) >= 0 else (2.0 if c.facing == "head" else (1.0 if c.facing == "torso" else 0.0)), float(c.side),
 			c.anchor.x, c.anchor.y, c.end.y, float(c.detail), float(c.row), float(c.low_row), float(c.top_row),
 			float(PART_BIAS.get(c.part, 0.0)), float(first), float(variants.size() / 3 - first)])
-	_native_params.resize(23)
+	_native_params.resize(25)
 	_native_hands.resize(_cards.size())
 	_native_hands.fill(-1)
 	_native = ClassDB.instantiate(&"PickleCards")
@@ -863,6 +880,7 @@ func _fill_native_params(cam_pos: Vector3, torso_pos: Vector3, ball_pos: Vector3
 	_native_params[13] = tex_w; _native_params[14] = tex_h; _native_params[15] = squash
 	_native_params[16] = body_cell; _native_params[17] = torso_cell; _native_params[18] = head_cell
 	_native_params[19] = 1.0 if ball_ok else 0.0
+	_native_params[23] = _shoe_cells[0]; _native_params[24] = _shoe_cells[1]
 	var light: Vector3 = -Sun.to_sun()
 	_native_params[20] = light.x; _native_params[21] = light.y; _native_params[22] = light.z
 
@@ -1010,6 +1028,19 @@ func _draw_cards(delta: float) -> void:
 	var torso_cell: int = _cell_for("torso", torso_node, face_cam) if torso_node else body_cell
 	var head_node: Node3D = torso_node.get_node_or_null("HeadMesh") if torso_node else null
 	var head_cell: int = _cell_for("head", head_node, face_cam) if head_node else torso_cell
+	# Shoes point where their own foot points (a foot's toes are along its joint's -Z on both
+	# court sides: reading it with the player's forward axis drew the far side's shoes backwards).
+	# On a dead-ball walk the drawn body is turned toward where the player is going while the 3D
+	# feet stay near the net's direction, so there the shoes follow the drawn body (user,
+	# 2026-11-26: opponents' feet backwards; feet stuck toward the net when walking away).
+	var shoes_with_body: bool = debug_shoes_with_body or (_player.has_method("dead_ball_walk") and _player.dead_ball_walk())
+	for shoe_i in 2:
+		if shoes_with_body or shoe_i >= _shoe_nodes.size() or not is_instance_valid(_shoe_nodes[shoe_i]):
+			_shoe_cells[shoe_i] = body_cell
+			_cells["shoe%d" % shoe_i] = body_cell
+		else:
+			_shoe_cells[shoe_i] = _cell_for("shoe%d" % shoe_i, _shoe_nodes[shoe_i], face_cam, Vector3(0.0, 0.0, -1.0))
+	var shoe_code: float = 2.0 * float(_shoe_cells[0] + 16 * _shoe_cells[1])   # rides the change signature below
 	var torso_pos: Vector3 = _xf(torso_node if torso_node else _player.body_pivot).origin
 	_update_far(cam_pos.distance_to(torso_pos), cam_pos.distance_to(Vector3(torso_pos.x, torso_pos.y, 0.0)))
 	var want_dbg: bool = show_bones or show_axes
@@ -1036,7 +1067,7 @@ func _draw_cards(delta: float) -> void:
 		_native_extras[0] = cam_pos
 		_native_extras[1] = Vector3(squash, 1.0 if _swing_active else 0.0, pa_id)
 		_native_extras[2] = Vector3(body_cell, torso_cell, head_cell)
-		_native_extras[3] = Vector3(1.0 if ball_held else 0.0, 1.0 if first_person else 0.0, 1.0 if _far else 0.0)
+		_native_extras[3] = Vector3(1.0 if ball_held else 0.0, 1.0 if first_person else 0.0, (1.0 if _far else 0.0) + shoe_code)
 		_native_extras[4] = torso_pos
 		_native_extras[5] = ball_pos
 		var read_flags: int = 4 if ball_held else 0
@@ -1054,7 +1085,7 @@ func _draw_cards(delta: float) -> void:
 	_sig[0] = cam_pos
 	_sig[1] = Vector3(squash, 1.0 if _swing_active else 0.0, pa_id)
 	_sig[2] = Vector3(body_cell, torso_cell, head_cell)
-	_sig[3] = Vector3(1.0 if ball_held else 0.0, 1.0 if first_person else 0.0, 1.0 if _far else 0.0)
+	_sig[3] = Vector3(1.0 if ball_held else 0.0, 1.0 if first_person else 0.0, (1.0 if _far else 0.0) + shoe_code)
 	var si: int = SIG_HEAD
 	for c in (_no_cards if native_read else _cards):
 		_sig[si] = _pos(c.a)
@@ -1210,6 +1241,7 @@ func _draw_cards(delta: float) -> void:
 			up_dir = (mixed if mixed.length_squared() > 1e-8 else plain).normalized()
 		var x: Vector3 = up_dir.cross(z).normalized()
 		var k: int = head_cell if c.facing == "head" else (torso_cell if c.facing == "torso" else body_cell)
+		if int(c.shoe) >= 0: k = _shoe_cells[int(c.shoe)]
 		if first_person: k = _own_cell(c, head_node if c.facing == "head" else (torso_node if c.facing == "torso" else _player.body_pivot), mid, cam_pos)
 		if c.mirror:
 			x = -x
@@ -1438,10 +1470,11 @@ func _draw_debug(on: bool) -> void:
 		_dbg_mesh.surface_add_vertex(_dbg_pts[j])
 	_dbg_mesh.surface_end()
 
-func _cell_for(key: String, node: Node3D, cam_pos: Vector3) -> int:
+## `local_forward`: the node's own forward (a foot's toes: -Z); default the player's forward axis.
+func _cell_for(key: String, node: Node3D, cam_pos: Vector3, local_forward: Vector3 = Vector3.INF) -> int:
 	var basis: Basis = node.global_basis
 	if _motion != null and _motion.has_motion(): basis = _motion.apply(node, Transform3D(basis, Vector3.ZERO)).basis
-	var fwd: Vector3 = basis * _player._get_forward_axis()
+	var fwd: Vector3 = basis * (local_forward if local_forward.is_finite() else _player._get_forward_axis())
 	fwd.y = 0.0
 	var to_cam: Vector3 = cam_pos - node.global_position
 	to_cam.y = 0.0

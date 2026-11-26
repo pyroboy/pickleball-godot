@@ -19,6 +19,8 @@ const STRAIN_COST := 0.08
 # this long (from when it was first seen planning) before the other one is given it. Before, the
 # first to plan claimed it and kept it.
 const PLAN_WAIT_SECONDS := 0.12
+const Pair := preload("pair_positioning.gd")
+const Tuning := preload("gameplay_tuning.gd")
 var roster: Dictionary = {}
 var teams: Dictionary = {0: [], 1: []}
 var _context_key: Array = []
@@ -42,6 +44,7 @@ func configure(actors: Array) -> bool:
   var home:Vector3=actor.get("home",Vector3.INF)
   if not home.is_finite():return false
   next[id]={"actor_id":id,"team_id":team,"court_side":side,"human":bool(actor.get("human",false)),"home":home,"cover_depth_offset":0.0,"poach_tendency":0.0,
+   "forehand_x":float(actor.get("forehand_x",1.0 if side==0 else -1.0)),"pair":bool(actor.get("pair",false)),
    "min_x":float(actor.get("min_x",-3.1)),"max_x":float(actor.get("max_x",3.1)),"min_z":float(actor.get("min_z",.3 if side==0 else -8.0)),"max_z":float(actor.get("max_z",8.0 if side==0 else -.3))}
   grouped[team].append(id)
  if grouped[0].size()!=2 or grouped[1].size()!=2:return false
@@ -152,6 +155,16 @@ func _cost(offer: Dictionary) -> float:
  var strain:float=maxf(0.0,travel.length()/maxf(eta,.05)-STRAIN_SPEED)*STRAIN_COST if travel.length()>.3 else 0.0
  return eta+travel.length()*RUN_COST+strain+reversal-poach
 
+## Cost with the middle-ball rule: between the partners, the forehand player is favoured.
+func _value(id: int, team: int, prior: Dictionary) -> float:
+ var value:float=_cost(prior[id])
+ if not Tuning.PAIR_ON or not bool(roster[id].pair):return value
+ for other in teams[team]:
+  if other==id or not prior.has(other):continue
+  if Pair.forehand_middle(Vector3(prior[id].root).x,Vector3(prior[other].root).x,Vector3(prior[id].contact).x,float(roster[id].forehand_x)):
+   value-=Tuning.PAIR_MIDDLE_FOREHAND
+ return value
+
 func _resolve_team(team: int) -> Dictionary:
  var prior:Dictionary=_offers.get(_frame-1,{})
  var ids:Array=teams[team]
@@ -171,7 +184,7 @@ func _resolve_team(team: int) -> Dictionary:
   for id in ids:
    var offer:Dictionary=prior[id]
    if not _eligible(offer,team) or _yields_to_human(id,team,prior):continue
-   var value:float=_cost(offer)
+   var value:float=_value(id,team,prior)
    if roster[id].human and offer.committed:
     selected=id;best=value;reason="observed reachable human commitment";break
    if value<best-.000001 or absf(value-best)<=.000001 and (selected<0 or roster[id].human and not roster[selected].human or roster[id].human==roster[selected].human and id<selected):
@@ -184,7 +197,7 @@ func _resolve_team(team: int) -> Dictionary:
   if reason=="observed reachable human commitment" and old_id!=selected and prior.has(old_id) and _eligible(prior[old_id],team) and bool(prior[old_id].get("stroke_started",false)):
    selected=old_id;reason="existing physical forward stroke retains reachable owner"
   if selected>=0 and reason!="observed reachable human commitment" and prior.has(old_id) and _eligible(prior[old_id],team) and not _yields_to_human(old_id,team,prior):
-   var old_cost:float=_cost(prior[old_id])
+   var old_cost:float=_value(old_id,team,prior)
    # No hand-off in the last moments: a partner given the ball under LATE_SWITCH_SECONDS before
    # its contact cannot set up (bench: owner changed 0.2-0.4 s before contact, nobody hit it).
    var late:bool=selected!=old_id and maxf(0.0,float(prior[selected].deadline)-_time)<LATE_SWITCH_SECONDS
@@ -227,9 +240,19 @@ func _cover_target(id: int, owner: int, offers: Dictionary) -> Vector3:
   var lane:float=signf(actor.home.x) if absf(actor.home.x)>.05 else (-1.0 if id==teams[actor.team_id][0] else 1.0)
   if absf(owner_target.x)>MIDDLE_DEADBAND:lane=-signf(owner_target.x)
   target.x=lane*1.35
+  # Close the gap: follow a partner who is pulled wide, toward the opening it leaves.
+  if Tuning.PAIR_ON and bool(actor.pair) and bool(_context.get("both_bounces_complete",false)):
+   # (A partner who runs into this player's own lane keeps the old rule: swap halves.)
+   if offers.has(id) and absf(Vector3(offers[id].root).x-owner_target.x)>1.2:lane=signf(Vector3(offers[id].root).x-owner_target.x)
+   target.x=Pair.cover_x(owner_target.x,lane)
   var depth:float=3.05 if bool(_context.get("both_bounces_complete",false)) else 5.9
   if absf(owner_contact.z)>5.0:depth=maxf(depth,absf(owner_contact.z)-.7)
+  # Already at the kitchen line: hold it, whatever depth the partner is hitting from.
+  if Tuning.PAIR_ON and bool(actor.pair) and offers.has(id):depth=Pair.hold_line(depth,absf(Vector3(offers[id].root).z))
   target.z=depth*(1.0 if actor.court_side==0 else -1.0)
+ elif Tuning.PAIR_ON and bool(actor.pair) and offers.has(id) and int(_context.get("incoming_team",-1))==int(actor.team_id) and bool(_context.get("both_bounces_complete",false)):
+  # The ball is coming and nobody has it yet: hold the spot, don't walk back to the start position.
+  target.x=Vector3(offers[id].root).x
  target.z+=float(actor.cover_depth_offset)*(1.0 if actor.court_side==0 else -1.0)
  target.x=clampf(target.x,actor.min_x,actor.max_x);target.z=clampf(target.z,actor.min_z,actor.max_z)
  var previous:Dictionary=_cover.get(id,{})

@@ -260,6 +260,8 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 	const double tex_w = pr[13], tex_h = pr[14];
 	const double squash = pr[15];
 	const int body_cell = (int)pr[16], torso_cell = (int)pr[17], head_cell = (int)pr[18];
+	// The shoes' own view cells (each foot's yaw): facing 3 and 4. Older callers send 23 numbers.
+	const int shoe_a = p_params.size() > 24 ? (int)pr[23] : body_cell, shoe_b = p_params.size() > 24 ? (int)pr[24] : body_cell;
 	const bool ball_ok = pr[19] != 0.0;
 	const Vector3 light((real_t)pr[20], (real_t)pr[21], (real_t)pr[22]); // the sun's light direction, world
 	const int32_t *hand_rows = p_hand_rows.ptr();
@@ -381,7 +383,7 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 			up_dir = (mixed.length_squared() > 1e-8 ? mixed : plain).normalized();
 		}
 		Vector3 x = up_dir.cross(z).normalized();
-		int k = c.facing == 2 ? head_cell : (c.facing == 1 ? torso_cell : body_cell);
+		int k = c.facing == 2 ? head_cell : (c.facing == 1 ? torso_cell : (c.facing == 3 ? shoe_a : (c.facing == 4 ? shoe_b : body_cell)));
 		if (c.mirror) {
 			x = -x;
 			k = (cols - k) % cols;

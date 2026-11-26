@@ -1817,3 +1817,448 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 4 (ball_in_net 2, out_of_bounds 1, double_bounce 1) | rally 16.9s, between 8.0s, serve wait 0.8s | serves 5, faulted at the hit 0
 - Verdict: 0 errors, IDENTICAL. Timed directly (3,000 calls in a loaded match): one C++ joint record 1.75 us against 7.5 us for the script's joint reads alone; the whole recorder call with C++ 2.32 us a tick = 0.07 ms per second of rally (script recorder: 0.42 ms/s in rallies, and 0.60 ms/s at all times before build 145). A save call returns in about 0.3 ms; the write and compression run on a worker thread. The once-a-second 0.11 ms call seen in p3_r3 was the player list check, now done at each serve only.
+
+## 2026-11-26 01:22 · pair_c · bench
+- Objective: pair movement compiles and pair_pos is recorded: fix errors if any, else run the A/B
+- Seeds: 1 × 20 s · wall 5 s
+- Verdict: 0 errors; no rally got past both bounces in 20 s, so pair_pos stayed at 0. Went on to the 120 s A/B.
+
+## 2026-11-26 01:22 · pair_ab · bench_seeds
+- Objective: does the pair with the rules (team 0) slide with the ball and keep a smaller gap than the fixed pair (team 1)? keep if slide slope near 0.36 and no rise in untouched balls, retune if not
+- Seeds: 1 × 120 s · wall 19 s
+- Needed data: pair_pos 77
+- Data:
+  - == pair_ab: 1 seeds
+  - points 3 (ball_in_net 2, net_plane 1) | AI hits 80
+  - contact snap-back 0 of 84 hits (0%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 8 of 80 | paddle flutter episodes 43 | pose changed in last 0.3 s 0 of 84 (+3 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 80 AI hits
+  - budget s1 (serial): Worst tick: mean 6.8 / p90 7.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.55 ms per tick (budget average 3 ms)  OK
+- Verdict: Kept, on for every AI pair. `python3 tools/pair_report.py pair_ab`: the pair with the rules slides +0.38 m per m the ball is off centre (tuned 0.36), the fixed pair -0.02; gap between partners median 2.71 m against 2.94 m, never over 3.0 m. Animation rules all PASS, 0 errors. Tick cost 2.55 ms (2.41 in the last serial run, inside run-to-run spread), worst tick 6.8 ms, over the 6 ms budget as before (7.1). Not answered: points won (3 points), wide balls (1 per team), the middle rule (covered by tools/pair_positioning_tests.gd). Stopped at one seed: more seeds could not change the keep decision.
+
+## 2026-11-26 01:32 · pair_v2 · bench_seeds
+- Objective: after slowing the slide: is the sideways speed in slides at most about 2.2 m/s and do partners start 150 ms or more apart on most shots? keep if so, retune if not; animation rules must stay PASS
+- Seeds: 1 × 120 s · wall 19 s
+- Needed data: pair_pos 76, pair_slide 125
+- Data:
+  - == pair_v2: 1 seeds
+  - points 3 (ball_in_net 2, out_of_bounds 1) | AI hits 81
+  - contact snap-back 1 of 85 hits (1%) | head-to-ball over 15 cm 0 | median gap per seed 4.7 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 10 of 81 | paddle flutter episodes 73 | pose changed in last 0.3 s 0 of 85 (+5 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 0 of 81 AI hits
+  - budget s1 (serial): Worst tick: mean 6.7 / p90 7.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.45 ms per tick (budget average 3 ms)  OK
+- Verdict: Kept. `python3 tools/pair_report.py pair_v2`: fastest sideways speed in a slide median 1.65 m/s, highest 2.18 (was a run at up to 5.8); the near partner starts 100-200 ms after the shot (median 133), the far one 333-533 ms (median 433); on the 54 shots where both slid their starts were 167-400 ms apart (median 283), never under 50 ms. Slide still +0.37 / +0.44 m per m, gap median 2.65 m. Animation rules PASS, 0 errors; tick 2.45 ms, worst tick 6.7 ms (over the 6 ms budget as before).
+
+## 2026-11-26 01:33 · pair_v3 · bench_seeds
+- Objective: with the far partner's gap set to 10-400 ms after the near one's start: do measured start gaps span about 0-400 ms? keep if so; rules must stay PASS
+- Seeds: 1 × 120 s · wall 19 s
+- Needed data: pair_slide 121
+- Data:
+  - == pair_v3: 1 seeds
+  - points 3 (ball_in_net 3) | AI hits 74
+  - contact snap-back 1 of 77 hits (1%) | head-to-ball over 15 cm 0 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 4 of 73 | paddle flutter episodes 28 | pose changed in last 0.3 s 0 of 78 (+1 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 1 of 74 AI hits
+  - budget s1 (serial): Worst tick: mean 6.8 / p90 7.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.52 ms per tick (budget average 3 ms)  OK
+- Verdict: Kept (user's range: partners 10-400 ms apart). On the 54 shots where both partners slid, their starts were 67 / 267 / 367 ms apart (p10 / median / p90), 4 under 50 ms (the tick is 33 ms, so a 10 ms gap reads as 0 or 33). Near partner starts 100-200 ms after the shot. Slide speed median 1.7 m/s; one slide peaked at 2.80 m/s (above the 2.2 pace; not looked into). All animation rules PASS, 0 errors; tick 2.52 ms, worst tick 6.8 ms (over the 6 ms budget as before).
+
+## 2026-11-26 01:36 · pair_v4 · bench_seeds
+- Objective: after hold-the-line: is a player standing within 3.6 m of the net ever sent back (cover target 0.4 m or more behind them)? was 4 cases, one per serve, in pair_v3; keep if 0 apart from smash bracing; rules must stay PASS
+- Seeds: 1 × 120 s · wall 20 s
+- Needed data: ai_move 558, pair_pos 85
+- Data:
+  - == pair_v4: 1 seeds
+  - points 2 (ball_in_net 1, double_bounce 1) | AI hits 88
+  - contact snap-back 0 of 91 hits (0%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 6 of 88 | paddle flutter episodes 31 | pose changed in last 0.3 s 0 of 91 (+1 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 0 of 88 AI hits
+  - budget s1 (serial): Worst tick: mean 6.7 / p90 7.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.49 ms per tick (budget average 3 ms)  OK
+- Verdict: Kept. Cover moves (note ai_move) that sent a player standing within 3.6 m of the net 0.4 m or more back: 0 of 357 (pair_v3: 4 cases, one per serve: the returner's partner was sent to 5.9 m while the serve was returned). 0 errors, all animation rules PASS, 0 of 3 serves faulted; tick 2.49 ms, worst tick 6.7 ms (over the 6 ms budget as before). The slide reads +0.66 / +0.75 m per m here against +0.37 / +0.44 before: this seed had no wide balls, so the slope rests on small offsets; not looked into.
+
+## 2026-11-26 01:56 · style_v1 · bench_seeds
+- Objective: shot styles: 0 errors, which named shots appear per 120 s, animation rules still PASS, faults per AI hit against pair_v4 (same seed before styles); keep if rules pass and faults do not rise clearly, else turn SHOT_STYLE_SPIN off
+- Seeds: 1 × 120 s · wall 19 s
+- Needed data: shot_name 86
+- Data:
+  - == style_v1: 1 seeds
+  - points 2 (ball_in_net 2) | AI hits 86
+  - contact snap-back 1 of 89 hits (1%) | head-to-ball over 15 cm 3 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 5 of 86 | paddle flutter episodes 34 | pose changed in last 0.3 s 0 of 89 (+3 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 1 of 86 AI hits
+  - budget s1 (serial): Worst tick: mean 7.0 / p90 9.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.47 ms per tick (budget average 3 ms)  OK
+- Verdict: Kept, on. 0 errors, all animation rules PASS. 86 named shots against pair_v4's 88 on the same seed: DROP 21, ROLL DINK 16, SLICE DINK 16, RESET 10, PUSH DINK 5, CHIP RETURN 3, BLOCK 3, and SPEED-UP, SLICE OVERHEAD, PUNCH, HALF-VOLLEY at 2 each (before: DINK 40, RESET 32). The 21 DROP were soft shots from mid-court, named RESET before: put back to RESET in shot_style.pick after this run. Tick 2.47 ms; worst tick mean 7.0 / p90 9.2 ms against 6.7 / 7.5 in pair_v4 (over the 6 ms budget as before; the rise may be the first build of each styled pose, not looked into). Not answered: faults with style spin (2 points per seed).
+
+## 2026-11-26 01:57 · style_c · bench
+- Objective: after the reset naming change in shot_style.pick: still 0 errors (compile check only)
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (ball_in_net 1) | rally 16.9s, between 0.0s, serve wait 0.8s | serves 1, faulted at the hit 0
+- Verdict: 0 errors after the reset naming change.
+
+## 2026-11-26 02:05 · style_v2 · bench_seeds
+- Objective: style triggers and ball effect read from the pose files (speed, arc, spin amount): 0 errors, which styles play, rules PASS, points and net/out endings against style_v1; keep if rules pass and rallies do not collapse, else lower the draft effect values
+- Seeds: 1 × 120 s · wall 19 s
+- Needed data: shot_name 93
+- Data:
+  - == style_v2: 1 seeds
+  - points 3 (out_of_bounds 1, double_bounce 1, ball_in_net 1) | AI hits 93
+  - contact snap-back 1 of 96 hits (1%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 2 of 93 | paddle flutter episodes 30 | pose changed in last 0.3 s 0 of 96 (+6 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 93 AI hits
+  - budget s1 (serial): Worst tick: mean 8.0 / p90 7.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.43 ms per tick (budget average 3 ms)  OK
+- Verdict: Kept. 0 errors, all animation rules PASS, 0 of 3 serves faulted. 93 named shots (style_v1: 86): RESET 30, SLICE DINK 17, ROLL DINK 11, BLOCK 7, PUSH DINK 7, SLICE OVERHEAD 4, SMASH 4, plus CHIP RETURN, SPEED-UP, COUNTER, PUNCH, HALF-VOLLEY, DRIVE. Rally length 33.5 s against 31.1 s: rallies did not collapse with the draft speed / arc / spin amounts. Points 3 (net 1, out 1, double bounce 1) against 2 (net 2): too few to read a fault rate. Tick 2.43 ms; worst tick mean 8.0 / p90 7.8 ms (budget 6 ms, over as before).
+
+## 2026-11-26 02:16 · style_v3 · bench_seeds
+- Objective: traits, poach, body-ball styles, around the post and the backhand overhead contact pose: 0 errors, rules PASS, which of the new shots ever appear in 120 s, rally length against style_v2; keep if rules pass and rallies hold, else switch the offending trigger off
+- Seeds: 1 × 120 s · wall 20 s
+- Needed data: shot_name 94
+- Data:
+  - == style_v3: 1 seeds
+  - points 2 (ball_in_net 1, double_bounce 1) | AI hits 94
+  - contact snap-back 5 of 97 hits (5%) | head-to-ball over 15 cm 4 | median gap per seed 4.7 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 17 of 94 | paddle flutter episodes 67 | pose changed in last 0.3 s 0 of 97 (+12 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 94 AI hits
+  - budget s1 (serial): Worst tick: mean 7.5 / p90 10.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.46 ms per tick (budget average 3 ms)  OK
+- Verdict: New shots appear: SCORPION 3, BACKHAND OVERHEAD 2 (the new contact pose 70), CHICKEN WING 1, POACH 1; AROUND THE POST not seen. 0 errors, rules PASS, rally 33.1 s (style_v2 33.5 s). But the margins shrank: snap-back 5.2% (1.0% in style_v2, limit 6%), wobble 18% (2%), head-to-ball over 15 cm 4.1% (2.1%), worst tick p90 10.5 ms (7.8). Followed up in style_v3b.
+
+## 2026-11-26 02:16 · style_v3b · bench_seeds
+- Objective: is the scorpion's squat at contact the cause of style_v3's higher snap-back (5.2%) and wobble (18%)? same seed with it off: if both fall back near style_v2 (1% / 2%), keep it off; else look elsewhere
+- Seeds: 1 × 120 s · wall 20 s
+- Data:
+  - == style_v3b: 1 seeds
+  - points 3 (ball_in_net 1, double_bounce 1, momentum 1) | AI hits 86
+  - contact snap-back 2 of 90 hits (2%) | head-to-ball over 15 cm 2 | median gap per seed 4.7 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 10 of 86 | paddle flutter episodes 58 | pose changed in last 0.3 s 0 of 90 (+12 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 86 AI hits
+  - budget s1 (serial): Worst tick: mean 7.3 / p90 9.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.50 ms per tick (budget average 3 ms)  OK
+- Verdict: With the scorpion's squat at contact off: snap-back 2.2% (was 5.2%), head-to-ball 2.2% (4.1%), wobble 12% (18%). The matches differ after the first changed hit, so this is one seed's hint, not proof; the squat at contact is left off by default (the option stays in the pose) and shows in Wind-up and Finish. Wobble is still above style_v2's 2%: cause not found (body-ball styles, the trait changes or pose 70).
+
+## 2026-11-26 02:16 · bert_c · bench
+- Objective: Bert compiles: 0 script errors
+- Seeds: 1 × 20 s · wall 4 s
+- Stopped: 7247 script errors
+- Verdict: Not answered. The match did not compile, for a reason outside the Bert change: `scripts/serve_style.gd:61` calls `Motion.serve_launch_offset(red, style)` with 2 arguments while `drive_serve_motion.gd:495` still takes 1 (serve work from another session, saved 02:16:37, seconds before this run), so `game.gd` failed to load and every tick raised errors. The Bert files themselves load: `tools/bert_tests.gd` 29 checks, 0 failed. Re-run once the serve edit is complete.
+
+## 2026-11-26 07:08 · helpers_c · bench
+- Objective: state after the two helpers stopped early (Bert and backhand serve half-built): does the match still compile with 0 errors and serve without faults? if not, switch the unfinished parts off
+- Seeds: 1 × 40 s · wall 8 s
+- Verdict: 0 script errors with the Bert and the backhand serve code in the tree (both helpers stopped early on a usage limit). tools/bert_tests.gd 29 checks pass; tools/backhand_serve_tests.gd finished by hand, 25 checks pass (the serve solves, lands in the service box, carries sidespin). Neither was seen in play: the all-AI bench never picks serve style 7, and no Bert was observed.
+
+## 2026-11-26 07:23 · bert_seen · bench_seeds
+- Objective: does a Bert ever happen in 300 s of all-AI play, and do the rules still pass over a longer run with all shot work on? count BERT / ERNE / AROUND THE POST names; if no Bert, force the situation in a staged test instead of more seeds
+- Seeds: 1 × 300 s · wall 44 s
+- Needed data: shot_name 185
+- Data:
+  - == bert_seen: 1 seeds
+  - points 10 (ball_in_net 5, double_bounce 3, momentum 1, out_of_bounds 1) | AI hits 185
+  - contact snap-back 5 of 196 hits (3%) | head-to-ball over 15 cm 5 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 17 of 185 | paddle flutter episodes 104 | pose changed in last 0.3 s 0 of 196 (+20 reflex blocks on balls inside the reaction delay)
+  - serves 11, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 185 AI hits
+  - budget s1 (serial): Worst tick: mean 7.2 / p90 9.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.50 ms per tick (budget average 3 ms)  OK
+- Verdict: No Bert, Erne or around-the-post in 300 s on Easy (185 shots); scorpion 6, backhand overhead 2, chicken wing 2 appeared. All rules PASS over the longer run: snap-back 2.6%, wobble 9%, head-to-ball 2.6%, 0 of 11 serves faulted. Tick 2.50 ms, worst tick 7.2 / 9.2 ms (budget 6, over as before). The Bert stays unobserved in play; only tools/bert_tests.gd covers it.
+
+## 2026-11-26 07:24 · behind_v1 · bench_seeds
+- Objective: first attempt at contact behind the body (tweener 71, behind-the-back 72, AI tricksters only): 0 errors, do they ever get used, do rules, body hits and rally length hold against bert_seen (same seed, 300 s)? keep on if rules pass and nothing odd; else BEHIND_CONTACT_ON off
+- Seeds: 1 × 300 s · wall 44 s
+- Needed data: shot_name 169
+- Data:
+  - == behind_v1: 1 seeds
+  - points 11 (momentum 4, ball_in_net 4, body_hit 2, out_of_bounds 1) | AI hits 168
+  - contact snap-back 4 of 180 hits (2%) | head-to-ball over 15 cm 4 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 15 of 168 | paddle flutter episodes 101 | pose changed in last 0.3 s 0 of 180 (+14 reflex blocks on balls inside the reaction delay)
+  - serves 12, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 168 AI hits
+  - budget s1 (serial): Worst tick: mean 7.3 / p90 8.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.56 ms per tick (budget average 3 ms)  OK
+- Verdict: Behind-the-back named once, tweener never, in 169 shots. Rules PASS, but the match differs from bert_seen from the first shot and ended worse: momentum faults 4 (1), body hits 2 (0), rally 15.9 s (20.4 s). Checked next whether reach bridges were the cause (behind_v2).
+
+## 2026-11-26 07:26 · behind_v2 · bench_seeds
+- Objective: behind-the-body poses kept out of the reach bridges: with them on, are endings back near bert_seen (momentum 1, body hit 0, rally 20.4 s)? keep on if so, else BEHIND_CONTACT_ON off
+- Seeds: 1 × 300 s · wall 44 s
+- Data:
+  - == behind_v2: 1 seeds
+  - points 11 (momentum 4, ball_in_net 4, body_hit 2, out_of_bounds 1) | AI hits 168
+  - contact snap-back 4 of 180 hits (2%) | head-to-ball over 15 cm 4 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 15 of 168 | paddle flutter episodes 101 | pose changed in last 0.3 s 0 of 180 (+14 reflex blocks on balls inside the reaction delay)
+  - serves 12, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 168 AI hits
+  - budget s1 (serial): Worst tick: mean 7.3 / p90 9.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.57 ms per tick (budget average 3 ms)  OK
+- Verdict: Identical to behind_v1 with the behind-the-body poses kept out of the reach bridges: the bridges were not the cause. The exclusion stays (those poses sit in another plane).
+
+## 2026-11-26 07:26 · behind_off · bench
+- Objective: with BEHIND_CONTACT_ON off but poses 71 / 72 still in the library: does the match follow bert_seen again (same first shots)? if yes the divergence is the tricksters using the poses; if no, the poses leak into other code by merely existing
+- Seeds: 1 × 60 s · wall 12 s
+- Verdict: With BEHIND_CONTACT_ON off the match is shot-for-shot the one before the poses existed (56 of 56 shots): the poses change nothing by existing; the difference in behind_v1 is the trickster considering them. Decision: off by default. One seed cannot say the worse endings are caused by it, but it was used once in 300 s and tweener never, so there is nothing to gain yet.
+
+## 2026-11-26 07:28 · final_c · bench
+- Objective: after the pick refactor (candidates list) with BEHIND_CONTACT_ON off: is the match still shot-for-shot the one in bert_seen? yes = behaviour unchanged, ship; no = find the difference
+- Seeds: 1 × 60 s · wall 11 s
+- Verdict: 0 errors; shot-for-shot identical to bert_seen for the first 60 s, so the pick refactor (candidates list, used by the Pose Studio tester) changed no behaviour.
+
+## 2026-11-26 07:41 · ui_c · bench
+- Objective: phone Pose Studio UI changes and the HUD pose-editor route: match still compiles with 0 errors
+- Seeds: 1 × 20 s · wall 5 s
+- Verdict: 0 errors after the phone Pose Studio changes (AutoPose is the only pose editor on the phone; grouped list; taller Shot tab).
+
+## 2026-11-26 07:43 · sync_v1 · bench_seeds
+- Objective: after syncing 42 phone entries (poses 07, 11, 14, 15, 16, 17, 19 changed): 0 errors, animation rules still PASS with the phone's poses, serves fine; report what moved
+- Seeds: 1 × 120 s · wall 20 s
+- Data:
+  - == sync_v1: 1 seeds
+  - points 3 (ball_in_net 3) | AI hits 79
+  - contact snap-back 0 of 83 hits (0%) | head-to-ball over 15 cm 1 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 8 of 79 | paddle flutter episodes 51 | pose changed in last 0.3 s 0 of 83 (+7 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 79 AI hits
+  - budget s1 (serial): Worst tick: mean 7.6 / p90 9.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.57 ms per tick (budget average 3 ms)  OK
+- Verdict: Phone sync applied (42 entries: saves to poses 07, 11, 14, 15, 16, 17, 19, ratings, 2 notes). 0 errors, all animation rules PASS with the phone's poses: snap-back 0.0%, head-to-ball 1.2%, wobble 10%, 0 of 4 serves faulted. Tick 2.57 ms; worst tick 7.6 / 9.3 ms (budget 6, over as before). Style 52 (Reset) was rebuilt from the new pose 15, its parent.
+
+## 2026-11-26 07:45 · shots_v1 · bench_seeds
+- Objective: per named shot: how often it plays, its launch speed, spin and how it ends (net, out, in), to find styles whose ball effect or trigger is wrong; fix the ones off their intent
+- Seeds: 1 2 3 × 300 s (why: per-shot rates: about 30 styles share ~185 shots per 300 s seed, so most styles get under 10 events from one seed; 3 seeds give ~550) · wall 55 s
+- Needed data: shot_name 645
+- Data:
+  - == shots_v1: 3 seeds
+  - points 19 (ball_in_net 14, double_bounce 2, out_of_bounds 1, body_hit 1, momentum 1) | AI hits 645
+  - contact snap-back 10 of 667 hits (1%) | head-to-ball over 15 cm 17 | median gap per seed 4.6, 4.6, 4.7 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 73 of 645 | paddle flutter episodes 452 | pose changed in last 0.3 s 0 of 667 (+48 reflex blocks on balls inside the reaction delay)
+  - serves 22, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 25 of 645 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 12.4 / p90 10.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 13.0 / p90 8.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.81 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 11.6 / p90 8.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
+- Verdict: First per-shot read (645 shots, `tools/shot_report.py`, `pose_timeline.py --swings --by-shot`). Wrong: SCORPION hit at 2.06 m (overhead balls taken as body balls); RESET wobble 47 of 185 and TOPSPIN LOB 6 of 13; ROLL DINK 4 of 52 in the net; DEEP / CHIP RETURN apex 2.8-3.0 m (lobs); CHICKEN WING 12.5 m/s (not a weak block); HALF-VOLLEY 4 snap-backs of 35. Never seen: passing shot, drip, lift dink, flick, roll volley, drop, poach, around the post, Bert. Rules all PASS.
+
+## 2026-11-26 07:49 · shots_v2 · bench_seeds
+- Objective: after the shot fixes (key limits, scorpion height cap, softer chicken wing, flatter returns and speed-ups, plain roll dink and reset): did reset / topspin lob wobble, roll dink nets, scorpion height and return apex move the right way without breaking rules? keep what improved, revisit what did not
+- Seeds: 1 2 3 × 300 s (why: same three seeds as shots_v1, to compare per-shot rates before and after the fixes) · wall 54 s
+- Needed data: shot_name 567
+- Data:
+  - == shots_v2: 3 seeds
+  - points 26 (ball_in_net 21, double_bounce 4, out_of_bounds 1) | AI hits 562
+  - contact snap-back 7 of 590 hits (1%) | head-to-ball over 15 cm 19 | median gap per seed 4.6, 4.6, 4.7 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 54 of 561 | paddle flutter episodes 430 | pose changed in last 0.3 s 1 of 590 (+42 reflex blocks on balls inside the reaction delay)
+  - serves 28, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 31 of 562 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - FAIL  stretched contacts on at most 5% of AI hits: 5.5%
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 11.9 / p90 9.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 13.7 / p90 10.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.89 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 12.6 / p90 9.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
+- Verdict: After round 1 (key limits when a style is carried to another pose, body ball capped at 1.9 m, arc scale 0.2 -> 0.5, softer chicken wing, plain roll dink and reset): scorpion no longer hit overhead; topspin lob wobble 3 of 12. Not fixed: reset wobble 30 of 136. New FAILs: stretched contacts 5.5% (backhand overhead 7 of 10, block 8 of 45) and 1 late pose switch. Baseline needed: shots_off.
+
+## 2026-11-26 07:50 · shots_off · bench_seeds
+- Objective: baseline with SHOT_STYLES_ON off (new contact pose 70 still present): are reset wobble (22%), nets (21 of 567 shots) and stretched contacts (5.5%) caused by the styles or already there? decides whether to keep fixing the styles or look elsewhere
+- Seeds: 1 2 3 × 300 s (why: same three seeds as shots_v2 with the style layer off: the baseline for per-shot wobble, nets and stretched contacts) · wall 54 s
+- Needed data: shot_name 582
+- Data:
+  - == shots_off: 3 seeds
+  - points 25 (ball_in_net 18, double_bounce 4, out_of_bounds 2, body_hit 1) | AI hits 577
+  - contact snap-back 11 of 603 hits (2%) | head-to-ball over 15 cm 14 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 45 of 577 | paddle flutter episodes 520 | pose changed in last 0.3 s 1 of 603 (+38 reflex blocks on balls inside the reaction delay)
+  - serves 26, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 22 of 577 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 12.0 / p90 9.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.91 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 12.1 / p90 9.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.89 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 13.2 / p90 9.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.91 ms per tick (budget average 3 ms)  OK
+- Verdict: Baseline, style layer off, same seeds: reset wobble 27 of 150 (18%) and lob 8 of 27 are there WITHOUT styles; nets 18 of 582 (3.1%), stretched 3.8% (smash 15 of 32), half-volley 0 snaps of 29 and 6.9 m/s, block 0 nets of 30, and the 1 late pose switch FAIL is also there (not from the styles). So: the half-volley style and the block's softening hurt; reset wobble and overhead stretch are older.
+
+## 2026-11-26 07:51 · shots_v3 · bench_seeds
+- Objective: second round (half-volley style off, block less soft, backhand overhead reach narrowed, returns flattened): do half-volley snaps, block nets and backhand overhead stretch fall to the baseline's level (shots_off), with stretched contacts back under 5%? ship if so
+- Seeds: 1 2 3 × 300 s (why: same three seeds as shots_v1 / v2 / off, to compare per-shot rates after the second round of fixes) · wall 54 s
+- Needed data: shot_name 558
+- Data:
+  - == shots_v3: 3 seeds
+  - points 27 (ball_in_net 19, double_bounce 5, body_hit 2, out_of_bounds 1) | AI hits 557
+  - contact snap-back 3 of 585 hits (1%) | head-to-ball over 15 cm 14 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 69 of 555 | paddle flutter episodes 438 | pose changed in last 0.3 s 1 of 586 (+29 reflex blocks on balls inside the reaction delay)
+  - serves 29, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 14 of 557 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 8.1 / p90 9.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.92 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 12.8 / p90 9.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.92 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 12.3 / p90 8.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.95 ms per tick (budget average 3 ms)  OK
+- Verdict: After round 2 (half-volley style off, block -0.2, backhand overhead reach narrowed, returns flattened): snap-back 0.5% (baseline 1.8%), stretched 2.5% (3.8%), half-volley 0 snaps of 21 at 7.2 m/s, deep return apex 1.84 m (2.66), block nets 2 of 34. Still: backhand overhead stretched 6 of 9, reset wobble 43 of 158 (27%), roll dink nets 4 of 59, 1 late pose switch (as baseline).
+
+## 2026-11-26 07:53 · shots_v4 · bench_seeds
+- Objective: reset and push dink wind-ups kept longer (0.85 / 0.55 of the pose's own, floor 0.2 m): does their wobble fall back to the baseline (18% reset, 4% dink in shots_off)? ship either way if rules pass; note the result
+- Seeds: 1 2 3 × 300 s (why: same three seeds, per-shot wobble after restoring reset and push dink wind-up length) · wall 55 s
+- Needed data: shot_name 575
+- Data:
+  - == shots_v4: 3 seeds
+  - points 26 (ball_in_net 22, body_hit 2, out_of_bounds 1, double_bounce 1) | AI hits 572
+  - contact snap-back 11 of 599 hits (2%) | head-to-ball over 15 cm 14 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 69 of 570 | paddle flutter episodes 460 | pose changed in last 0.3 s 2 of 599 (+34 reflex blocks on balls inside the reaction delay)
+  - serves 27, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 17 of 572 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 2
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 12.7 / p90 10.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.98 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 13.3 / p90 10.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.02 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 12.4 / p90 9.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.96 ms per tick (budget average 3 ms)  OK
+- Verdict: Longer reset / push dink wind-ups did not lower their wobble (reset 45 of 163 = 28%, push 10 of 92): not a wind-up length effect. Roll dink nets 6 of 65 again: its topspin is taken off (spin kept as planned). Rules: all PASS except 2 late pose switches (1 in the baseline). Shipped at this state: snap-back 1.8%, stretched 3.0%, wobble 12% (baseline 8%). Open: reset wobble above baseline (28% vs 18%), backhand overhead stretch.
+
+## 2026-11-26 08:28 · play_c · bench
+- Objective: after counting styled swing samples and styling the AI held wind-up call: 0 errors and the match is unchanged in outcome terms (compile check)
+- Seeds: 1 × 30 s · wall 6 s
+- Data:
+  - Points 2 (body_hit 1, ball_in_net 1) | rally 8.0s, between 8.9s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: 0 errors. `tools/shot_style_play_check.gd` (120 s all-AI): 1,704 swing samples were built from a styled pose across 11 styles, on the wind-up side, at contact and on the finish side, with keys 8 to 75 cm from the contact pose's own. The AI held wind-up call never carried a style (0 samples). Some strokes (dink volley, chip return, drop volley) show no finish samples: the game settles those without a follow-through.
+
+## 2026-11-26 08:40 · shoe_n · bench
+- Objective: shoes drawn from their own foot (native card build): 0 errors with the C++ cards
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (body_hit 1, ball_in_net 1, out_of_bounds 1) | rally 7.1s, between 7.4s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: 0 errors with the C++ card build after giving each shoe its own view cell (the foot's yaw).
+
+## 2026-11-26 08:40 · shoe_s · bench
+- Objective: twin check: the script card build with the same shoe change: 0 errors and gameplay poses IDENTICAL to the native run (visual-only change)
+- Seeds: 1 × 60 s · wall 12 s
+- Base: shoe_n: IDENTICAL within 1.00 mm
+- Data:
+  - Points 3 (body_hit 1, ball_in_net 1, out_of_bounds 1) | rally 7.1s, between 7.4s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Script twin (native_math=0): 0 errors, gameplay poses IDENTICAL to shoe_n within 1 mm: the shoe change is visual only and both builds run.
+
+## 2026-11-26 08:43 · checks_c · bench
+- Objective: joint check colours on the AutoPose arrows (studio only): match still compiles with 0 errors
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 8.9s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: 0 errors. Studio-only change (arrow colours and labels from the pose checker's limits); tools/autopose_handles_tests.gd 31 checks pass.
+
+## 2026-11-26 08:48 · face_c · bench
+- Objective: paddle face arrow and forehand / backhand label (studio only): match compiles with 0 errors
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 8.9s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: 0 errors. Studio-only (paddle face arrow, forehand / backhand label, palm arrow at the wrist); tools/autopose_handles_tests.gd 37 checks pass.
+
+## 2026-11-26 09:42 · walk_base · bench
+- Objective: baseline before the dead-ball footwork fix: shot sequence to compare after (rallies must be unchanged)
+- Seeds: 1 × 90 s · wall 15 s
+- Data:
+  - Points 3 (body_hit 1, ball_in_net 1, out_of_bounds 1) | rally 7.1s, between 7.4s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Baseline before the dead-ball footwork fix (shot sequence kept for comparison).
+
+## 2026-11-26 09:42 · walk_fix · bench
+- Objective: after the dead-ball footwork fix (foot leash 0.36 m and upright late walk, both only between points): 0 errors and the same shot sequence as walk_base (rallies unchanged)
+- Seeds: 1 × 90 s · wall 16 s
+- Data:
+  - Points 2 (body_hit 1, ball_in_net 1) | rally 9.4s, between 8.7s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: 0 errors. The shot sequence matches walk_base for the first point (4 shots) and differs after the first between-point walk: the fix only acts while the ball is dead, but the feet then start the next point a few centimetres elsewhere, and the match diverges from there. Not a rally rule change.
+
+## 2026-11-26 09:48 · walk_v2 · bench_seeds
+- Objective: dead-ball footwork (leash 0.36 m, upright late walk, your stick as a run with the body turned to travel): 0 errors, animation rules PASS, serves fine; feet left behind per tools/foot_lag_report.py
+- Seeds: 1 × 120 s · wall 21 s
+- Data:
+  - == walk_v2: 1 seeds
+  - points 2 (body_hit 1, ball_in_net 1) | AI hits 91
+  - contact snap-back 0 of 94 hits (0%) | head-to-ball over 15 cm 0 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 12 of 91 | paddle flutter episodes 67 | pose changed in last 0.3 s 0 of 94 (+3 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 91 AI hits
+  - budget s1 (serial): Worst tick: mean 8.9 / p90 8.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.65 ms per tick (budget average 3 ms)  OK
+- Verdict: 0 errors, animation rules PASS. Human-seat probe (tools/walk_shape_probe.gd, stick pushed back between points): the 5.3 m/s crouched backpedal before the serve is gone; trunk tilt p95 32 -> 18 deg, lowest hips 0.73 -> 0.81 m, farthest foot 0.44 -> 0.43 m. Game-run walk (3 seeds): worst trailing leg 46 -> 42 deg, farthest foot 0.60 -> 0.57 m: a small gain only.
+
+## 2026-11-26 09:58 · shoe2_n · bench
+- Objective: shoe direction fix (foot's own -Z; body facing on dead-ball walks): 0 errors with the C++ cards
+- Seeds: 1 × 40 s · wall 8 s
+- Data:
+  - Points 2 (body_hit 1, ball_in_net 1) | rally 9.4s, between 8.7s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: 0 errors. Shoes read the foot joint's own -Z (the far side's shoes were drawn backwards: 170 deg off the body) and follow the drawn body on dead-ball walks; probe over 60 s: no shoe 90 deg or more off its body for any of the four players (mean 0.3-0.6 view cells in play, 0 on walks).
+
+## 2026-11-26 09:58 · shoe2_s · bench
+- Objective: twin check for the shoe direction fix: script card build, 0 errors, gameplay poses IDENTICAL to shoe2_n
+- Seeds: 1 × 40 s · wall 9 s
+- Base: shoe2_n: DIVERGED at tick index 1149: p3.ForearmPivot#11 moved 12.42 mm (tol 1.00 mm)
+- Data:
+  - Points 2 (body_hit 1, ball_in_net 1) | rally 9.4s, between 8.7s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: Script twin: 0 errors, but poses DIVERGED from shoe2_n at tick 1149 (38 s; p3 forearm 12 mm). Not from the shoe fix by reasoning (the card build does not feed gameplay joints), and a second native run (shoe2_n2) is IDENTICAL to shoe2_n, so the match is repeatable: the script and C++ maths differ somewhere this match reaches. The same check earlier in the session (shoe_n / shoe_s, 60 s) was IDENTICAL. Cause not found: open.
+
+## 2026-11-26 09:59 · shoe2_n2 · bench
+- Objective: is the match still repeatable run to run (same build, same seed)? a native run against shoe2_n: IDENTICAL expected; if not, something added this session is not deterministic
+- Seeds: 1 × 40 s · wall 9 s
+- Base: shoe2_n: IDENTICAL within 1.00 mm
+- Data:
+  - Points 2 (body_hit 1, ball_in_net 1) | rally 9.4s, between 8.7s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: IDENTICAL to shoe2_n: the same build and seed repeat exactly.
+
+## 2026-11-26 10:06 · toes_c · bench
+- Objective: shoe corners under the court lifted to its surface in the card shader (visual only): 0 errors
+- Seeds: 1 × 30 s · wall 6 s
+- Data:
+  - Points 2 (body_hit 1, ball_in_net 1) | rally 9.4s, between 8.9s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: 0 errors. Shader-only change (pixel_card_body.gdshaderinc vertex): a shoe or shin card corner under the court slides along its line of sight to the court's surface, so the toes of a player facing the camera are drawn on the floor instead of hidden under it. Captures: logs/pose_studio_shots/shoes_p1_toes_on_floor.png against shoes_p1_before.png.
+
+## 2026-11-26 10:13 · toes2_c · bench
+- Objective: shoe card moved whole along the sight lines (replaces the corner slide that broke legs in close views): 0 errors
+- Seeds: 1 × 30 s · wall 6 s
+- Data:
+  - Points 2 (body_hit 1, ball_in_net 1) | rally 9.4s, between 8.9s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: 0 errors. Build 163's corner slide stretched shin and shoe cards in close views (Pose Studio legs came apart: the user's screenshot). Replaced: the whole shoe card (found by VERTEX_ID and atlas row, shins untouched) moves toward the camera by one share for all four corners, so its screen picture is unchanged at any distance. Captures: logs/pose_studio_shots/lift2_1_contact.png (studio, legs whole) and shoes_p1_toes_on_floor.png (match, toes on the court).
+
+## 2026-11-26 11:00 · ws_off · bench_seeds
+- Objective: base for stroke stance steps (switch off): hits, stretched contacts, faults and animation rules to compare against
+- Seeds: 1 × 120 s · wall 21 s
+- Data:
+  - == ws_off: 1 seeds
+  - points 2 (ball_in_net 2) | AI hits 86
+  - contact snap-back 0 of 89 hits (0%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 13 of 86 | paddle flutter episodes 67 | pose changed in last 0.3 s 0 of 89 (+5 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 86 AI hits
+  - budget s1 (serial): Worst tick: mean 7.4 / p90 9.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.69 ms per tick (budget average 3 ms)  OK
+- Verdict: Base for the stroke stance steps (switch off): all animation rules pass, 86 AI hits, 3 stretched.
+
+## 2026-11-26 11:00 · ws_on · bench_seeds
+- Objective: stroke stance steps on (shuffle steps and run stop land in the stroke pose's stance): keep if no rule fails and stretched contacts / hits do not get worse than ws_off
+- Seeds: 1 × 120 s · wall 21 s
+- Base: ws_off: s1 IDENTICAL
+- Stopped: seed 1 is IDENTICAL to ws_off_s1: no gameplay difference, other seeds would match
+- Data:
+  - == ws_on: 1 seeds
+  - points 2 (ball_in_net 2) | AI hits 86
+  - contact snap-back 0 of 89 hits (0%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 13 of 86 | paddle flutter episodes 67 | pose changed in last 0.3 s 0 of 89 (+5 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 86 AI hits
+  - budget s1 (serial): Worst tick: mean 7.4 / p90 9.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.68 ms per tick (budget average 3 ms)  OK
+- Verdict: Invalid as an A/B: the new switch was not yet in PerfToggles.set_toggle / get_toggle, so Settings read it as off (perf log: stroke_stance_steps false). Same run as ws_off. Fixed, see ws_on2.
+
+## 2026-11-26 11:01 · ws_on2 · bench_seeds
+- Objective: stroke stance steps on, switch now wired (ws_on ran with it off by mistake): keep if no rule fails and stretched contacts / hits do not get worse than ws_off
+- Seeds: 1 × 120 s · wall 21 s
+- Base: ws_off: s1 IDENTICAL
+- Stopped: seed 1 is IDENTICAL to ws_off_s1: no gameplay difference, other seeds would match
+- Data:
+  - == ws_on2: 1 seeds
+  - points 2 (ball_in_net 2) | AI hits 86
+  - contact snap-back 0 of 89 hits (0%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 13 of 86 | paddle flutter episodes 67 | pose changed in last 0.3 s 0 of 89 (+5 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 86 AI hits
+  - budget s1 (serial): Worst tick: mean 7.3 / p90 9.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.66 ms per tick (budget average 3 ms)  OK
+- Verdict: Keep. Switch on (perf log: true): gameplay joints IDENTICAL to ws_off, same 86 hits, 3 stretched, all rules pass, tick cost unchanged (2.66 vs 2.69 ms). The change moves feet only. Feet result from tools/windup_feet_probe.gd (same settings, 120 s): feet within 8 cm of the stroke pose's stance at the hit in 54 of 84 strokes, against 14 of 89 with the switch off (median gap 0.05 m against 0.18 m).
+
+## 2026-11-26 11:02 · ws_fire · bench
+- Objective: does the stroke stance step fire in the bench at all (leg.stroke_step count): ws_on2 was IDENTICAL to the switch-off base
+- Seeds: 1 × 40 s · wall 8 s
+- Data:
+  - Points 2 (ball_in_net 2) | rally 11.1s, between 10.3s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: The stroke step fires in the bench (leg.stroke_step recorded), so ws_on2's IDENTICAL means gameplay does not read the changed feet, not that the code was skipped.
+
+## 2026-11-26 11:16 · ws_anchor · bench_seeds
+- Objective: anchor-foot catch-up, distance-timed steps, stance drift lead, run-stop lead, human held shots included: keep if no rule fails and hits / stretched contacts are no worse than ws_off
+- Seeds: 1 × 120 s · wall 21 s
+- Needed data: leg.stroke_step 18
+- Base: ws_off: s1 DIVERGED
+- Data:
+  - == ws_anchor: 1 seeds
+  - points 2 (ball_in_net 2) | AI hits 88
+  - contact snap-back 0 of 90 hits (0%) | head-to-ball over 15 cm 3 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 7 of 88 | paddle flutter episodes 35 | pose changed in last 0.3 s 0 of 90 (+2 reflex blocks on balls inside the reaction delay)
+  - serves 2, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 0 of 88 AI hits
+  - budget s1 (serial): Worst tick: mean 7.1 / p90 7.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.65 ms per tick (budget average 3 ms)  OK
+- Verdict: Keep. All rules pass. Against ws_off (one seed each, so read as 'no worse', not as a gain): AI hits 88 vs 86, stretched contacts 0 vs 3, wobbling wind-ups 7 vs 13, flutter episodes 35 vs 67, head-to-ball over 15 cm 3 vs 2, tick cost 2.65 vs 2.69 ms, worst tick p90 7.9 vs 9.5 ms (still over the 6 ms budget, as before). Poses DIVERGED from the first tick (legs differ), so unlike ws_on2 the rally itself changed: something in play reads the feet. Feet result from tools/windup_feet_probe.gd (same settings, 120 s): stance shape right at the hit in 66 of 86 strokes (switch off 17 of 89; without the anchor 44 of 74); delay from the stance settling to the feet making it 0.20 s (off 0.43 s, no anchor 0.27 s). Human seat (scripted, 5 held shots): already planted by the charged footwork (drive preparation hold), unchanged by the switch.
+
+## 2026-11-26 11:19 · ws_stride · bench_seeds
+- Objective: stance-shaped strides while travelling fast (stroke_stride_steps) plus speed-aware anchor: keep if no rule fails and hits / stretched contacts are no worse than ws_off
+- Seeds: 1 × 120 s · wall 21 s
+- Needed data: leg.stroke_step 16
+- Base: ws_off: s1 DIVERGED
+- Data:
+  - == ws_stride: 1 seeds
+  - points 4 (ball_in_net 3, body_hit 1) | AI hits 65
+  - contact snap-back 1 of 70 hits (1%) | head-to-ball over 15 cm 1 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 7 of 65 | paddle flutter episodes 46 | pose changed in last 0.3 s 0 of 70 (+3 reflex blocks on balls inside the reaction delay)
+  - serves 5, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 65 AI hits
+  - budget s1 (serial): Worst tick: mean 7.0 / p90 8.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.66 ms per tick (budget average 3 ms)  OK
+- Verdict: Keep. All rules pass (one seed, read as 'no worse'): against ws_off, stretched contacts 2 of 65 vs 3 of 86, wobbling wind-ups 7 of 65 vs 13 of 86, flutter 0.66 vs 0.75 per hit, snap-back 1 of 70 vs 0 of 89, head-to-ball over 15 cm 1 vs 2, tick cost 2.66 vs 2.69 ms, worst tick p90 8.6 vs 9.5 ms (over the 6 ms budget, as before). The rally differs from the base (4 points and 65 hits vs 2 and 86): feet are read in play, as in ws_anchor. Feet result from tools/windup_feet_probe.gd (two seeds, 120 s): stance shape right at the hit in 45 of 64 and 39 of 52; made before the hit in 55 of 64 and 47 of 52; delay 0.17 and 0.07 s (switch off 0.43 s); feet set 0.27 s before the hit (off 0.00 s); fast arrivals with the shape right 7 of 13 and 9 of 11 (off 3 of 16); no planted-foot slide.

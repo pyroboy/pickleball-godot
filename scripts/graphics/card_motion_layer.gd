@@ -61,6 +61,8 @@ const GRAVITY_DROP: = 0.04    # m the body drops as the inside foot unweights
 const GRAVITY_LEAN_DEG: = 7.0 # the body falls toward where it is going
 const DIAG_TURN_DEG: = 30.0   # chest turn toward a forward-diagonal run (the V-cut); the hips take DIAG_HIP_SHARE
 const DIAG_HIP_SHARE: = 0.6
+const WATCH_TURN_DEG: = 14.0  # most the chest turns toward the ball while the other team has it
+const WATCH_SHARE: = 0.45     # share of the angle to the ball the chest takes (the head does the rest)
 const SHUFFLE_DROP: = 0.055   # m the body sits lower in a fast side shuffle (the feet are wide apart)
 const SHUFFLE_EASE: = 0.18    # s to sink / come back up
 const STANCE_LEAN: = 0.8      # share of the way to a foot the hips shift at full weight on it (card_stance.gd)
@@ -754,6 +756,15 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 		var ang: float = fwd.signed_angle_to(_dir.normalized(), Vector3.UP)
 		if cos(ang) > 0.2:   # forward diagonals only: retreats keep facing the play
 			want_turn = clampf(rad_to_deg(ang), -DIAG_TURN_DEG, DIAG_TURN_DEG) * absf(sin(2.0 * ang)) * smoothstep(1.2, 2.6, _speed)
+	# Watching the ball: while the other team has it, hips and chest turn a little toward it
+	# (the head already follows it, player_head_gaze.gd), so a pair reads as tracking the hitter.
+	if on and not swinging:
+		var ball = player._get_ball_ref() if player.has_method("_get_ball_ref") else null
+		if ball != null and ball.is_in_play and ball.last_hit_by == player.player_num:
+			var to_ball: Vector3 = ball.get_global_transform_interpolated().origin - body.get_global_transform_interpolated().origin
+			to_ball.y = 0.0
+			if to_ball.length_squared() > 1.0 and to_ball.dot(fwd) > 0.0:
+				want_turn += clampf(rad_to_deg(fwd.signed_angle_to(to_ball.normalized(), Vector3.UP)) * WATCH_SHARE, -WATCH_TURN_DEG, WATCH_TURN_DEG)
 	_diag = lerpf(want_turn, _diag, pow(0.5, delta / 0.09)) if delta > 0.0 else want_turn
 	flow = Vector3(hop, GRAVITY_DROP * g, _diag)
 	if hop <= 1e-4 and g <= 1e-3 and _flow_wide <= 1e-3 and absf(_diag) < 0.3: return
@@ -916,11 +927,14 @@ func _stand_straight(delta: float, swinging: bool) -> void:
 	stand_raise = 0.0
 	var player = _rig._player
 	var want: = 0.0
-	if enabled() and not _rig._raw and not swinging and _expressions != null and _expressions.shown_context() == "idle" \
+	var strolling: bool = player.has_method("dead_ball_walk") and player.dead_ball_walk()   # the game's walk, or your own stick after the point
+	# Still walking back when the next serve is already called: stay upright until the player
+	# arrives (before, the body sank into the ready crouch mid-walk and walked on in a squat).
+	var late_walk: bool = strolling and _speed > 0.5
+	if enabled() and not _rig._raw and not swinging and _expressions != null and (_expressions.shown_context() == "idle" or late_walk) \
 			and not (_tap != null and _tap._hands_busy(player)) and not _ball_action_playing():
 		# Between points the walk stays upright too (the athletic crouch is for the rally); any
 		# other time the stance comes back as soon as the player moves.
-		var strolling: bool = player.has_method("_between_point_owner") and player._between_point_owner() != null
 		want = 1.0 if strolling else 1.0 - smoothstep(0.3, 1.0, _speed)
 	# This player's own speed (CardProfile), eased in and out rather than linear.
 	var ease: float = STAND_EASE

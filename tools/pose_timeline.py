@@ -119,6 +119,7 @@ if swings:
         return nrm([d0[i] + dv[i] * t for i in range(3)])
     idx = {r["tick"]: k for k, r in enumerate(rows)}
     c = collections.Counter(); gaps = []; snaps = []; ctx = collections.Counter()
+    per = []   # --by-shot: (tick, snapped, wind-up reversals or -1, head-to-ball gap)
     for p in players:
         key = f"i{p}"
         for h in hits[p]:
@@ -128,13 +129,16 @@ if swings:
             # the hit happens during tick h: rows h (before) and h+1 (after)
             gaps.append(closest(head(rows[k], p), head(rows[k + 1], p), rows[k]["ball"], rows[k + 1]["ball"]))
             v1 = sub(rel(rows[k], p), rel(rows[k - 1], p)); v0 = sub(rel(rows[k + 1], p), rel(rows[k], p))
-            if nrm(v1) > 0.05 and nrm(v0) > 0.02 and dot(v0, v1) < 0: c["snap"] += 1; snaps.append(nrm(v0))
+            snapped = nrm(v1) > 0.05 and nrm(v0) > 0.02 and dot(v0, v1) < 0
+            if snapped: c["snap"] += 1; snaps.append(nrm(v0))
+            per.append([h, snapped, -1, gaps[-1]])
             start = next((j for j in range(k - 20, k) if rows[j][key][6] and rows[j][key][6][2]), None)
             if start is not None:
                 path = [rel(rows[j], p) for j in range(start, k - 2)]
                 vs = [sub(path[i], path[i - 1]) for i in range(1, len(path))]
                 rv = sum(1 for i in range(1, len(vs)) if nrm(vs[i]) > 0.01 and nrm(vs[i - 1]) > 0.01 and dot(vs[i], vs[i - 1]) < 0)
                 c["windups"] += 1; c["windup_rev1"] += rv >= 1; c["windup_rev2"] += rv >= 2
+                per[-1][2] = rv
         # flutter episodes: body-relative paddle reverses, >= 1 cm moves, 2+ reversals in 6 ticks
         rl = [rel(r, p) for r in rows]; vel = [sub(rl[i], rl[i - 1]) for i in range(1, len(rl))]
         last = -99; run = 0
@@ -153,6 +157,20 @@ if swings:
     print(f"  wind-ups that reverse: {c['windup_rev1']} of {c['windups']} (twice or more: {c['windup_rev2']}; once is the normal backswing)")
     g = sorted(gaps)
     if g: print(f"  paddle head to ball at contact: median {g[len(g) // 2] * 100:.1f} cm, worst {g[-1] * 100:.1f} cm, over 15 cm: {sum(1 for x in g if x > 0.15)}")
+    if "--by-shot" in sys.argv:
+        # Which named shots (perf note shot_name, written a tick or two after the hit) carry the faults.
+        import json as _json
+        names = {}
+        for line in open(f"logs/bench_{bench}.perf.jsonl"):
+            if '"shot_name"' in line:
+                d = _json.loads(line); names[d["data"]["tick"]] = d["data"]["name"]
+        table = collections.defaultdict(lambda: [0, 0, 0, 0, 0])   # hits, snaps, wind-ups, wobbles, gaps over 15 cm
+        for tick, snapped, rv, gap in per:
+            name_s = next((names[tick + o] for o in (0, 1, 2, 3, -1) if tick + o in names), "(unnamed)")
+            row = table[name_s]; row[0] += 1; row[1] += snapped; row[2] += rv >= 0; row[3] += rv >= 2; row[4] += gap > 0.15
+        print("  by shot: hits, snap-backs, wobbly wind-ups (of wind-ups seen), head over 15 cm from the ball")
+        for name_s, row in sorted(table.items(), key=lambda kv: -kv[1][0]):
+            print(f"    {name_s:18s} {row[0]:4d}  snap {row[1]:2d}  wobble {row[3]:2d} of {row[2]:3d}  far {row[4]:2d}")
     secs = len(rows) / 30.0
     print(f"  paddle flutter episodes: {sum(ctx.values())} ({sum(ctx.values()) / secs * 60:.0f} per min): " + ", ".join(f"{k} {v}" for k, v in ctx.most_common()))
     sys.exit(0)

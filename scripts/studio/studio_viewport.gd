@@ -53,7 +53,7 @@ const DOT_OUTLINE := Color("122630")
 const SELECT_COLOR := Color("71f5da")
 const AP_IDS := ["right_hand", "left_hand", "paddle_tip", "right_elbow", "left_elbow", "right_knee", "left_knee",
 	"right_foot", "left_foot", "hips", "chest", "head", "right_shoulder", "left_shoulder", "right_hip", "left_hip",
-	"paddle_edge_a", "paddle_edge_b", "right_toe", "left_toe"]
+	"paddle_edge_a", "paddle_edge_b", "right_toe", "left_toe", "head_aim"]
 ## Rotate handles (ring with a turn arc): drag turns that part, it does not move it.
 const AP_ROTATE := ["right_shoulder", "left_shoulder", "right_hip", "left_hip", "right_toe", "left_toe"]
 const AP_EDGES := ["paddle_edge_a", "paddle_edge_b"]
@@ -63,7 +63,10 @@ const AP_NAMES := {"right_hand": "Right hand", "left_hand": "Left hand", "paddle
 	"right_shoulder": "Right shoulder (turn upper body)", "left_shoulder": "Left shoulder (turn upper body)",
 	"right_hip": "Right hip (turn hips)", "left_hip": "Left hip (turn hips)",
 	"paddle_edge_a": "Paddle edge (roll the face)", "paddle_edge_b": "Paddle edge (roll the face)",
-	"right_toe": "Right toes (turn the foot)", "left_toe": "Left toes (turn the foot)"}
+	"right_toe": "Right toes (turn the foot)", "left_toe": "Left toes (turn the foot)", "head_aim": "Head direction (turn the head)"}
+const FACE_FOREHAND := Color("ffd24a")   # paddle face arrows: the forehand face (palm behind it)
+const FACE_BACKHAND := Color("58dfdb")   # the backhand face (back of the hand behind it)
+const GUIDE_COLORS := [Color("7ee081"), Color("ffd24a"), Color("ff5a4a")]   # joint in range / close to a limit / past it
 const AP_ARM := Color("5fb8ff")
 const AP_LEG := Color("7ee081")
 const AP_BODY := Color("d59cff")
@@ -903,7 +906,7 @@ func _update_ap() -> bool:
 
 func _ap_color(id: String) -> Color:
 	if id.ends_with("_toe"): return AP_LEG
-	if id in ["hips", "chest", "head"] or id in AP_ROTATE: return AP_BODY
+	if id in ["hips", "chest", "head", "head_aim"] or id in AP_ROTATE: return AP_BODY
 	if id in AP_EDGES: return TIP_COLOR
 	if id.ends_with("_knee") or id.ends_with("_foot"): return AP_LEG
 	return TIP_COLOR if id == TIP_ID else AP_ARM
@@ -932,7 +935,88 @@ func _draw_lock(c: Vector2, pinned: bool, hot: bool) -> void:
 	draw_line(sh + Vector2(-2.4, 0), sh + Vector2(-2.4, 0.6 if pinned else -0.2), col, 1.4, true)
 	draw_line(sh + Vector2(2.4, 0), sh + Vector2(2.4, 0.6), col, 1.4, true)
 
+## An arrow in preview points: outline, shaft, head.
+func _draw_arrow(a: Vector2, b: Vector2, col: Color, width: float) -> void:
+	var d: Vector2 = b - a
+	if d.length() < 6.0: return
+	var u: Vector2 = d.normalized()
+	var side: Vector2 = Vector2(-u.y, u.x)
+	var head: float = clampf(d.length() * 0.35, 7.0, 13.0) * (TOUCH_DRAW if touch else 1.0)
+	var neck: Vector2 = b - u * head
+	draw_line(a, neck, DOT_OUTLINE, width + 2.5, true)
+	draw_colored_polygon(PackedVector2Array([b + u * 2.0, neck + side * (head * 0.6 + 1.5), neck - side * (head * 0.6 + 1.5)]), DOT_OUTLINE)
+	draw_line(a, neck, col, width, true)
+	draw_colored_polygon(PackedVector2Array([b, neck + side * head * 0.5, neck - side * head * 0.5]), col)
+
+## Guide arrows (autopose_solver.guide_arrows): which way each elbow and knee is bent out, which
+## way the chest and the pelvis face, and which way the paddle face points at the wrist. Drawn
+## under the rings; never dragged.
+func _draw_guides(rect: Rect2) -> void:
+	if studio == null or not studio.autopose_on or not studio._ok() or preview.player == null: return
+	# Colour = is the joint in a natural range (the pose checker's limits): green fine, amber
+	# close to a limit, red past it. Amber and red arrows are thicker and carry a short label.
+	var checks: Dictionary = studio.autopose_joint_checks()
+	for g in studio.autopose_solver().guide_arrows(preview.player):
+		var a: Vector2 = preview._world_screen_position(g.from)
+		var b: Vector2 = preview._world_screen_position(g.to)
+		if not a.is_finite() or not b.is_finite() or not rect.has_point(a): continue
+		var id: String = str(g.id)
+		var check: Array = checks.get(id, [0, ""])
+		var level: int = int(check[0])
+		var k: float = TOUCH_DRAW if touch else 1.0
+		_draw_arrow(a, b, Color(GUIDE_COLORS[clampi(level, 0, 2)], 0.95), (2.0 if level == 0 else 3.0) * k)
+		if level > 0 and not (id.begins_with("left_") and id.trim_prefix("left_") in ["hip", "shoulder"]):   # one label for a pair
+			var words: PackedStringArray = str(check[1]).split(" · ")
+			_draw_label(b, words[1] if words.size() > 1 else words[0])
+
+## The paddle face that points at the net: an arrow from the middle of the head, and a label
+## saying whether that is the forehand face (palm behind it) or the backhand face.
+func _draw_paddle_face(rect: Rect2) -> void:
+	if studio == null or not studio.autopose_on or not studio._ok() or preview.player == null or not studio.tip_available(): return
+	var face: Dictionary = studio.autopose_solver().paddle_face(preview.player)
+	if face.is_empty(): return
+	var a: Vector2 = preview._world_screen_position(face.from)
+	if not a.is_finite() or not rect.has_point(a): return
+	var check: Array = studio.autopose_joint_checks().get("paddle", [0, ""])
+	var k: float = TOUCH_DRAW if touch else 1.0
+	# One arrow out of each face, each in its own colour and with its own short tag. The face
+	# toward the net is the thicker one; the label under the paddle names it (amber when it is
+	# the wrong face for this stroke).
+	var net_is_forehand: bool = str(face.label) == "FOREHAND"
+	var known: bool = bool(face.known)
+	var low: float = a.y
+	var tags: Array = []
+	for side in [["forehand_to", FACE_FOREHAND, "FH", net_is_forehand], ["backhand_to", FACE_BACKHAND, "BH", not net_is_forehand]]:
+		var tip: Vector2 = preview._world_screen_position(face[side[0]])
+		if not tip.is_finite(): continue
+		_draw_arrow(a, tip, Color(side[1] if known else AP_LOCKED, 0.95), (3.2 if bool(side[3]) and known else 2.0) * k)
+		if known and a.distance_to(tip) >= 6.0:
+			var at: Vector2 = tip + (tip - a).normalized() * 12.0 * k
+			tags.append([at, str(side[2]), side[1]])
+			low = maxf(low, at.y)
+	# The label sits under both arrows and their tags, so it never covers one.
+	if str(face.label) != "":
+		var words: String = str(face.label) + " face to the net"
+		_draw_label(Vector2(a.x - 90.0 * k, low + 40.0 * k), words + (" · wrong face for this stroke" if int(check[0]) > 0 else ""))
+	for tag in tags: _draw_tag(tag[0], tag[1], tag[2])
+
+## A short tag centred on a point (the FH / BH marks at the paddle face arrows).
+func _draw_tag(at: Vector2, text: String, col: Color) -> void:
+	var font := get_theme_default_font()
+	var fs: int = int(get_theme_default_font_size() * 0.8)
+	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
+	var corner := at - tw * 0.5
+	draw_rect(Rect2(corner + Vector2(-4, -2), tw + Vector2(8, 4)), Color(DOT_OUTLINE, 0.85))
+	draw_string(font, corner + Vector2(0, tw.y * 0.78), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, col)
+
 func _draw_ap(rect: Rect2) -> void:
+	_draw_guides(rect)
+	_draw_paddle_face(rect)
+	# The head direction handle is an arrow from the head to its ring.
+	var aim_i := AP_IDS.find("head_aim")
+	var head_i := AP_IDS.find("head")
+	if aim_i >= 0 and head_i >= 0 and aim_i < _ap.size() and _ap[aim_i].is_finite() and _ap[head_i].is_finite():
+		_draw_arrow(_ap[head_i], _ap[aim_i], Color(AP_BODY, 0.95), 2.5 * (TOUCH_DRAW if touch else 1.0))
 	for i in _ap.size():
 		var p: Vector2 = _ap[i]
 		if not p.is_finite() or not rect.has_point(p): continue
@@ -977,12 +1061,29 @@ func _draw_ap(rect: Rect2) -> void:
 		_draw_label(_ap[li] + (LOCK_OFF if hover_lock else Vector2.ZERO), String(AP_NAMES.get(lab, lab)) if drag == Drag.AUTOPOSE
 			else _lock_label(lab) if hover_lock else _ap_label(lab))
 
+## Labels drawn this frame: a new one that would cover an earlier one steps below it.
+var _label_rects: Array = []
+var _label_frame := -1
+
 func _draw_label(p: Vector2, text: String) -> void:
 	var font := get_theme_default_font()
 	var fs := get_theme_default_font_size()
 	var tw := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)
 	var at := Vector2(clampf(p.x + 12.0, 2.0, maxf(2.0, size.x - tw.x - 10.0)), clampf(p.y - 10.0, tw.y + 2.0, size.y - 4.0))
-	draw_rect(Rect2(at + Vector2(-5, -tw.y), tw + Vector2(10, 6)), Color(DOT_OUTLINE, 0.85))
+	if _label_frame != Engine.get_process_frames():
+		_label_frame = Engine.get_process_frames()
+		_label_rects.clear()
+	var box := Rect2(at + Vector2(-5, -tw.y), tw + Vector2(10, 6))
+	for i in 6:
+		var hit := false
+		for other in _label_rects:
+			if box.intersects(other):
+				box.position.y = other.end.y + 2.0
+				hit = true
+		if not hit: break
+	at = box.position + Vector2(5, tw.y)
+	_label_rects.append(box)
+	draw_rect(box, Color(DOT_OUTLINE, 0.85))
 	draw_string(font, at + Vector2(0, -3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, DOT_HOVER)
 
 ## Data for ui_dump / the link `autopose_handles`: every AutoPose handle in preview points.

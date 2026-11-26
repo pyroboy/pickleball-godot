@@ -62,6 +62,11 @@ const STROKE_FIELDS := [
 	"speed_lead_start", "speed_lead_end", "speed_strike_start", "speed_strike_end", "speed_finish_start", "speed_finish_end",
 	"speed_lead_points", "speed_strike_points", "speed_finish_points",
 	"windup_body", "follow_through_body", "charge_duration",
+	# Shot style trigger and ball effect (posture_definition.gd "Shot Style").
+	"zone_behind",
+	"style_trigger", "style_kind", "style_air", "style_zone", "style_side", "style_contact_body", "style_height_min", "style_height_max", "style_pace_min", "style_pace_max",
+	"style_charge_min", "style_charge_max", "style_aim_wide_min", "style_favoured_by", "style_only_favoured", "style_priority",
+	"style_effect_strength", "style_spin", "style_spin_amount", "style_speed", "style_arc",
 ]
 const BASE_FIELDS := [
 	"canonical_intent", "stroke_overlay_mix", "recovery_time", "landing_lockout_time", "jump_window",
@@ -73,7 +78,8 @@ const UNIT_FIELDS := [
 	"ready_curve_auto", "ready_curve_bow", "ready_curve_round", "ready_curve_peak",
 ]
 const INTEGER_MAX := {"left_hand_mode": 4, "play_authored_keys": 1, "game_built_keys": 1, "lead_foot": 1, "paddle_hand": 1, "paddle_pitch_sign_source": 2,
-	"paddle_yaw_sign_source": 2, "paddle_roll_sign_source": 2, "ft_ease_curve": 2, "canonical_intent": 8}
+	"paddle_yaw_sign_source": 2, "paddle_roll_sign_source": 2, "ft_ease_curve": 2, "canonical_intent": 8,
+	"style_trigger": 1, "style_kind": 8, "style_air": 2, "style_zone": 5, "style_side": 3, "style_contact_body": 1, "style_favoured_by": 7, "style_only_favoured": 1, "style_spin": 3, "style_priority": 100}
 const POSITIVE_FIELDS := ["stance_width", "crouch_amount", "paddle_floor_clearance", "split_step_hop_height", "lunge_distance"]
 
 static var last_error: String = ""
@@ -314,7 +320,7 @@ static func _identity(def: Resource) -> Dictionary:
 		return {}
 	if def.get_script() == BasePose and def.base_pose_id >= 0 and def.base_pose_id <= 21:
 		return {"group": "base_poses", "id": str(def.base_pose_id)}
-	if def.get_script() == Posture and def.posture_id >= 0 and def.posture_id <= 20:
+	if def.get_script() == Posture and def.posture_id >= 0 and def.posture_id <= 89:   # 0-20 contact poses, 30-89 shot styles (90+ are ball actions)
 		return {"group": "postures", "id": str(def.posture_id)}
 	return {}
 
@@ -431,6 +437,8 @@ static func _valid_number(field: String, value) -> bool:
 		return float(value) == floor(float(value)) and value >= 0 and value <= INTEGER_MAX[field]
 	if field in UNIT_FIELDS:
 		return value >= 0.0 and value <= 1.0
+	if field.begins_with("style_"):
+		return value >= -1.0 and value <= 30.0
 	if field == "weight_shift":
 		return absf(value) <= 2.0
 	if field == "shoulder_protraction_m":

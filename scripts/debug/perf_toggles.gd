@@ -31,8 +31,14 @@ static var ready_restore_skip: bool = true    # 3: a waiting AI's pose restore i
 static var held_curve_prewarm: bool = true    # 1: your held-HIT curves built ahead while no ball is coming, not mid-rally on first use
 static var simple_hand_shape: bool = true     # 3: the hand the ball can hit is one palm box (12 triangles), not the skinned 702-triangle hand with fingers; set when a match is built
 static var simple_hands: bool = true          # 3: hands as posed (pixel cards draw them): no grip-roll fit, no wrist-limit / free-hand solve in rallies, wrist limits never block a hit
+static var stroke_anchor_steps: bool = true  # footwork: a planted foot near its stroke stance is the anchor; the other foot catches up to it (one step makes the stance)
+static var hold_continues_prepose: bool = true  # your HIT hold winds up from the pre-pose already on show, not from Ready again
+static var stroke_stride_steps: bool = true  # footwork: travelling fast with a stroke pose on show, strides land in the stance's shape instead of the plain run cycle
+static var stroke_human_steps: bool = true   # footwork: your own held shots plant into the stroke stance too
+static var stroke_stance_steps: bool = true  # footwork: while a stroke pose shows, shuffle steps and the run stop land in that pose's stance (Wind-up feet, then Contact feet)
 
 const NAMES: Array[String] = [
+	"stroke_stance_steps", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
 	"single_physics_step", "display_paced_30", "human_plan_once", "touch_on_change",
 	"contact_idle_skip", "contact_lean", "card_redraw_on_change", "ai_plan_once", "crowd_offscreen_skip",
 	"material_prewarm", "env_bake_cache", "pose_math_cache", "swing_restore_light", "hand_turn_closed_form",
@@ -68,10 +74,20 @@ static func set_toggle(toggle_name: String, value: bool) -> void:
 		"card_build_off_tick": card_build_off_tick = value
 		"ready_restore_skip": ready_restore_skip = value
 		"native_math": native_math = value
+		"stroke_stance_steps": stroke_stance_steps = value
+		"stroke_anchor_steps": stroke_anchor_steps = value
+		"stroke_human_steps": stroke_human_steps = value
+		"stroke_stride_steps": stroke_stride_steps = value
+		"hold_continues_prepose": hold_continues_prepose = value
 
 
 static func get_toggle(toggle_name: String) -> bool:
 	match toggle_name:
+		"stroke_stance_steps": return stroke_stance_steps
+		"stroke_anchor_steps": return stroke_anchor_steps
+		"stroke_human_steps": return stroke_human_steps
+		"stroke_stride_steps": return stroke_stride_steps
+		"hold_continues_prepose": return hold_continues_prepose
 		"single_physics_step": return single_physics_step
 		"display_paced_30": return display_paced_30
 		"human_plan_once": return human_plan_once

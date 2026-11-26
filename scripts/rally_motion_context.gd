@@ -34,6 +34,16 @@ static func capture(player, ball, base: PostureDefinition, point: Vector3, time:
 	raw["time_to_contact"] = maxf(0.0, time)
 	raw["near_kitchen"] = absf(player.global_position.z) <= PickleballConstants.NON_VOLLEY_ZONE + 0.65
 	raw["flight_id"] = ball.flight_id
+	raw["depth"] = absf(player.global_position.z)
+	raw["outside_post"] = absf(point.x) > 3.43   # past the net post (3.35 m + post + ball): the ball may go around it
+	# Poach: the ball is met on the partner's side of the pair (past the point half-way between them).
+	var game = player.get_parent()
+	if game != null and game.has_method("get_players"):
+		for other in game.get_players():
+			if other == player or other.team_id != player.team_id: continue
+			var mine: float = player.global_position.x
+			var theirs: float = other.global_position.x
+			if absf(theirs - mine) > 1.0: raw["poach"] = (point.x - (mine + theirs) * 0.5) * signf(theirs - mine) > 0.2
 	raw["ball_behind"] = delta.dot(player._get_forward_axis()) < -0.35
 	raw["lob_retrieval"] = bool(raw.ball_behind) and (point.y >= 1.1 or delta.dot(player._get_forward_axis()) < -0.7)
 	return Context.commit(base, raw)

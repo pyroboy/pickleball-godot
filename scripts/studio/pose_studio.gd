@@ -127,6 +127,7 @@ var is_ready := false
 ## stay applied, and Save queues the edit for the Mac (scripts/studio/phone_sync_queue.gd).
 var phone := false
 var phone_ui = null
+var _cover: ColorRect = null   # phone: hides the engine's own screen while the studio opens
 var layout_override := Vector2i.ZERO   # link `window` emulate: lay out at this canvas size (tests, no real resize)
 var link_driving := false        # set by the link around ui_action / key / mouse: no ratings, no Verify
 var preview = null              # engine._preview (moved into the centre)
@@ -233,7 +234,19 @@ func _ready() -> void:
 		_apply_desktop_scale()
 		get_tree().root.size_changed.connect(_apply_desktop_scale)
 	_build_ui()
-	if phone: _root.visible = false   # the desktop controls stay (the studio logic reads them), hidden
+	if phone:
+		_root.visible = false   # the desktop controls stay (the studio logic reads them), hidden
+		# The engine (the old pose editor, layer 110) opens under this cover, so its own
+		# screen is never shown on the way in; adopt() removes the cover.
+		_cover = ColorRect.new()
+		_cover.color = Color("0f2233")
+		_cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_cover.mouse_filter = Control.MOUSE_FILTER_STOP
+		var words := Label.new()
+		words.text = "Opening Pose Studio…"
+		words.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+		_cover.add_child(words)
+		add_child(_cover)
 	else: _mount_panels()
 	_setup.call_deferred()
 
@@ -276,9 +289,9 @@ func _setup() -> void:
 		if game and game.has_method("open_mobile_pose_editor") and game.get("player_left"): break
 	if game == null or not game.has_method("open_mobile_pose_editor"):
 		push_error("PoseStudio: game scene not found (launch res://scenes/game.tscn)"); return
-	await _frames(30)
+	if not phone: await _frames(30)   # desktop boot: let the match settle; on the phone it is already running
 	game.open_mobile_pose_editor()   # no-op when the link already opened it
-	await _frames(20)
+	await _frames(4 if phone else 20)
 	adopt(game.mobile_pose_editor)
 
 ## Take over an open mobile editor: hide its phone UI, move its preview into the centre.
@@ -322,6 +335,7 @@ func adopt(ed) -> void:
 		set_autopose_mode(true)
 		phone_ui.studio_ready()
 	_view_input.frame_pose()
+	if is_instance_valid(_cover): _cover.queue_free()
 	_set_status("Studio ready. Press ? for keys.")
 	print("[PoseStudio] ready")
 
@@ -2196,6 +2210,12 @@ func stop_drag() -> void:
 	_aim = {}
 
 ## AutoPose solver (Stage 6b; link `autopose`, drag UI in AutoPose mode).
+## Joint checks for the pose shown now (autopose_solver.joint_checks): id -> [level, text].
+func autopose_joint_checks() -> Dictionary:
+	if not _ok() or key == "" or preview == null or preview.player == null: return {}
+	var family: int = int(engine._current.family) if engine._current != null and engine._current.get("family") != null else -1
+	return autopose_solver().joint_checks(preview.player, key, stage, key.begins_with("s") and not bool(engine._base), family)
+
 func autopose_solver():
 	if _autopose == null: _autopose = AutoPose.new(self)
 	return _autopose
@@ -2283,7 +2303,10 @@ func autopose_look_point() -> Vector3:
 ## The handle is pinned at this key: user pins, plus at Contact the paddle hand and tip (the
 ## contact point) unless Gameplay edit is on and the paddle was unpinned.
 func autopose_pinned(id: String) -> bool:
-	if _contact_paddle_handle(id): return not (autopose_paddle_free and gameplay_edit)
+	# The Contact paddle (paddle hand, tip, edges) is locked as one while Gameplay edit is off.
+	# Once it is unlocked, each of them has its own pin like any other handle: pinning the hand
+	# no longer pins the tip (user, 2026-11-26), so the paddle can be turned about a held hand.
+	if _contact_paddle_handle(id) and not (autopose_paddle_free and gameplay_edit): return true
 	return bool(autopose_pins.get(id, false))
 
 func _contact_paddle_handle(id: String) -> bool:
@@ -2302,8 +2325,13 @@ func set_autopose_pin(id: String, on = null) -> Dictionary:
 		if not want and not gameplay_edit:
 			_set_status("The Contact paddle is the contact point (gameplay). Turn on Gameplay edit to move it with AutoPose.")
 			return {"ok": false, "error": "Contact paddle is pinned (gameplay): turn on Gameplay edit to unpin it", "locked": true, "pinned": true}
-		autopose_paddle_free = not want
-		_set_status("Contact paddle unpinned: AutoPose drags may move the contact point (gameplay)." if not want else "Contact paddle pinned.")
+		# Gameplay edit is on: the Contact paddle is unlocked as a whole, and this handle alone is
+		# pinned or freed. (Turning Gameplay edit off locks the whole Contact paddle again.)
+		autopose_paddle_free = true
+		if want: autopose_pins[id] = true
+		else: autopose_pins.erase(id)
+		_set_status("%s pinned: it holds while you drag the rest of the Contact paddle (the contact point may move: gameplay)." % nm if want
+			else "%s unpinned: AutoPose drags may move the contact point (gameplay)." % nm)
 	else:
 		if want: autopose_pins[id] = true
 		else: autopose_pins.erase(id)
@@ -2437,6 +2465,12 @@ func autopose_drag_begin(h: String) -> Dictionary:
 	if why != "": return {"ok": false, "error": "%s is locked: %s" % [hn, why], "locked": true}
 	if _compare != null: compare_end()
 	if _txn != null: end_edit()
+	# The head arrow sets where the head faces: the automatic look at the ball would turn it
+	# straight back on the next drag, so Look goes off (the chip shows it; tap it to turn it on).
+	if h == "head_aim" and autopose_look:
+		set_autopose_look(false)
+		_set_status("Look is off: the head keeps the direction you give it. Tap Look to follow the ball again.")
+		if phone_ui != null and phone_ui.has_method("_refresh_chips"): phone_ui._refresh_chips()
 	var ap = autopose_solver()
 	var opts := autopose_options()
 	# The contact point moves only when its own handle (paddle hand / tip) is dragged; other

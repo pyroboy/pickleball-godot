@@ -400,7 +400,8 @@ func solve_drop_launch(start: Vector3, charge: float, player_num: int, spin_mode
 
 func _perf_solve_drop_launch(start: Vector3, charge: float, player_num: int, spin_mode: int = 0, target_override: Vector3 = Vector3.INF, realized_target: bool = false) -> Dictionary:
 	var profiles = preload("res://scripts/shot_profile.gd")
-	var profile: Dictionary = profiles.create(spin_mode, charge, "DROP")
+	charge = clampf(charge + float(style_effect.get("charge_add", 0.0)), 0.0, 1.0)
+	var profile: Dictionary = profiles.create(spin_mode, charge, "DROP", float(style_effect.get("spin_scale", 1.0)))
 	var direction: float = -1.0 if player_num == 0 else 1.0
 	var target: Vector3 = Vector3(clampf(start.x * 0.35, -1.2, 1.2), _Flight.FLOOR_REST_Y, 
 		direction * lerpf(0.65, 1.55, clampf(charge, 0.0, 1.0)))
@@ -481,6 +482,10 @@ func _solve_drop_candidate(start: Vector3, target: Vector3, profile: Dictionary,
 
 
 
+## Ball effect of the shot style being hit (shot_style.gd effect()): {charge_add, arc_add,
+## spin_scale}. The caller sets it for its own solves and clears it after ({} = no effect).
+var style_effect: Dictionary = {}
+
 func solve_aimed_launch(start: Vector3, requested_target: Vector3, charge: float, 
 		player_num: int, spin_mode: int = 0, shot_intent: String = "AUTO", 
 		shot_type: String = "", arc_intent: float = 0.0, realized_target: bool = false) -> Dictionary:
@@ -498,7 +503,9 @@ func _perf_solve_aimed_launch(start: Vector3, requested_target: Vector3, charge:
 	var target: Vector3 = requested_target if realized_target else _safe_aim_target(requested_target, player_num, "AUTO", shot_type)
 
 	var resolved_type: String = "GROUNDSTROKE" if shot_type in ["DROP", "DINK", ""] else shot_type
-	var profile: Dictionary = profiles.create(spin_mode, charge, resolved_type)
+	charge = clampf(charge + float(style_effect.get("charge_add", 0.0)), 0.0, 1.0)
+	arc_intent += float(style_effect.get("arc_add", 0.0))
+	var profile: Dictionary = profiles.create(spin_mode, charge, resolved_type, float(style_effect.get("spin_scale", 1.0)))
 	var power: float = pow(clampf(charge, 0.0, 1.0), 0.7)
 	var net_margin: float = 0.14 if shot_type == "SERVE" else preload("res://scripts/gameplay_tuning.gd").DRIVE_NET_MARGIN
 	var dt: float = 1.0 / float(Engine.physics_ticks_per_second)

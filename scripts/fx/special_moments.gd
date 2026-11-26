@@ -95,7 +95,7 @@ func _process(_delta: float) -> void:
 			_slow_used = true
 			_slow_until_usec = now + int(SLOW_SECONDS * 1000000.0)
 			TimeScale.request_slowmo(SLOW_ID, SLOW_SCALE)
-			PerfMonitor.note("special_moment", {"kind": "ERNE", "actor": p.get_actor_id(), "slowmo": true})
+			PerfMonitor.note("special_moment", {"kind": str(p.erne_action.plan.get("kind", "ERNE")), "actor": p.get_actor_id(), "slowmo": true})
 		elif mine and was and not active and _slow_until_usec > 0:
 			_end_slow(true)
 	if _slow_until_usec > 0 and now >= _slow_until_usec: _end_slow(false)

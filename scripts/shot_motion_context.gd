@@ -36,8 +36,14 @@ static func commit(base: PostureDefinition, raw: Dictionary) -> Dictionary:
 		"velocity_source": _label(raw.get("velocity_source", "OBSERVED"), "OBSERVED"),
 		"bounce_age_source": _label(raw.get("bounce_age_source", "OBSERVED"), "OBSERVED"),
 		"required_bounces": clampi(int(_number(raw.get("required_bounces", bounces), bounces)), 0, 2),
+		"depth": clampf(_number(raw.get("depth", 6.0), 6.0), 0.0, 12.0),
+		"trait": clampi(int(_number(raw.get("trait", 0), 0)), 0, 255),   # player_traits.gd mask
+		"poach": bool(raw.get("poach", false)),
+		"outside_post": bool(raw.get("outside_post", false)),
 	}
 	context["profile"] = "LEGACY" if raw.is_empty() else select_profile(base, context)
+	# The named shot for this stroke (shot_style.gd): its Wind-up / Finish, name and spin.
+	context["style"] = "" if raw.is_empty() else preload("res://scripts/shot_style.gd").pick(base, context, int(context.trait))
 	context.make_read_only()
 	return context
 

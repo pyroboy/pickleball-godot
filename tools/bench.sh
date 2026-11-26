@@ -16,6 +16,7 @@
 #                 3 Counterpuncher, 4 Lob Tactician; default 0,1,0,2 = the game defaults).
 #                 The bench never reads this Mac's saved gameplay settings; the run prints what it used.
 #   POSITION_TEAM=n only team n uses the position rules (9 = nobody): positional-play A/B
+#   PAIR_TEAM=n     only team n uses the doubles pair movement (9 = nobody): sliding-pair A/B
 #   SMART_TEAM=n    only team n uses the AI stamina strategy (9 = nobody)
 #   STAMINA_PIN=a:v[,a:v]  hold actor a's stamina at v (0 exhausted, 100 unlimited); others drain
 #   TOGGLES=a=0,b=0  PerfToggles switched for this run (scripts/debug/perf_toggles.gd; default: all as coded)
@@ -42,7 +43,7 @@ if [ -z "${GODOT:-}" ]; then
   done
 fi
 "$GODOT" --headless --path . --fixed-fps 60 --quit-after $((SECS * 60)) res://scenes/game.tscn -- \
-  $([ "${DESKTOP:-0}" = 1 ] || echo --mobile-runtime) --autoplay --doubles --seed=$SEED $([ -n "${HUMAN:-}" ] && echo --bench-human=$HUMAN) $([ -n "${END_CHANGE:-}" ] && echo --end-change-at=$END_CHANGE) $([ -n "${PRESSURE:-}" ] && echo --pressure-team=$PRESSURE) --viewport=${RES:-720x1280} "${PIN[@]}" $([ -n "${STAMINA_PIN:-}" ] && echo --stamina-pin=$STAMINA_PIN) $([ -n "${POSITION_TEAM:-}" ] && echo --position-team=$POSITION_TEAM) $([ -n "${SMART_TEAM:-}" ] && echo --smart-team=$SMART_TEAM) \
+  $([ "${DESKTOP:-0}" = 1 ] || echo --mobile-runtime) --autoplay --doubles --seed=$SEED $([ -n "${HUMAN:-}" ] && echo --bench-human=$HUMAN) $([ -n "${END_CHANGE:-}" ] && echo --end-change-at=$END_CHANGE) $([ -n "${PRESSURE:-}" ] && echo --pressure-team=$PRESSURE) --viewport=${RES:-720x1280} "${PIN[@]}" $([ -n "${STAMINA_PIN:-}" ] && echo --stamina-pin=$STAMINA_PIN) $([ -n "${POSITION_TEAM:-}" ] && echo --position-team=$POSITION_TEAM) $([ -n "${SMART_TEAM:-}" ] && echo --smart-team=$SMART_TEAM) $([ -n "${PAIR_TEAM:-}" ] && echo --pair-team=$PAIR_TEAM) \
   --perf-out="$PWD/logs/bench_$NAME.perf.jsonl" --spike-ms=${SPIKE_MS:-20} --pose-trace="$PWD/logs/bench_$NAME.pose.jsonl" $([ "${FRAME_LOG:-0}" = 1 ] && echo --frame-log="$PWD/logs/bench_$NAME.frames.jsonl") \
   > "logs/bench_$NAME.log" 2>&1
 ERRS=$(grep -cE 'SCRIPT ERROR|Parse Error' "logs/bench_$NAME.log")

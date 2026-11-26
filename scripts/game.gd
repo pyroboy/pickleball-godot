@@ -507,6 +507,11 @@ func _setup_game() -> void :
 			if not pause.defer_entry_practice(self, practice_panel):
 				practice_panel.call_deferred("open_practice")
 
+	if get_tree().has_meta("open_pose_studio"):   # main menu > Pose Studio (title_screen.gd)
+		get_tree().remove_meta("open_pose_studio")
+		pose_studio_from_title = true
+		call_deferred("open_pose_studio_phone")
+
 func _setup_subsystems() -> void :
 
 	game_serve = _GameServe.new()
@@ -678,7 +683,9 @@ func _create_ui() -> void :
 	var HudScript = preload("res://scripts/ui/hud.gd")
 	hud = HudScript.new()
 	add_child(hud)
-	hud.pose_editor_requested.connect(open_mobile_pose_editor)
+	# On the phone the only pose editor is the AutoPose Pose Studio (user's call, 2026-11-26): the
+	# older slider editor stays as its hidden engine and is never shown.
+	hud.pose_editor_requested.connect(open_pose_studio_phone if _RuntimePolicyForPose.mobile_runtime else open_mobile_pose_editor)
 	hud.pause_requested.connect( func(): PauseController.open())
 	hud.photo_requested.connect( func(): PauseController.open_photo())
 	photo_history = preload("res://scripts/fx/photo_history.gd").new()
@@ -1330,8 +1337,10 @@ func _apply_player_contact_hit(charge_ratio: float, _contact_posture: int, spin_
 	elif practice_launcher and practice_launcher.is_exchange() and ( not practice_launcher.allow_attacks or practice_launcher.demo_enabled):
 		launch = practice_launcher.solve_exchange_launch(ball.global_position, 0)
 	else:
+		shot_physics.style_effect = preload("res://scripts/shot_style.gd").effect(str(human.motion_context.get("style", "")))
 		launch = shot_physics.solve_aimed_launch(ball.global_position, shot_target,
 			charge_ratio, player_left.court_side, committed_mode, committed_intent, str(human.motion_context.get("shot_type", _pending_shot_type)), float(human.motion_context.get("arc", trajectory_arc_offset)), true)
+		shot_physics.style_effect = {}
 		if launch.is_empty(): return false
 	if contact_error > planner.IMPACT_DISTANCE and practice_launcher and (practice_launcher.is_wall() or practice_launcher.is_exchange() and (not practice_launcher.allow_attacks or practice_launcher.demo_enabled)):
 		var local_ball: Vector3 = player_left.paddle_node.to_local(ball.global_position)
@@ -1349,6 +1358,7 @@ func _apply_player_contact_hit(charge_ratio: float, _contact_posture: int, spin_
 		launch = apply_contact_execution(player_left, launch, charge_ratio, human.elapsed - human.strike_time)
 	launch["profile"] = launch.profile.duplicate(true)
 	launch.profile["motion_profile"] = str(human.motion_context.get("profile", "LEGACY"))
+	launch.profile["style"] = str(human.motion_context.get("style", ""))
 	_pending_shot_type = str(launch.profile.get("shot_type", _pending_shot_type))
 	ball.set_meta("aim_target", launch.target)
 	ball.suppress_paddle_collision(player_left.paddle_node)
@@ -1399,8 +1409,10 @@ func settle_human_contact_intent(actor, intent: Dictionary, certificate: Diction
 	elif practice_launcher and practice_launcher.is_exchange() and ( not practice_launcher.allow_attacks or practice_launcher.demo_enabled):
 		launch = practice_launcher.solve_exchange_launch(ball.global_position, 0)
 	else:
+		shot_physics.style_effect = preload("res://scripts/shot_style.gd").effect(str(intent.motion_context.get("style", "")))
 		launch = shot_physics.solve_aimed_launch(ball.global_position, shot_target,
 			charge_ratio, actor.court_side, committed_mode, committed_intent, str(intent.motion_context.get("shot_type", _pending_shot_type)), float(intent.motion_context.get("arc", trajectory_arc_offset)), true)
+		shot_physics.style_effect = {}
 		if launch.is_empty(): return false
 	if launch.is_empty(): return false
 	# Contact rule (match_contact_authority.contact_launch): the planned trajectory
@@ -1427,6 +1439,7 @@ func settle_human_contact_intent(actor, intent: Dictionary, certificate: Diction
 		if launch.is_empty(): return false
 	launch["profile"] = launch.profile.duplicate(true)
 	launch.profile["motion_profile"] = str(intent.motion_context.get("profile", "LEGACY"))
+	launch.profile["style"] = str(intent.motion_context.get("style", ""))
 	_pending_shot_type = str(launch.profile.get("shot_type", _pending_shot_type))
 	ball.set_meta("aim_target", launch.target)
 	ball.suppress_paddle_collision(actor.paddle_node)
@@ -2133,7 +2146,9 @@ func cancel_aim_focus() -> void :
 # Mobile editor is an explicit, lazy Pause-menu workspace. No live rig is edited.
 ## Phone Pose Studio (AutoPose, notes, stars; saves queue for the Mac sync, tools/phone_sync.sh).
 ## It opens the mobile pose editor below as its engine (scripts/studio/pose_studio.gd, phone mode).
+const _RuntimePolicyForPose = preload("res://scripts/runtime_policy.gd")
 var pose_studio_phone
+var pose_studio_from_title := false   # opened from the main menu: leaving the studio returns there
 func open_pose_studio_phone() -> void:
 	if is_instance_valid(pose_studio_phone): return
 	var s = load("res://scripts/studio/pose_studio.gd").new()

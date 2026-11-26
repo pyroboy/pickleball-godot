@@ -1,6 +1,7 @@
 extends RefCounted
 const PaddleRotation = preload("res://scripts/paddle_rotation.gd")
 const TacticalMotion = preload("res://scripts/tactical_stroke_motion.gd")
+const ShotStyle = preload("res://scripts/shot_style.gd")
 
 
 
@@ -13,6 +14,7 @@ const Support = preload("res://scripts/groundstroke_support_motion.gd")
 const Preparation = preload("res://scripts/stroke_preparation_orientation.gd")
 const ServePresentation = preload("res://scripts/serve_pose_presentation.gd")
 const ServeJoint = preload("res://scripts/serve_joint_motion.gd")
+const ServeBackhand = preload("res://scripts/serve_backhand.gd")
 const Delivery = preload("res://scripts/serve_delivery_profile.gd")
 const ReadyGuard = preload("res://scripts/ready_guard_profile.gd")
 const ServeEdits = preload("res://scripts/mobile_serve_pose_store.gd")
@@ -299,6 +301,11 @@ static func _sample_drive_from(base: PostureDefinition, progress: float, charge:
 		shot_intent = str(motion_context.get("shot_intent", shot_intent))
 	# An explicitly committed overhead keeps its overhead mechanics at the kitchen.
 	if str(motion_context.get("profile", "")) == "SMASH": near_kitchen = false
+	# The stroke's named shot (shot_style.gd): its Wind-up / Finish played on this contact pose.
+	# Not in held_drive_pose: your held wind-up keeps one pose while you hold (the shot is only
+	# known at release), so the style shows from the swing on.
+	base = ShotStyle.styled_for(base, motion_context)
+	ShotStyle.count_played(base, progress)
 	var t: float = clampf(progress, 0.0, 1.0)
 	var entry: Array = _drive_entry(base, charge, is_volley, spin_mode, near_kitchen, shot_intent) if PerfToggles.pose_math_cache else []
 	# The Wind-up (0) and Contact (0.5) samples are asked every tick of a stroke and never change
@@ -487,8 +494,12 @@ static func _write_endpoint(def: PostureDefinition, pose: PostureDefinition, win
 		def.ft_paddle_rotation_deg = PaddleRotation.vector(angles)
 		def.follow_through_body = body
 
-static func serve_launch_offset(is_red_side: bool) -> Vector3:
+## style: optional ServeStyle id; the Backhand serve meets the ball in its own column.
+static func serve_launch_offset(is_red_side: bool, style: int = -1) -> Vector3:
 	var sign: float = -1.0 if is_red_side else 1.0
+	if style == ServeBackhand.STYLE:
+		var column: Vector2 = Delivery.STYLE_COLUMNS[style]
+		return Vector3(column.x * sign, SERVE_CONTACT.y, - column.y * sign)
 	return Vector3(SERVE_CONTACT.x * sign, SERVE_CONTACT.y, - SERVE_CONTACT.z * sign)
 
 static func serve_contact(spin_mode: int = 0) -> PostureDefinition:
@@ -595,6 +606,7 @@ static func _style_spin(style: int) -> int:
 
 static func serve_style_preparation(style: int, charge: float, held_offset: Vector3, custom: PostureDefinition = null, use_saved: bool = true) -> PostureDefinition:
 	var pose: PostureDefinition = ServePresentation.prepare(_legacy_serve_style_preparation(style, charge, held_offset), style, charge, held_offset)
+	if style == ServeBackhand.STYLE: pose = ServeBackhand.preparation(pose, charge)
 	return ServeEdits.apply_motion(pose, style, Vector3(clampf(charge, 0.0, 1.0), 0, 0), custom, use_saved)
 
 static func _legacy_serve_style_preparation(style: int, charge: float, held_offset: Vector3) -> PostureDefinition:
@@ -700,7 +712,8 @@ static func serve_style_contact(style: int, ball_offset: Vector3 = SERVE_CONTACT
 	return ServeEdits.apply_motion(_raw_serve_style_contact(style, ball_offset), style, Vector3(0, 1, 0), custom, use_saved)
 
 static func _raw_serve_style_contact(style: int, ball_offset: Vector3 = SERVE_CONTACT) -> PostureDefinition:
-	return ServeJoint.contact(serve_contact(_style_spin(style)), ball_offset)
+	var pose: PostureDefinition = ServeJoint.contact(serve_contact(_style_spin(style)), ball_offset)
+	return ServeBackhand.contact(pose, ball_offset) if style == ServeBackhand.STYLE else pose
 
 static func original_serve_load(start: PostureDefinition) -> PostureDefinition:
 	if start.has_meta("serve_phase_profile"):
@@ -758,6 +771,7 @@ static func serve_style_strike(start: PostureDefinition, progress: float, style:
 
 	var dip: float = -10.0 * (1.0 - q) * sin(PI * u)
 	var outside: float = 8.0 * pow(sin(PI * u), 2.0)  # was 20: rolled the forearm and snapped the elbow mid-strike
+	if style == ServeBackhand.STYLE: outside = 0.0  # that guide opens the arm to the forehand side
 	var pose: PostureDefinition = ServeJoint.blend(start, contact, u, dip, outside, smoothstep(0.0, 1.0, t))
 	_smooth_through_contact(pose, start, contact, _serve_finish_key(style, q, ball_offset), u, true)
 	ServePresentation.copy_context(start, pose)

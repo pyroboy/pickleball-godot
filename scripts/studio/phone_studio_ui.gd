@@ -15,6 +15,7 @@ const PoseDiff = preload("res://scripts/studio/pose_diff_util.gd")
 const Queue = preload("res://scripts/studio/phone_sync_queue.gd")
 const ScrubTrack = preload("res://scripts/studio/studio_timeline.gd").ScrubTrack
 const SpeedGraph = preload("res://scripts/studio/studio_speed_graph.gd")
+const ShotPanel = preload("res://scripts/studio/phone_shot_panel.gd")
 const STAGE_COLORS := [Color("bd80ff"), Color("ffdc62"), Color("58dfdb")]
 const STAGE_SHORT := ["W", "C", "F"]
 const FONT := 28
@@ -28,7 +29,7 @@ const AP_NAMES := {"right_hand": "Right hand", "left_hand": "Left hand", "paddle
 	"left_elbow": "Left elbow", "right_knee": "Right knee", "left_knee": "Left knee", "right_foot": "Right foot",
 	"left_foot": "Left foot", "hips": "Hips", "chest": "Chest", "head": "Head", "right_shoulder": "Right shoulder",
 	"left_shoulder": "Left shoulder", "right_hip": "Right hip", "left_hip": "Left hip", "paddle_edge_a": "Paddle edge", "paddle_edge_b": "Paddle edge",
-	"right_toe": "Right toes · turn the foot", "left_toe": "Left toes · turn the foot"}
+	"right_toe": "Right toes · turn the foot", "left_toe": "Left toes · turn the foot", "head_aim": "Head direction · turn the head"}
 const LEVELS := [["Loose", 0.5], ["Normal", 1.0], ["Stiff", 2.0]]
 const REGIONS := [["Arms", "arms"], ["Torso", "torso"], ["Legs", "legs"]]
 const CURVES := [["Straight", 0.0], ["Natural", 0.5], ["Round", 1.0]]
@@ -105,11 +106,14 @@ var _handle := ""
 var _drawer: Control
 var _drawer_list: VBoxContainer
 var _drawer_dragged := false   # the finger scrolled the pose list since it touched down: no pick
-var _drawer_open := {"Strokes": true, "Body stances": false, "Serves": false, "Ball actions": true}
+var _drawer_shown := {}  # group name -> drawn open the last time the list was filled
+var _drawer_open := {}   # group name -> opened / closed by a tap (untouched: open only when it holds the open pose)
 var _search: LineEdit
 var _star_popup: Control
 var _big_stars: Array[Button] = []
 var _tab := "notes"
+var _tab_shot: Button          # shot style trigger and ball effect (phone_shot_panel.gd), style poses only
+var _shot_box
 var _sync_scrub := false
 var _last_key := ""
 var _last_stage := -1
@@ -181,7 +185,10 @@ func _fit_lower() -> void:
 	for c in _lower.get_children():
 		if c != _lower_scroll and c is Control and c.visible: fixed += c.get_combined_minimum_size().y
 	var want: float = fixed + _lower_pad.get_combined_minimum_size().y
-	_lower.custom_minimum_size.y = minf(_third, ceilf(want))
+	# The Shot tab is a long list of controls: it may take over half the screen (the preview
+	# shrinks); Notes and Versions keep to a third.
+	var limit: float = _third * 1.7 if _tab == "shot" else _third
+	_lower.custom_minimum_size.y = minf(limit, ceilf(want))
 	_lower.size_flags_vertical = Control.SIZE_FILL
 
 func _safe_insets() -> Vector2:
@@ -437,7 +444,8 @@ func _build_lower(lower: VBoxContainer) -> void:
 	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 0)
 	_tab_notes = _btn("Notes", func(): _tab = "notes"; _refresh_tabs(), 0, 64)
 	_tab_versions = _btn("Versions", func(): _tab = "versions"; _refresh_tabs(), 0, 64)
-	for t in [_tab_notes, _tab_versions]: t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tabs.add_child(t)
+	_tab_shot = _btn("Shot", func(): _tab = "shot"; _refresh_tabs(), 0, 64); _tab_shot.name = "ShotTab"
+	for t in [_tab_notes, _tab_versions, _tab_shot]: t.size_flags_horizontal = Control.SIZE_EXPAND_FILL; tabs.add_child(t)
 	lower.add_child(tabs)
 	var scroll := ScrollContainer.new(); scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -456,6 +464,8 @@ func _build_lower(lower: VBoxContainer) -> void:
 	add.add_child(_note_edit); add.add_child(_btn("Add", _add_note, 110, 72))
 	_notes_box.add_child(add)
 	_versions_box = VBoxContainer.new(); _versions_box.add_theme_constant_override("separation", 6); content.add_child(_versions_box)
+	_shot_box = ShotPanel.new(); _shot_box.name = "ShotPanel"; content.add_child(_shot_box)
+	_shot_box.build(studio)
 
 func _row_box() -> StyleBoxFlat:
 	var s := _panel(Ui.PANEL)
@@ -473,10 +483,18 @@ func _add_note() -> void:
 	_refresh_notes()
 
 func _refresh_tabs() -> void:
+	# The Shot tab exists only for shot style poses; leaving one falls back to Notes.
+	var style_pose: bool = _shot_box != null and _shot_box.available()
+	if _tab_shot != null: _tab_shot.visible = style_pose
+	if _tab == "shot" and not style_pose: _tab = "notes"
 	_tint(_tab_notes, _tab == "notes"); _tint(_tab_versions, _tab == "versions")
+	if _tab_shot != null: _tint(_tab_shot, _tab == "shot")
 	_notes_box.visible = _tab == "notes"; _versions_box.visible = _tab == "versions"
+	if _shot_box != null: _shot_box.visible = _tab == "shot"
 	if _tab == "notes": _refresh_notes()
-	else: _refresh_versions()
+	elif _tab == "versions": _refresh_versions()
+	elif _shot_box != null: _shot_box.refresh()
+	_fit_lower.call_deferred()
 
 func _refresh_notes() -> void:
 	for c in _notes_box.get_children():
@@ -797,6 +815,11 @@ func _refresh_sheet() -> void:
 	if why.contains("Gameplay edit"): why = "the paddle at Contact is where the ball is hit. Unlocking it changes how shots play."
 	_sheet_note.text = ("Locked: " + why) if why != "" else ("Holds still while you drag other parts. Tap Pinned to free it." if pinned
 		else "Pin it to hold it still while you drag other parts. Feet start pinned.")
+	# What the joint's arrow says (green / amber / red): the measured angle and the limit it is near.
+	var check_id: String = {"right_hand": "right_wrist", "left_hand": "left_wrist", "paddle_tip": "paddle", "paddle_edge_a": "paddle", "paddle_edge_b": "paddle", "chest": "right_shoulder", "hips": "right_hip"}.get(_handle, _handle)
+	var check: Array = studio.autopose_joint_checks().get(check_id, [])
+	if check.size() == 2:
+		_sheet_note.text = ["In range: ", "Close to a limit: ", "Out of range: "][clampi(int(check[0]), 0, 2)] + str(check[1]) + ".\n" + _sheet_note.text
 	for region in _region_btns:
 		var now: float = float(studio.autopose_stiffness.get(region, 1.0))
 		var bs: Array = _region_btns[region]
@@ -896,11 +919,22 @@ func _toggle_drawer() -> void:
 
 func _groups() -> Array:
 	var g := {"Strokes": [], "Body stances": [], "Serves": [], "Ball actions": []}
-	for d in PostureLibrary.instance().all_definitions(): g["Strokes"].append(d)
+	# Shot styles (ids 30-69, scripts/shot_style.gd) get their own groups, by family.
+	var styles := {"Styles · baseline": [], "Styles · dinks": [], "Styles · volleys": [], "Styles · overheads": [], "Styles · net and trick shots": []}
+	for d in PostureLibrary.instance().all_definitions():
+		var id: int = d.posture_id
+		if id < 30 or id >= 70: g["Strokes"].append(d)
+		elif id < 40: styles["Styles · baseline"].append(d)
+		elif id < 50: styles["Styles · dinks"].append(d)
+		elif id < 60: styles["Styles · volleys"].append(d)
+		elif id < 66: styles["Styles · overheads"].append(d)
+		else: styles["Styles · net and trick shots"].append(d)
+	var out: Array = [["Contact poses", g["Strokes"]]]
+	for name_s in styles: out.append([name_s, styles[name_s]])
 	for d in BasePoseLibrary.instance().all_definitions(): g["Body stances"].append(d)
 	for d in PoseDiff.ServeStore.all_definitions(): g["Serves"].append(d)
 	for d in PoseDiff.BallActions.all_definitions(): g["Ball actions"].append(d)
-	return [["Strokes", g["Strokes"]], ["Body stances", g["Body stances"]], ["Serves", g["Serves"]], ["Ball actions", g["Ball actions"]]]
+	return out + [["Body stances", g["Body stances"]], ["Serves", g["Serves"]], ["Ball actions", g["Ball actions"]]]
 
 func _fill_drawer() -> void:
 	for c in _drawer_list.get_children(): c.queue_free()
@@ -915,7 +949,13 @@ func _fill_drawer() -> void:
 			var k := PoseDiff.key_of(d)
 			var label := "%s  %s" % [k, String(d.display_name)]
 			if q == "" or label.to_lower().contains(q): rows.append([k, label])
-		var open: bool = q != "" or bool(_drawer_open.get(name_s, false))
+		# Every group starts closed, so all the group names fit on one screen; the group holding
+		# the open pose starts open. A tap on a header still opens or closes it.
+		var holds_current: bool = false
+		for r in rows:
+			if r[0] == studio.key: holds_current = true
+		var open: bool = q != "" or bool(_drawer_open.get(name_s, holds_current))
+		_drawer_shown[name_s] = open
 		var hb := _btn("%s   %d  %s" % [name_s.to_upper(), rows.size(), "▾" if open else "▸"], _toggle_group.bind(name_s), 0, 72)
 		hb.alignment = HORIZONTAL_ALIGNMENT_LEFT; hb.add_theme_font_size_override("font_size", SMALL)
 		_drawer_row(hb)
@@ -938,7 +978,7 @@ func _drawer_row(b: Button) -> void:
 
 func _toggle_group(n: String) -> void:
 	if _drawer_dragged: return
-	_drawer_open[n] = not bool(_drawer_open.get(n, false))
+	_drawer_open[n] = not bool(_drawer_shown.get(n, false))
 	_fill_drawer()
 
 func _pick_pose(k: String) -> void:
@@ -952,6 +992,8 @@ func _exit() -> void:
 	var game = get_tree().current_scene
 	studio.queue_free()
 	if game and game.has_method("_close_mobile_pose_editor"): game._close_mobile_pose_editor()
+	if game and bool(game.get("pose_studio_from_title")):   # came from the main menu: go back there
+		get_node("/root/PauseController").return_to_title()
 
 # ---------------------------------------------------------------- state
 
@@ -959,7 +1001,8 @@ func _refresh_pose() -> void:
 	if studio == null or studio.key == "": return
 	var d: Resource = PoseDiff.live_def(studio.key)
 	var groups := {"s": "Strokes", "b": "Body stances", "v": "Serves", "a": "Ball actions"}
-	_title_sub.text = "%s · %s" % [groups.get(studio.key.substr(0, 1), ""), studio.key]
+	var kind_name: String = "Shot style" if ShotPanel.is_style_key(studio.key) else str(groups.get(studio.key.substr(0, 1), ""))
+	_title_sub.text = "%s · %s" % [kind_name, studio.key]
 	_title.text = (String(d.display_name) if d else studio.key) + ("  ●" if studio.key in studio.unsaved_keys() else "")
 	var names: Array = studio.stage_names()
 	for i in 3:

@@ -1,0 +1,16 @@
+[
+ {
+  "id": "n3",
+  "pose": "s14",
+  "kind": "request",
+  "stage": "contact",
+  "field": null,
+  "time": null,
+  "author": "user",
+  "text": "I cant i cannot pin hand and drag paddle tipe separately. The paddle still constrained . I want the paddle to be allows to angle more around the wrist",
+  "status": "open",
+  "created": "2026-11-26T07:43:04",
+  "created_version": 13,
+  "reply": null
+ }
+]

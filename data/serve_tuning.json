@@ -1,5 +1,5 @@
 {
- "_note": "Serve tuning per style (0 Flat,1 Topspin,2 Slice,3 High Soft,4 Drop Drive,5 Banana,6 Screwball). 'add' adds to the code-built key, 'set' replaces. Stance (planted) fields only take effect in windup. See docs/POSE_PASS_PLAN.md.",
+ "_note": "Serve tuning per style (0 Flat,1 Topspin,2 Slice,3 High Soft,4 Drop Drive,5 Banana,6 Screwball,7 Backhand). 'add' adds to the code-built key, 'set' replaces. Stance (planted) fields only take effect in windup. See docs/POSE_PASS_PLAN.md.",
  "0": {
   "code_windup": true,
   "windup": {
@@ -425,5 +425,6 @@
     ]
    }
   }
- }
+ },
+	"7": {}
 }

@@ -2,7 +2,8 @@
 
 Pickleball game in Godot 4.6.3 (GDScript), shipped to iPhone. Version 0.3.28 build 31.
 Moving to a 2.5D pixel-art look with gameplay locked: north star, phases and next steps
-are in `docs/ROADMAP.md`. Read it before planning work.
+are in `docs/ROADMAP.md`. Read it before planning work. Product and business direction
+(audience, campaign, monetisation, post-launch features, Android) is in `docs/NORTH_STAR.md`.
 
 - Entry scene: `scenes/title.tscn` · gameplay: `scripts/game.gd`
 - iOS export settings: `export_presets.cfg` (bundle id `com.arjomagno.arjostylepickleball.ios`)
@@ -78,6 +79,16 @@ are in `docs/ROADMAP.md`. Read it before planning work.
   and air legs for jumps (`air_*_foot_offset`). `tools/pose_paddle.gd` turns "paddle head here, tip pointing there"
   into the pose_set values.
   Plan and per-pose log: `docs/POSE_PASS_PLAN.md`.
+- Shot styles (`docs/SHOT_STYLES_PLAN.md`, `scripts/shot_style.gd`): named shots (roll dink, chip return,
+  punch volley ...) are zone-less stroke files `data/postures/30+` played as the difference from their
+  parent pose on whatever contact pose the ball picked; the style also sets the ball's spin. Add a shot
+  there (catalogue, trigger in `pick`, draft in `tools/make_shot_styles.py`), not as a new zoned pose.
+  Test: `tools/shot_style_tests.gd`.
+- Trailers and cinematic videos: read `docs/REPLAY_SHOT_GUIDE.md` first (what the user wants, the
+  six-step pipeline, shot recipes that worked, what failed). Tools: `tools/film_copy.sh` (scratch copy
+  to film from), `tools/replay_record.gd` (rallies + HUD takes), `tools/replay_scout.py` (find the
+  moments), `tools/replay_film.gd` (replay shots from a shot list), `tools/replay_cut.py`; reference
+  `docs/REPLAY_VIDEO_TOOLS.md`. Film from the scratch copy, never change game files for a video.
 - Headless smoke check:
 
 ```bash

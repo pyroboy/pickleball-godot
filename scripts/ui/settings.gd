@@ -47,6 +47,7 @@ const DEFAULTS: Dictionary = {
 	"audio.footsteps": 0.75, 
 	"gameplay.difficulty": 0,
 	"gameplay.point_transition": 0, # Physical pickup remains the default.
+	"gameplay.player_trait": 0,   # player_traits.gd PLAYER_OPTIONS: which shot variants your player favours
 	"gameplay.ai_style_partner": 0,
 	"gameplay.ai_style_opponent_one": 1,
 	"gameplay.ai_style_opponent_two": 2,

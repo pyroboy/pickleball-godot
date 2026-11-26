@@ -65,6 +65,10 @@ const PaddleRotation = preload("res://scripts/paddle_rotation.gd")
 @export var zone_y_min: float = 0.0
 @export var zone_y_max: float = 0.0
 @export var zone_forward_offset: float = 0.5
+## Contact BEHIND the body (tweener, behind-the-back): how far behind the player the ball may be
+## met, in metres. 0 = never (every ordinary pose). Only players allowed by
+## incoming_contact_planner.may_contact_behind use such a pose.
+@export_range(0.0, 0.6, 0.01) var zone_behind: float = 0.0
 
 
 @export_group("Right Arm IK")
@@ -229,6 +233,37 @@ const PaddleRotation = preload("res://scripts/paddle_rotation.gd")
 @export var charge_duration: float = 0.3
 
 
+@export_group("Shot Style")
+## Only read on shot style poses (ids 30+, scripts/shot_style.gd, docs/SHOT_STYLES_PLAN.md).
+## Trigger: the stroke plays this style when every condition fits; the highest priority wins.
+@export_enum("On", "Off") var style_trigger: int = 0
+@export_enum("Any", "Soft (tap)", "Hard (hold)", "Return of serve", "Lob", "Lob under pressure", "Smash", "Poach (on the partner's side)", "Body ball (fast at the body)") var style_kind: int = 0
+@export_enum("Any", "Volley (in the air)", "After the bounce") var style_air: int = 0
+@export_enum("Any", "Kitchen", "Mid-court", "Back", "Off the kitchen line", "Outside the net post") var style_zone: int = 0
+@export_enum("Any", "Paddle side", "Backhand side", "At the body") var style_side: int = 0   # where the ball is met, sideways
+@export_range(0.0, 3.0, 0.01) var style_height_min: float = 0.0    # m: ball height at contact
+@export_range(0.0, 3.0, 0.01) var style_height_max: float = 3.0
+@export_range(0.0, 30.0, 0.1) var style_pace_min: float = 0.0      # m/s: speed of the incoming ball
+@export_range(0.0, 30.0, 0.1) var style_pace_max: float = 30.0
+@export_range(0.0, 1.0, 0.01) var style_charge_min: float = 0.0    # hold: 0 tap .. 1 full
+@export_range(0.0, 1.0, 0.01) var style_charge_max: float = 1.0
+@export_range(0.0, 3.0, 0.01) var style_aim_wide_min: float = 0.0  # m from the centre line the shot is aimed (0 = any)
+## A player with this trait prefers the shot: +10 priority whenever its conditions fit.
+@export_enum("Nobody", "Roller", "Slicer", "Plain", "Banger", "Trickster", "Poacher", "Lobber") var style_favoured_by: int = 0   # player_traits.gd
+## "Only the favoured trait": players without the trait never play this shot.
+@export_enum("Anyone", "Only the favoured trait") var style_only_favoured: int = 0
+@export_range(0, 100, 1) var style_priority: int = 10
+## Ball effect when this style is used. Strength scales all of it: 0 = the ball flies as it
+## would without the style, 1 = as set below, 2 = double.
+@export_range(0.0, 2.0, 0.01) var style_effect_strength: float = 1.0
+@export_enum("Keep the planned spin", "Flat", "Topspin", "Slice") var style_spin: int = 0
+@export_range(0.0, 2.0, 0.01) var style_spin_amount: float = 1.0   # x the usual spin for that shot
+@export_range(-1.0, 1.0, 0.01) var style_speed: float = 0.0        # -1 much softer .. +1 much harder (a quarter of a full hold each way)
+## "Also at contact": the style's crouch and forward bend at the Contact key carry over too (a
+## scorpion squats under the ball). Off: only Wind-up and Finish differ.
+@export_enum("Wind-up and Finish only", "Also at contact") var style_contact_body: int = 0
+@export_range(-1.0, 1.0, 0.01) var style_arc: float = 0.0          # -1 flatter and quicker .. +1 higher and slower (not on tap shots)
+
 @export_group("Variants")
 ## Backhand-face version of this pose (docs/POSE_STUDIO_SPEC.md stage 7): field name -> value
 ## overrides (roll, grip, arm, charge / finish rotations; "windup_body" / "follow_through_body"
@@ -347,6 +382,7 @@ func lerp_with(other, w: float):
 	o.zone_y_min = lerpf(zone_y_min, b.zone_y_min, t)
 	o.zone_y_max = lerpf(zone_y_max, b.zone_y_max, t)
 	o.zone_forward_offset = lerpf(zone_forward_offset, b.zone_forward_offset, t)
+	o.zone_behind = zone_behind if t < 0.5 else b.zone_behind
 	o.right_hand_offset = right_hand_offset.lerp(b.right_hand_offset, t)
 	o.main_grip_rotation_deg = PaddleRotation.angle_lerp(main_grip_rotation_deg, b.main_grip_rotation_deg, t)
 	o.paddle_in_hand_rotation_deg = PaddleRotation.angle_lerp(paddle_in_hand_rotation_deg, b.paddle_in_hand_rotation_deg, t)
@@ -489,6 +525,7 @@ func _lerp_with_untyped(other, w: float):
 	o.zone_y_min = lerpf(zone_y_min, other.zone_y_min, t)
 	o.zone_y_max = lerpf(zone_y_max, other.zone_y_max, t)
 	o.zone_forward_offset = lerpf(zone_forward_offset, other.zone_forward_offset, t)
+	o.zone_behind = zone_behind if t < 0.5 else float(other.get("zone_behind")) if other.get("zone_behind") != null else zone_behind
 	o.right_hand_offset = right_hand_offset.lerp(other.right_hand_offset, t)
 	o.main_grip_rotation_deg = PaddleRotation.angle_lerp(main_grip_rotation_deg, other.main_grip_rotation_deg, t)
 	o.paddle_in_hand_rotation_deg = PaddleRotation.angle_lerp(paddle_in_hand_rotation_deg, other.paddle_in_hand_rotation_deg, t)

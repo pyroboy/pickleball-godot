@@ -4,8 +4,8 @@ const Motion = preload("res://scripts/drive_serve_motion.gd")
 const Path = preload("res://scripts/stroke_swing_path.gd")
 const Styles = preload("res://scripts/serve_style.gd")
 const ReadyGuard = preload("res://scripts/ready_guard_profile.gd")
-enum Technique{AUTHORED, DRIVE, DINK, VOLLEY, DROP, SERVE, KITCHEN_READY, SERVE_HIGH_SOFT, SERVE_DROP_DRIVE, SERVE_BANANA, SERVE_SCREWBALL}
-const NAMES = ["Authored keyframes", "Runtime drive / smash", "Runtime kitchen dink", "Runtime volley", "Runtime Drop", "Serve: Flat / Topspin / Slice", "Runtime kitchen ready", "Serve: High Soft", "Serve: Drop Drive", "Serve: Banana", "Serve: Screwball"]
+enum Technique{AUTHORED, DRIVE, DINK, VOLLEY, DROP, SERVE, KITCHEN_READY, SERVE_HIGH_SOFT, SERVE_DROP_DRIVE, SERVE_BANANA, SERVE_SCREWBALL, SERVE_BACKHAND}
+const NAMES = ["Authored keyframes", "Runtime drive / smash", "Runtime kitchen dink", "Runtime volley", "Runtime Drop", "Serve: Flat / Topspin / Slice", "Runtime kitchen ready", "Serve: High Soft", "Serve: Drop Drive", "Serve: Banana", "Serve: Screwball", "Serve: Backhand"]
 static var _serve_plans: Dictionary = {}
 
 static func sample(base: PostureDefinition, t: float, technique: int, charge: float, spin: int, server_height: float = 1.0) -> PostureDefinition:
@@ -15,7 +15,7 @@ static func sample(base: PostureDefinition, t: float, technique: int, charge: fl
 	return Motion.sample_drive(base, t, charge, technique == Technique.VOLLEY, spin, technique == Technique.DINK, "DROP" if technique == Technique.DROP else "AUTO")
 
 static func is_serve(technique: int) -> bool:
-	return technique == Technique.SERVE or technique in [Technique.SERVE_HIGH_SOFT, Technique.SERVE_DROP_DRIVE, Technique.SERVE_BANANA, Technique.SERVE_SCREWBALL]
+	return technique == Technique.SERVE or technique in [Technique.SERVE_HIGH_SOFT, Technique.SERVE_DROP_DRIVE, Technique.SERVE_BANANA, Technique.SERVE_SCREWBALL, Technique.SERVE_BACKHAND]
 
 static func serve_style(technique: int, spin: int) -> int:
 	match technique:
@@ -23,6 +23,7 @@ static func serve_style(technique: int, spin: int) -> int:
 		Technique.SERVE_DROP_DRIVE: return Styles.Style.DROP_DRIVE
 		Technique.SERVE_BANANA: return Styles.Style.BANANA
 		Technique.SERVE_SCREWBALL: return Styles.Style.SCREWBALL
+		Technique.SERVE_BACKHAND: return Styles.Style.BACKHAND
 		_: return clampi(spin, Styles.Style.FLAT, Styles.Style.SLICE)
 
 

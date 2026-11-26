@@ -1,0 +1,288 @@
+# Game Interface Update
+
+Written 2026-11-26, simplified 2026-11-27. **This is the one plan to build from.** It describes
+the small game: its screens, how they connect, the rules every screen follows and the order to
+build them in.
+
+- The decisions behind it: `docs/NORTH_STAR.md`, section "Game systems".
+- Gates between stages, risks and everything parked: `docs/FULL_GAME_ROADMAP.md`.
+- The earlier, larger plan: `docs/archive/2026-11-27/`.
+
+**Why it is small.** An audit on 2026-11-27 counted 35 systems across the plans: too many for
+one developer, and designed before anyone outside had played. The launch keeps 18 of them, most
+in a smaller form. Only three things are built before beta data: Beta 1, the controls lesson and
+the smallest open play court (Stages 1 and 2).
+
+**Design canvas:** "Game Interface Update", https://claude.ai/artifact/VF2qecwYidJjhgFcZe1yKY
+(private until shared). It still shows the earlier plan (19 screens) and has not been redrawn;
+where the canvas and this file differ, this file is right. Values in square brackets there are
+placeholders.
+
+## The game in one loop
+
+Open the game and you are at your court. You see who is there, put your paddle in the rack, get
+a partner drawn at random, play a short game, read one thing to work on, and go again. Your
+rating (PUPR) moves with rated games, your Level moves with everything you play, new shots open
+when you show the skill, and Level opens new looks.
+
+## Screen map
+
+```
+First launch ── Controls lesson ── Name and look ──┐
+                                                    v
+Top bar: player card (PUPR, Level) · settings
+Court board (home) ── PLAY: paddle in ── Matchup (while loading) ── Match ── Result ──┐
+   ^                                                                                   │
+   └───────────────────────────────────────────────────────────────────────────────────┘
+   ├─ Tournament          ├─ Daily challenge          ├─ Private game · Practice wall
+You ───── rating, stats, badges, Friends and World boards
+   └─ Shot book ── Shot detail ── Trial or practice
+Locker ── character, paddle, colours
+Overlays: settings · pause · Send report (beta) · reward pop-ups · offline and load-failed states
+```
+
+No tab bar until three tabs exist; then Play · You · Locker. Before that, You opens from the
+player card in the top bar.
+
+## Screens
+
+| # | Screen | Shows | Main action | Canvas artboard |
+|---|---|---|---|---|
+| 1 | Beta 1 menu | Title art, BETA tag, founder note, PLAY DOUBLES, Singles, Practice, Controls lesson, Settings, Send report | Play doubles | `Beta1` |
+| 2 | Controls lesson | A first match that teaches move, hit, aim and serve by doing; a skip for returning players | Play the lesson | `Tutorial`, controls only |
+| 3 | Court board (home) | Court name, level and rule; who is here (name, look, style, PUPR); the paddle rack in order; Rec / Rated switch; today (games, wins, first-win bonus, daily challenge); entries for Tournament, Private game and Practice wall | PLAY (paddle in) | New. Replaces `Play`, `CourtList`, `Quests`, `King` |
+| 4 | Matchup | Both pairs: names, looks, styles, PUPR; your partner as drawn; rating at stake on a Rated court; court and rules | Tap when ready | New. Shown while the court loads |
+| 5 | Match | The existing HUD, plus name tags at the start and a RATED tag | — | — |
+| 6 | Result | Win or loss, score, who you played; PUPR change and Level bar, revealed in steps; one takeaway; best rally (Watch, Save) | ONE MORE (back to the rack) | `PostMatch`, shorter |
+| 7 | You | PUPR with trend and confidence, Level, timing share, records, misses by cause, badges, Friends and World PUPR boards | — | `You`, `Trophies`, `Board`, merged |
+| 8 | Shot book | Basics always open; open shots with their badge tier; locked shots with trial-or-matches progress; "???" with a hint | Open a shot | `Shots` |
+| 9 | Shot detail | Your character playing the shot at 1× or ¼×; used, PERFECT, landed; badge tiers (looks only) | Trial, or Practise | `ShotDetail`, `Drill` |
+| 10 | Tournament | A bracket of pairs from the same cast: quarters, semis, final; medals; the next opponents with their styles | Play the next round | `Cup` |
+| 11 | Locker | Three slots: character, paddle, colours; what each Level opens | Equip | `Locker`, smaller |
+| 12 | Name and look | Name field, six looks | Continue | `Welcome`, without styles |
+
+Parked artboards, not in the small game: `Train`, `Compete`, `Profile`, `Courts`, `Hub`, `Main`.
+`TopBar` and `TabBar` stay as shared parts.
+
+## Open play on the court board
+
+- **The court:** 6 to 8 AI regulars, each with a name, one of the six looks and paddles, a style
+  and a PUPR. They are labelled AI.
+- **The rack** is the order of play. The next four go on; partners are drawn at random.
+- **Two rules.** *Winners stay and split* (default): the winners stay on, split up, and come off
+  after two games. *Challenge court:* the winners stay together until beaten. This is King of
+  the Court; the board shows the current reign and your best.
+- **No waiting.** A game you are not in gets a score drawn from the players' ratings and shows
+  on the board.
+- **Rec court:** the Casual assists are on and nothing counts. **Rated court:** Real speed,
+  counts for PUPR.
+- **The short game:** to 7, with side-out or rally scoring; Stage 2's test decides which.
+- **Private game:** your own four, difficulty and a full game to 11, one tap further. This is
+  today's PLAY DOUBLES and Singles.
+
+## Rules for every screen
+
+1. Portrait, inside the safe areas; check a phone 667 pt tall.
+2. One main action per screen, docked near the bottom in thumb reach; its options sit above it.
+3. Touch targets at least 44 pt; body text at least 14 pt; the pixel font for headings only.
+4. One- or two-column cards in the game's colours (`scripts/ui/game_ui_theme.gd`): lime for the
+   main action, gold for rewards, blue for information, coral for rivals and warnings. Colour
+   never carries a meaning alone.
+5. A RATED tag on everything that counts for PUPR.
+6. A designed empty state for new players; no tab bar until three tabs exist.
+7. Small rewards as toasts, claimed automatically; full screen only for big ones (level up,
+   gold badge, new shot).
+8. Nothing more than three taps from PLAY; back is one tap or a swipe.
+9. Red badges only for real, actionable things, cleared when seen.
+10. Looks only: nothing unlocked or bought makes a player stronger; the team colour always
+    shows; the ball stays plain neon.
+
+## Build order
+
+Each stage ships to TestFlight, and the beta decides the next stage (north star principle 5).
+The gate for each stage is in `docs/FULL_GAME_ROADMAP.md`.
+
+Two habits for every new screen: it ships with a small test in the style of
+`tools/pause_menu_test.gd`, and its words sit in one place, not spread through the code, so a
+later translation is not a rewrite.
+
+### Stage 1: Beta 1 (next to build)
+
+Rebuild `scripts/ui/title_screen.gd` as rows, without touching its loading and entry flow
+(`start_match`, `_enter_match`, `MatchEntryGate`, settings overlay, safe area, 3D menu backdrop,
+title art, 30 fps menu cap).
+
+1. **Beta flag:** `static var beta_build := OS.has_feature("beta")` in `scripts/runtime_policy.gd`;
+   the TestFlight export sets the `beta` custom feature (in the scratch export copy, so the
+   developer's own phone builds keep Pose Studio). Before the first upload, settle two names:
+   the bundle id (`com.arjomagno.arjostylepickleball.ios` in `export_presets.cfg`), which
+   cannot change once the app exists on the store, and the project name (`project.godot` says
+   "Pickleball Game", the iPhone name says "Pixel Pickleball"). A new bundle id is a new app on
+   the developer's phone, so copy the saved poses across first.
+2. **Layout rows:** title art with a BETA tag; founder note (beta only); PLAY DOUBLES
+   (`UiTheme.make_primary`) with "You + AI partner vs 2 AI" and "Casual · slow-motion aiming";
+   Singles and Practice side by side; Controls lesson and Settings side by side (`make_quiet`);
+   Send report (beta only); status, progress bar and the version line. Pose Studio only when
+   `mobile_runtime and not beta_build`. Every button stays in `_buttons` so loading disables them.
+3. **Founder record and play log:** new `scripts/player_profile.gd` saving `first_played` and
+   `first_build` once to `user://profile.cfg`, and a play log: date, build number, mode, result,
+   match minutes, finished or quit, seconds from opening the app to the first serve, and seconds
+   from the end of one match to the first serve of the next. Both files carry a version number
+   from the first build, so later builds can read them. The build number shows which sessions
+   follow a TestFlight update. iCloud comes later (it needs a plugin); until then testers are
+   told not to delete the app. On first launch the game asks where the player heard about it
+   (a friend, a club or group chat, a creator, a social video, other) and logs the answer.
+4. **Send report:** new `scripts/ui/beta_report.gd` packing `user://perf.jsonl`, the log's
+   errors, the 3 newest rallies (`user://rallies`), `device.txt` and the play log into one zip
+   (`ZIPPacker`) in `user://reports/`, with one consent line ("this report holds your device
+   model and your last rallies"), then telling the tester how to share it from the Files app.
+   Export: `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` in
+   `export_presets.cfg` `additional_plist_content`.
+5. **Controls and their lesson,** before the first testers outside the friends group.
+   `docs/CONTROLS_PLAN.md` is the controls design (tap = touch shot, hold = power shot, flick =
+   where). Tap and flick are in the code (`scripts/human_shot_choice.gd`,
+   `scripts/ui/mobile_controls.gd`), while the in-game guide text (`scripts/ui/hud.gd`) still
+   describes the older spin buttons. First confirm which controls ship in Beta 1 and make the
+   guide text match. Then build the lesson: a first match that teaches move, hit, aim and serve
+   by doing, in place of the Controls paragraph (controls plan, section 6, Learnability).
+6. **Before outside testers:**
+   - Watch three people play with no help, one of them an older player, and note where each
+     gets stuck. The play log cannot show why someone struggles.
+   - Name the minimum iPhone and run Beta 1 on it. In the phone data of 2026-11-25 (build 108)
+     60 fps did not hold on an iPhone 15 Pro (`docs/PERFORMANCE_PLAN.md`); measure again on the
+     current build.
+   - Rating name: PUPR is kept (decided 2026-11-27) as the game's own rating of play in this
+     game. Search the USPTO and IPOPHL registers before its first public use. Beta 1 shows no
+     rating, so nothing depends on it yet.
+   - Check what TestFlight needs for outside testers (beta review, a contact email, a privacy
+     policy link).
+   - Check whether photo mode's hide button already gives a clean view for screen recording.
+     If it does, testers can post replays now.
+   - Close the known rule gap: a serve landing on the far half of the kitchen line counts as
+     good today (`docs/ROADMAP.md`, Gameplay v2 G0). This is a gameplay change: rule tests, and
+     a bench under `docs/BENCH_RULES.md`.
+7. **Verify:** headless smoke check; `tools/run_mac.sh` and `tools/game_errors.sh`; a run with
+   `--mobile-runtime` and the `beta` feature; `proc.title_screen` cost in
+   `python3 tools/perf_report.py`; no bench (menu only); a phone build to check the Files app.
+
+### Stage 2: Three tests and one small court
+
+No rating and no saving yet. Nothing else is designed until these are read.
+
+- **Real speed:** aim with no slow motion, and a short window (about 0.3 s) as the fallback,
+  behind a setting. Today's slider stops at 1 s (`gameplay.aim_focus_seconds`,
+  `scripts/solo_aim_focus.gd`). Scripted human-seat run first, then testers.
+- **The short game:** side-out to 7 and rally scoring to 7, behind a setting, each with rule
+  tests; the play log records the minutes of both.
+- **The smallest open play court:** one court, six AI regulars all at one AI level (their
+  styles give the variety), winners stay and split, the court board and the matchup screen.
+- **Three checks:** partner quality (bench with `--bench-human`); changing all four players
+  between games without the loading step; the regulars' PUPRs set from an all-AI round robin
+  (bench rules apply). The minimum iPhone is named in Stage 1.
+
+### Stage 3: The loop
+
+- **Saving first:** a local profile with a version number, a backup copy and a checksum, so a
+  hand-edited file is noticed; then Game Center and iCloud through one tested plugin route
+  (`entitlements/game_center` is `false` today). Saved files are plain today, and Stage 1's
+  file sharing shows the save folder in the Files app: keep file sharing to beta builds.
+- The court board as the home screen, if Stage 2's partner and line-up checks pass; otherwise
+  open play stays one button on the menu.
+- **AI skill per player,** split from the player's own assists. Today one difficulty number sets
+  every AI and also switches on the player's Easy-mode help (`scripts/game.gd`,
+  `scripts/input_handler.gd`). Regulars with different PUPRs each need their own level before a
+  mixed court can count for rating. Gameplay work, with a bench.
+- The result screen; PUPR with five placement games, marked provisional until it settles (well
+  over a dozen games for a doubles player with a drawn partner). It is shown as the game's own
+  rating, with its own mascot and look and the line "The Pixel Pickleball rating system".
+  The rating's name is kept in one place in the code and off the app's title and icon.
+- **Result card:** a full-screen picture made for a screenshot (score, who you played, the
+  logo, and the rating once placement is done). It needs no plugin.
+- Level; the top bar; You.
+
+### Stage 4: Reasons to return
+
+- Shot book, shot detail and trials (shots unlock by trial or in matches).
+- About 15 badges, mirrored to Game Center achievements.
+- The tournament, with the open play cast; the challenge court rule (King of the Court).
+- One daily challenge and the first-win bonus.
+- The Locker with three slots; Level opens looks. The tab bar appears: Play · You · Locker.
+
+### Stage 5: Launch
+
+- First-match rule lessons (two-bounce, kitchen, scoring); name and look.
+- Game Center boards: Friends and World PUPR.
+- A replay view made for the phone's own screen recording (upright, clean HUD). Sharing a rally
+  file comes after it.
+- Opt-in analytics, privacy policy and labels, age rating, left-handed controls,
+  colour-blind-safe team colours, a support contact, the App Store rating prompt (needs a small
+  iOS plugin).
+- Purchase code in place but off; the founder period's end date announced.
+- A share button on the result card and on a saved rally (iOS plugin route).
+- **Soft launch first:** release in Canada on iPhone, read day 1, 7 and 30 against the
+  launch-ready marks, then launch in the United States and Canada. The App Store lets the
+  countries be chosen.
+
+Everything after launch is in the backlog of `docs/FULL_GAME_ROADMAP.md`.
+
+## Marketing in the code
+
+Added 2026-11-27. What the game and its tools already give marketing, and the few things to
+build. Checked by tool names, file headers and searches, not by running each tool.
+
+### Already built: use it
+
+| What | Where | Use |
+|---|---|---|
+| Clip recorder: an all-AI match cut into upright 1080×1920 clips of its best rallies | `tools/record_clips.sh` | First posts; needs no new work |
+| Cinematic camera: planned moves, slow motion, bullet time, lens blur, wordmark, sound | `tools/track_match.gd`, `tools/cine.gd`, `tools/reel_cut.py` | Trailer shots |
+| Replay pipeline: record, find the moments, film a shot list, cut | `tools/replay_record.gd`, `tools/replay_scout.py`, `tools/replay_film.gd`, `tools/replay_cut.py`; `docs/REPLAY_SHOT_GUIDE.md` | Reels from real rallies |
+| Photo shoot: framed stills at action moments | `tools/photo_shoot.gd` | Store pictures, press kit |
+| Photo mode: free camera, focus, aperture, zoom, logo watermark, hide button | `scripts/ui/photo_mode.gd` | Testers' and creators' own pictures |
+| Saved rallies replayed with a free camera | `scripts/fx/photo_history.gd` | Screen-recorded replays |
+| Four camera views, first person and ball lock among them | `video.camera_mode` in Settings | Point-of-view reels |
+| Shot names over the hitter (25 names, 34 named styles) | `scripts/shot_names.gd`, `scripts/shot_style.gd` | Trick-shot and "what is this shot?" series |
+| Timing grades, stamps, rally counter, confetti | `scripts/fx/rally_moments.gd` | "Tap when you'd swing" |
+| Four technique demos | `scripts/ui/practice_panel.gd` | Coaching reels |
+| Six looks, a reacting crowd, scorer, ball kid, dog, painted signs | `data/sprite_profiles/`, `scripts/environment/` | Story reels |
+| Partner paddle tap and between-point reactions | `scripts/graphics/card_partner_tap.gd`, `scripts/graphics/card_reactions.gd` | Short loops, memes |
+| The logo on the court, full between points and in photo mode | `scripts/court_branding.gd` | Clips are branded without an overlay |
+| Own music and sounds | `tools/make_music.py`, `scripts/audio/` | Posting with sound on |
+| Logged events and report tools | `tools/shot_report.py`, `tools/data_report.py` | Real numbers for captions |
+
+Two rules from the north star: clips from the all-AI recorder say "AI vs AI", and "a person
+plays" hooks use footage from a phone.
+
+### To build
+
+| What | Stage | Note |
+|---|---|---|
+| First-launch question: where did you hear about the game? | 1 | Five choices, logged. The only way to tell which channel brought a tester |
+| Check photo mode's hide button as a clean view for screen recording | 1 | If it works, the Stage 5 replay view is already done |
+| Result card: a full-screen picture made for a screenshot (score, who you played, the logo; the rating once it exists) | 3 | Needs no plugin. "What's your PUPR?" uses it after placement |
+| Share button on the result card and on a saved rally | 5 | Needs the iOS plugin route (share sheet) |
+| A link button on the menu to the game's page | When the page exists | One button |
+
+Parked in the roadmap's backlog: a creator's or club's name painted on a court sign.
+
+## What changed from the first version
+
+- Five tabs became three; the Train and Compete tabs are parked.
+- The Play tab became the court board: open play is the main way to play.
+- Real speed is tested before any rated screen is built.
+- Beta 1 gained a play log, one-zip reports and a controls lesson.
+- The result screen shows one takeaway in steps, not three at once.
+- Rated play has no difficulty picker: partners and opponents are drawn.
+- Saving moved to the front of the loop.
+- Parked: coins, three daily quests with swap and weekly quest, scored drill tries, style
+  choice and Style of the week, paddle types, the capsule machine, most leaderboards, five
+  cosmetic slots.
+
+## Open questions for the interface
+
+1. Rating name: PUPR is kept, described as "The Pixel Pickleball rating system" (decided
+   2026-11-27). Still open: its mascot (suggested: the court dog).
+2. The short game: side-out to 7 or rally scoring to 7 (Stage 2 decides).
+3. "Club" or "guild" (recommended: club, the word players use).
+4. The minimum iPhone (named and tested in Stage 1).
+5. Whether the canvas is redrawn to this plan, and when.

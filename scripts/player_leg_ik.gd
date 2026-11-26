@@ -36,6 +36,12 @@ const FOOT_UNLOCK_RADIUS: = 0.35
 const MIN_FOOT_SEPARATION: = 0.18
 const STANCE_REPLANT_DISTANCE: = 0.04
 const TELEPORT_DISTANCE: = 0.85
+## Between points (the ball is dead and the walk is not gameplay): a planted foot may trail the
+## body by this much before it must step. In a rally the run cycle allows 0.5 m; on the walk back
+## that left a foot 0.6 m behind and the hips sank onto it ("it left the feet behind", user,
+## 2026-11-26). 0.36 m is about where a walker's back foot leaves the ground.
+const DEAD_BALL_LEASH := 0.36
+const RALLY_LEASH := 0.5
 const MAX_SUBSTEP: = 1.0 / 120.0
 const ANKLE_HEIGHT: = COURT_FLOOR_Y + 0.04
 const SUPPORT_READY_SPEED: = 0.18
@@ -478,6 +484,10 @@ func _motion_context() -> String:
 	return _motion_context_value
 
 func _read_motion_context() -> String:
+	# The dead-ball walk: the game's between-point walk, or your own stick while the ball is dead
+	# (player.gd dead_ball_walk). The body turns to where it is going instead of backpedalling.
+	if _player.has_method("dead_ball_walk") and _player.dead_ball_walk():
+		return "pickup"
 	if _player.has_method("_between_point_owner") and _player._between_point_owner() != null:
 		return "pickup"
 	if _player.has_method("get_parent"):
@@ -704,9 +714,98 @@ func _advance_step(delta: float) -> void :
 			left_foot_locked = _live_step_target.y <= ANKLE_HEIGHT + .00001
 		_active_side = -1
 
+## The between-point walk (fetching, walking back, carrying the ball): the ball is dead, so foot
+## timing here is not gameplay.
+func _dead_ball_walk() -> bool:
+	return _player.has_method("dead_ball_walk") and _player.dead_ball_walk()
+
+## A stroke pose is on show (a swing, or an AI's wind-up held while it sets up): its keys carry
+## their own feet (Wind-up stance, then Contact stance). Travelling steps below running speed
+## and the stop out of a run land in that stance, so the feet arrive where the pose puts them
+## instead of in the plain shuffle stance. Measured before: feet within 8 cm of the Wind-up
+## stance in 20 of 111 strokes (tools/windup_feet_probe.gd).
+var _stroke_def = null
+var _stroke_offsets: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+
+func _note_stroke_def(def_override) -> void:
+	_stroke_def = null
+	if def_override == null or not PerfToggles.stroke_stance_steps or _player.posture.editor_preview_mode: return
+	if drive_preparation.active() or _dead_ball_walk(): return
+	var charged = _charged_footwork()
+	if charged != null and charged.state != "idle" and not PerfToggles.stroke_human_steps: return   # your held shot: the charged footwork moves the body, the feet still plant into the pose's stance
+	_stroke_def = def_override
+	# The pose on show carries the stroke's own feet: an AI holds its Wind-up key from about
+	# 0.45 s before the hit until the forward swing, so that stance is what the feet plant into.
+	var shown: Array[Vector3] = _flat_offsets(def_override)
+	# The stance eases in over about 0.2 s as the pose settles (it deepens with the wind-up).
+	# Feet that step to where it is now land behind it and must step again: aim where it is
+	# heading instead, by the time one step takes (capped).
+	var tick: int = Engine.get_physics_frames()
+	for side: int in 2:
+		var lead := Vector3.ZERO
+		if PerfToggles.stroke_anchor_steps and tick - _stroke_seen_tick <= 2 and tick > _stroke_seen_tick:
+			var per_second: Vector3 = (shown[side] - _stroke_shown[side]) * float(Engine.physics_ticks_per_second) / float(tick - _stroke_seen_tick)
+			lead = (per_second * STROKE_DRIFT_LEAD).limit_length(STROKE_DRIFT_MAX)
+		_stroke_offsets[side] = shown[side] + lead
+	if tick != _stroke_seen_tick:
+		_stroke_shown = shown
+		_stroke_seen_tick = tick
+
+const STROKE_DRIFT_LEAD := 0.15      # s the feet aim ahead of a stance that is still easing in
+const STROKE_DRIFT_MAX := 0.10       # m
+var _stroke_shown: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
+var _stroke_seen_tick := -10
+
+const STROKE_STEP_TIME := 0.13       # s: longest step while planting into a stroke stance
+const STROKE_STEP_TIME_MIN := 0.07   # s: shortest (a small correction is a quick one)
+const STROKE_STEP_SPEED := 2.4       # m/s a planting foot travels: the step lasts as long as its distance needs
+const STROKE_STEP_GAP := 0.07        # m: a foot this far off its stroke stance steps at once
+const STROKE_ANCHOR_REACH := 0.16    # m: a planted foot within this of its place is good enough to build the stance around
+const STROKE_ANCHOR_SPEED := 3.0     # m/s at which the anchor no longer applies
+const STROKE_STRIDE_MAX := 2.6       # m/s: below this, travelling strides land in the stroke stance's shape
+const STROKE_STOP_LEAD := 0.6        # share of the run-stop time the body is expected to keep travelling
+
+## Which foot plants next into the stroke stance, and where. Adaptive, cheapest plan first:
+##  - both feet in place: nothing ([]).
+##  - one foot planted near its place (within STROKE_ANCHOR_REACH): it is the anchor and stays
+##    down; the other foot catches up to it, landing where the stance puts it relative to the
+##    anchor. One step makes the stance (it may sit a few cm off centre under the body).
+##  - stance shape already right around the anchor: nothing, even if the pair is a little off centre.
+##  - both feet far: the farther foot goes first, to its exact place; the next call anchors on it.
+## Returns [side, target] or [].
+func _stroke_pick(ahead: Vector3) -> Array:
+	var feet: Array[Vector3] = [right_foot_smooth, left_foot_smooth]
+	var err: Array[float] = [0.0, 0.0]
+	for side: int in 2:
+		err[side] = Vector2(feet[side].x - ahead.x - _stroke_offsets[side].x, feet[side].z - ahead.z - _stroke_offsets[side].z).length()
+	var far: int = 0 if err[0] >= err[1] else 1
+	var near: int = 1 - far
+	if err[far] <= STROKE_STEP_GAP: return []
+	var target: Vector3 = ahead + _stroke_offsets[far]
+	# The anchor only works near standing: at speed a planted foot is being left behind, and a
+	# stance built around it would land behind the body. Its reach shrinks to nothing by 1.5 m/s.
+	var travel: float = Vector2(_player.current_velocity.x, _player.current_velocity.z).length()
+	var reach: float = STROKE_ANCHOR_REACH * clampf(1.0 - travel / STROKE_ANCHOR_SPEED, 0.0, 1.0)
+	if PerfToggles.stroke_anchor_steps and err[near] <= reach:
+		var shaped: Vector3 = feet[near] + _stroke_offsets[far] - _stroke_offsets[near]
+		if Vector2(feet[far].x - shaped.x, feet[far].z - shaped.z).length() <= STROKE_STEP_GAP: return []
+		target = shaped
+	target.y = ANKLE_HEIGHT
+	return [far, _separate_target(target, far)]
+
+func _stroke_step_time(side: int, target: Vector3) -> float:
+	var from: Vector3 = right_foot_smooth if side == 0 else left_foot_smooth
+	return clampf(Vector2(from.x - target.x, from.z - target.z).length() / STROKE_STEP_SPEED, STROKE_STEP_TIME_MIN, STROKE_STEP_TIME)
+
+func _flat_offsets(def) -> Array[Vector3]:
+	var targets: Array[Vector3] = _stance_targets(def, Vector3(0.0, ANKLE_HEIGHT, 0.0))
+	return [Vector3(targets[0].x, 0.0, targets[0].z), Vector3(targets[1].x, 0.0, targets[1].z)]
+
 func _moving_target(base: Vector3, velocity: Vector3, side: int, duration: float) -> Vector3:
 	var fh: = Vector3( - _heading_forward.z, 0, _heading_forward.x)
 	var speed: float = velocity.length()
+	if _stroke_def != null and speed < RUN_ENTER_SPEED:
+		return _separate_target(base + velocity * duration * 1.1 + _stroke_offsets[side], side)
 	var ratio: float = clampf(speed / maxf(_player.move_speed, 0.1), 0.0, 1.0)
 
 
@@ -718,7 +817,12 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 	# Fast court-facing shuffles/backpedals still need the bounded contact cycle;
 	# the old single-step micro-strides could exceed twenty footfalls per second.
 	var athletic_cycle: bool = locomotion_phase == "travel" and locomotion_gait != "drop_step" and speed >= RUN_ENTER_SPEED
-	if (locomotion_gait == "jog" or locomotion_gait == "run" or locomotion_gait == "crossover" or athletic_cycle or _run_active) and speed >= (RUN_EXIT_SPEED if _run_active else RUN_ENTER_SPEED):
+	# Stance-shaped strides: with a stroke pose on show, a player still travelling (up to
+	# STROKE_STRIDE_MAX) leaves the plain run cycle. Each stride then lands where the stance
+	# puts that foot under the body's next position, so the feet are already in the stance's
+	# shape when the body slows, instead of running on and planting only after the stop.
+	var stance_strides: bool = PerfToggles.stroke_stride_steps and _stroke_def != null and speed < STROKE_STRIDE_MAX
+	if not stance_strides and (locomotion_gait == "jog" or locomotion_gait == "run" or locomotion_gait == "crossover" or athletic_cycle or _run_active) and speed >= (RUN_EXIT_SPEED if _run_active else RUN_ENTER_SPEED):
 		if locomotion_gait == "crossover" and not _run_active:
 			var outside: int = 0 if velocity.dot(_player._get_forehand_axis()) >= 0.0 else 1
 			if _active_side < 0 and step_foot == outside:
@@ -730,7 +834,7 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 		_update_running_feet(delta, from, to, velocity)
 		return
 	if _run_active:
-		_settle_running_feet(delta, _player.get_runtime_posture_def())
+		_settle_running_feet(delta, _stroke_def if _stroke_def != null else _player.get_runtime_posture_def())
 		return
 	var ratio: float = clampf(speed / maxf(_player.move_speed, 0.1), 0.0, 1.0)
 
@@ -741,6 +845,7 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 	var lateral: float = absf(velocity.normalized().dot(_player._get_forehand_axis()))
 	var lift: float = lerpf(STEP_LIFT_HEIGHT, STEP_RUN_LIFT_HEIGHT, ratio) * lerpf(1.0, 0.35, lateral)
 	if locomotion_gait == "walk": lift = .045
+	if _stroke_def != null: duration = minf(duration, STROKE_STEP_TIME)
 	if locomotion_phase == "adjust":
 		stride_budget = minf(stride_budget, STUTTER_STRIDE)
 		duration = minf(duration, STUTTER_TIME)
@@ -761,6 +866,16 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 		var remaining: float = clampf(_step_duration - _step_elapsed, 0.025, 0.035)
 		_begin_step(_active_side, _moving_target(from, velocity, _active_side, remaining), remaining, lift * 0.5, velocity)
 	_travel_velocity = velocity
+	# Dead-ball walk: a planted foot that trails past the leash steps next; if the other foot is
+	# still in the air, its step is cut short so this one can go.
+	if _dead_ball_walk() and speed > 0.2:
+		for side: int in 2:
+			if side == _active_side: continue
+			var trail: Vector3 = (right_foot_smooth if side == 0 else left_foot_smooth) - from
+			trail.y = 0.0
+			if trail.length() > DEAD_BALL_LEASH and trail.dot(velocity) < 0.0:
+				if _active_side < 0: step_foot = side
+				else: _step_duration = minf(_step_duration, _step_elapsed + 0.05)
 	var elapsed: = 0.0
 	while elapsed < delta - 1e-06:
 		var dt: float = minf(MAX_SUBSTEP, delta - elapsed)
@@ -768,7 +883,12 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 		var distance: float = from.distance_to(to) * dt / delta
 		gait_arc_length += distance
 		dist_since_last_step += distance
-		if _active_side < 0:
+		if _active_side < 0 and _stroke_def != null:
+			var pick: Array = _stroke_pick(base + velocity * duration * 1.1)
+			if not pick.is_empty():
+				PerfMonitor.record("leg.stroke_step", 0)   # count: steps planted into a stroke stance
+				_begin_step(pick[0], pick[1], _stroke_step_time(pick[0], pick[1]), lift, velocity)
+		elif _active_side < 0:
 			var target: Vector3 = _moving_target(base, velocity, step_foot, duration)
 			var current: Vector3 = right_foot_smooth if step_foot == 0 else left_foot_smooth
 
@@ -858,7 +978,7 @@ func _update_running_feet(delta: float, from: Vector3, to: Vector3, velocity: Ve
 
 			var reach: Vector3 = foot - base
 			reach.y = 0.0
-			if locked and reach.length() > 0.5: _run_early_liftoff[side] = true
+			if locked and reach.length() > (DEAD_BALL_LEASH if _dead_ball_walk() else RALLY_LEASH): _run_early_liftoff[side] = true
 			# A foot in the air lands only once its swing has run out (the gait phase wrapped since
 			# it lifted). The contact window widens when the player slows down, and a foot that had
 			# just lifted found itself "inside the window" again: it was planted at once, up to
@@ -930,12 +1050,15 @@ func _settle_running_feet(delta: float, def) -> void :
 		_run_origins = [right_foot_smooth, left_foot_smooth]
 		_run_stop_targets = _stance_targets(def, base)
 		var charged = _charged_footwork()
-		if charged == null or charged.state == "idle":
+		if (charged == null or charged.state == "idle") and _stroke_def == null:
 			# Settle under the current travel frame before sequential court-facing recovery.
 			var support_side := Vector3(-_heading_forward.z, 0.0, _heading_forward.x)
 			_run_stop_targets = [base + support_side * 0.24, base - support_side * 0.24]
 
 
+		if _stroke_def != null:   # the body keeps travelling while the feet settle: land the stance where it will be
+			var lead: Vector3 = Vector3(_player.current_velocity.x, 0.0, _player.current_velocity.z) * RUN_SETTLE_DURATION * STROKE_STOP_LEAD
+			_run_stop_targets = [_run_stop_targets[0] + lead, _run_stop_targets[1] + lead]
 		if right_foot_locked: _run_stop_targets[0] = right_foot_smooth
 		if left_foot_locked: _run_stop_targets[1] = left_foot_smooth
 		for side: int in 2:
@@ -988,7 +1111,17 @@ func _update_live_stance(delta: float, def) -> void :
 
 		if _active_side >= 0:
 			_begin_step(_active_side, targets[_active_side], STANCE_STEP_DURATION, STANCE_STEP_LIFT, Vector3.ZERO)
-	if _active_side < 0:
+	if _active_side < 0 and _stroke_def != null:
+		var pick: Array = _stroke_pick(base)
+		if not pick.is_empty():
+			PerfMonitor.record("leg.stroke_step", 0)
+			_begin_step(pick[0], pick[1], _stroke_step_time(pick[0], pick[1]), STANCE_STEP_LIFT, Vector3.ZERO)
+		else:   # in place: a foot whose toes point over 8 degrees off turns where it stands
+			for side: int in 2:
+				if absf(angle_difference(_right_yaw if side == 0 else _left_yaw, _landing_yaw(side))) > deg_to_rad(8):
+					_begin_step(side, right_foot_smooth if side == 0 else left_foot_smooth, STROKE_STEP_TIME, STANCE_STEP_LIFT, Vector3.ZERO)
+					break
+	elif _active_side < 0:
 		var r_gap: float = right_foot_smooth.distance_to(targets[0])
 		var l_gap: float = left_foot_smooth.distance_to(targets[1])
 
@@ -1222,6 +1355,7 @@ func _perf_update_leg_ik(delta: float, def_override = null) -> void:
 	var def = def_override if def_override != null else _player.get_runtime_posture_def()
 	_heading_def = def
 	_ready_facing_deg = _ready_facing_for(def)
+	_note_stroke_def(def_override)
 	if def_override != null and _player.posture.editor_preview_mode:
 		_update_authored_stance(def_override)
 		_last_body_position = base

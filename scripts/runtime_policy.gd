@@ -39,6 +39,12 @@ static func stamina_strategy_for(team: int) -> bool:
 static func position_rules_for(team: int) -> bool:
 	return position_team < 0 or position_team == team
 
+## --pair-team=N (bench only): only team N uses the doubles pair movement (gameplay_tuning
+## PAIR_*); 9 = nobody. A/B of sliding pairs against fixed spots in one run.
+static var pair_team: int = _arg_int("--pair-team=", -1)
+static func pair_rules_for(team: int) -> bool:
+	return position_rules_for(team) and (pair_team < 0 or pair_team == team)
+
 static func stamina_pins() -> Dictionary:
 	var out: Dictionary = {}
 	for arg in OS.get_cmdline_user_args():

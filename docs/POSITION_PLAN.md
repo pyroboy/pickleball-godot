@@ -125,3 +125,38 @@ step-back left short soft balls uncovered (Medium 0.45 -> 0.83 per 100). New: ru
 the more tired opponent's half farther from where they are heading, and 4 / 8 / 12% of soft
 shots lob back over them when both are at the line. Smart vs plain on Medium: +11.7 / +11.4
 points of share (12 seeds per side).
+
+## Pair movement (2026-11-26)
+
+Doubles partners move as a pair (user's call: all four mechanics, all three AI players, the
+same amount at every level, about 1 to 1.2 m). Values are `PAIR_*` in `gameplay_tuning.gd`,
+the maths is `scripts/pair_positioning.gd`.
+
+- **Slide with the ball**: while the other team has the ball (after both bounces), both
+  partners shift toward its side by 0.36 m per metre the ball is off the centre line, up to
+  1.1 m. The near partner guards the line, the far one the middle (`player_ai_brain.gd`
+  `_pair_slide`). It is a side shuffle, not a run, and never in step: each player rolls, per
+  shot, a start delay (0.06 to 0.20 s), for the far partner a gap after the near one's start (0.01 to
+  0.40 s, the user's range) and a pace (1.4 to 2.2 m/s). User, 2026-11-26: the first version (full speed, a
+  fixed 0.18 s) was too fast and too synchronized. Run `pair_v2`: starts 167 to 400 ms apart.
+- **Close the gap**: partners stay 1.7 to 3.0 m apart. The AI follows a partner who is pulled
+  wide (you included), and while a partner hits wide the other slides toward the opening, at
+  most 0.4 m past the centre line (`team_shot_coordinator.gd` `_cover_target`).
+- **Up and back together**: a player not yet set at the line (beyond 3.6 m) stays within one
+  step (1.0 m) of a partner who is still back. A player already at the line holds it.
+- **Hold the kitchen line** (user, 2026-11-26): a player within 3.6 m of the net is never sent
+  back to pair up: not while the partner returns the serve (the old cover rule sent the
+  returner's partner to 5.9 m), not while the partner hits from deep, and not to wait for a
+  partner who is still back. Only smash bracing gives ground. Run `pair_v4`: 0 back-offs.
+- **Middle ball**: between the partners (0.5 m each side of half-way) the forehand player is
+  favoured by 0.2 s in the claim; the other gives way to its lane. A ball on your side of the
+  pair is still yours.
+- **Drawn**: the side shuffle and the split step at the opponent's contact were already there;
+  new is a small chest turn toward the ball (up to 14 deg) while the other team has it
+  (`card_motion_layer.gd`, visual only).
+
+Check: `PAIR_TEAM=0 NEED=pair_pos tools/bench_seeds.sh <name>` gives one pair the rules and
+leaves the other on fixed spots; `python3 tools/pair_report.py <name>` prints slide, gap and
+depth difference per team. First run (`pair_ab`): slide +0.38 against -0.02, gap 2.71 m against
+2.94 m. Maths and the middle rule: `tools/pair_positioning_tests.gd`. Not yet judged: feel on
+the phone, and whether the sliding pair wins more points (too few points per seed).

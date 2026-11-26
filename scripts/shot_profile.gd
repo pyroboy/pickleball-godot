@@ -12,7 +12,7 @@ static func mode_name(mode: int) -> String:
 static func next_mode(mode: int) -> int:
 	return (valid_mode(mode) + 1) % 3
 
-static func create(mode: int, charge: float, shot_type: String = "") -> Dictionary:
+static func create(mode: int, charge: float, shot_type: String = "", spin_scale: float = 1.0) -> Dictionary:
 	mode = valid_mode(mode)
 	charge = clampf(charge, 0.0, 1.0)
 	var magnitude: float = 0.0
@@ -25,6 +25,7 @@ static func create(mode: int, charge: float, shot_type: String = "") -> Dictiona
 		magnitude *= 0.35
 	elif shot_type == "SERVE":
 		magnitude *= 0.82
+	magnitude *= clampf(spin_scale, 0.0, 3.0)
 	var result: Dictionary = {"mode": mode, "label": mode_name(mode), "charge": charge, 
 		"shot_type": shot_type, "topspin_rads": magnitude, "brush_sign": signf(magnitude)}
 	result.make_read_only()

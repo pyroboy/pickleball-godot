@@ -202,6 +202,10 @@ func ground_velocity(input_dir: Vector3, delta: float) -> Vector3:
 	var lunge: bool = _incoming_fast and ai_selected_contact_reachable and ai_selected_contact_time >= 0.0 and ai_selected_contact_time <= LUNGE_WINDOW_SECONDS
 	_player.move_speed = Movement.speed(ai_difficulty) * (Movement.LUNGE_SPEED_MUL if lunge else 1.0)
 	var desired: Vector3 = Movement.velocity(_player.current_velocity, input_dir, ai_target_position - _player.global_position, ai_difficulty, delta, lunge)
+	# A pair slide is a side shuffle at its own pace, not a run (unless there is depth to cover).
+	if _pair_tick == Engine.get_physics_frames() and absf(ai_target_position.z - _player.global_position.z) < _EarlyTuning.PAIR_SLIDE_ONLY_Z and desired.length() > _pair_speed:
+		var flat: Vector3 = Vector3(_player.current_velocity.x, 0.0, _player.current_velocity.z)
+		desired = flat.move_toward(desired.normalized() * _pair_speed, Movement.BRAKES[2] * maxf(delta, 0.0))
 	var coordination = _team_coordination()
 	return coordination.filter_ground_velocity(self, desired, delta) if coordination != null else desired
 
@@ -247,6 +251,7 @@ func _perf_get_ai_input(delta: float = -1.0) -> Vector3:
 				var own_sign: float = -1.0 if _player.court_side == 1 else 1.0
 				if absf(t.z) < brace: t.z = own_sign * brace
 				decision = decision.duplicate(); decision["target"] = t
+			decision = _pair_slide(ball, decision, delta)
 			return coordination.cover_input(self, decision)
 		var ready_z: float = (_player.min_z + _player.max_z) * 0.6
 		# Follow a soft ball/return toward a legal kitchen-line position. Keep the
@@ -524,6 +529,7 @@ func _perf_get_ai_intercept_solution(predicted_ball_pos: Vector3) -> Dictionary:
 	var kept_lateral: float = (Vector3(_movement_plan.contact) - Vector3(_movement_plan.target)).dot(forehand_axis) if keep_side else 0.0
 	var practice = _exchange_practice()
 	var zone_defs: Array = zone_library.all_definitions()
+	var behind_ok: bool = preload("res://scripts/incoming_contact_planner.gd").may_contact_behind(_player)
 	for sample_index in range(1, samples.size(), 3):
 		var sample: Dictionary = samples[sample_index]
 		var contact_point: Vector3 = sample["pos"]
@@ -550,6 +556,7 @@ func _perf_get_ai_intercept_solution(predicted_ball_pos: Vector3) -> Dictionary:
 		# Same postures and order as _get_posture_for_height, without an array per sample.
 		for zone_def in zone_defs:
 			if not (zone_def.has_zone and rel_height >= zone_def.zone_y_min - 0.03 and rel_height <= zone_def.zone_y_max + 0.03): continue
+			if zone_def.zone_behind > 0.0 and not behind_ok: continue   # tweener / behind-the-back: tricksters only
 			var posture: int = zone_def.posture_id
 			var def: PostureDefinition = zone_library.get_def(posture)
 			if def == null or not def.has_zone:
@@ -1823,6 +1830,7 @@ func _apply_ai_hit(body: Node3D, charge_ratio: float = 0.55, contact_evidence: D
 	if launch.has("profile"):
 		launch["profile"] = launch.profile.duplicate(true)
 		launch.profile["motion_profile"] = motion_context.profile
+		launch.profile["style"] = str(motion_context.get("style", ""))
 	var shot_velocity: Vector3 = launch["velocity"]
 	body.linear_velocity = shot_velocity
 	body.angular_velocity = launch["omega"]
@@ -2103,6 +2111,83 @@ func _patience_roll(ball) -> float:
 		_patience_value = _patience_rng.randf()
 	return _patience_value
 
+## Pair movement while the other team has our ball (gameplay_tuning PAIR_*, pair_positioning.gd):
+## slide with the ball (near player the line, far player the middle, a beat later), stay linked
+## to the partner sideways and in depth. Serve formations (before both bounces) are left alone.
+const _Pair = preload("res://scripts/pair_positioning.gd")
+const _ShotStyle = preload("res://scripts/shot_style.gd")
+var _pair_flight := -1
+var _pair_clock := 0.0
+var _pair_x := INF
+var _pair_rng: RandomNumberGenerator = null
+var _pair_start := 0.1    # s this player waits before sliding on this shot
+var _pair_follow := 0.3   # s more when it is the far partner
+var _pair_speed := 1.8    # m/s of this slide
+var _pair_tick := -1      # physics frame the slide last set the target
+var _pair_began := -1.0   # s into the shot this player's slide started (-1: none yet)
+var _pair_was_far := false
+var _pair_peak := 0.0     # m/s: fastest sideways speed in the slide (bench)
+var _pair_moved := 0.0    # m the slide set out to cover (bench)
+func _pair_slide(ball, decision: Dictionary, delta: float) -> Dictionary:
+	if not _EarlyTuning.PAIR_ON or ball == null or not ball.is_in_play or not ball.both_bounces_complete or not decision.has("target"): return decision
+	if _exchange_practice() or not RuntimePolicy.pair_rules_for(_player.team_id) or _game_node == null or not _game_node.has_method("get_players"): return decision
+	var partner = null
+	var opponent_depth := 0.0
+	var opponents := 0
+	for p in _game_node.get_players():
+		if p == _player: continue
+		if p.team_id == _player.team_id: partner = p
+		else:
+			opponent_depth += absf(p.global_position.z)
+			opponents += 1
+	if partner == null or opponents == 0: return decision
+	if _pair_flight != ball.flight_id:
+		# Bench note for the slide just finished: when it started, its pace, how fast the player really went.
+		if _pair_began >= 0.0:
+			PerfMonitor.note("pair_slide", {"actor": _player.get_actor_id(), "team": _player.team_id, "flight": _pair_flight, "began": _pair_began, "far": _pair_was_far, "pace": _pair_speed, "peak": _pair_peak, "moved": _pair_moved})
+		_pair_began = -1.0
+		_pair_peak = 0.0
+		_pair_moved = 0.0
+		_pair_flight = ball.flight_id
+		_pair_clock = 0.0
+		_pair_x = INF
+		if _pair_rng == null:
+			_pair_rng = RandomNumberGenerator.new()
+			RuntimePolicy.seed_rng(_pair_rng, _EarlyTuning.SALT_PAIR + _player.get_actor_id())
+		_pair_start = _pair_rng.randf_range(_EarlyTuning.PAIR_START_DELAY[0], _EarlyTuning.PAIR_START_DELAY[1])
+		_pair_follow = _pair_rng.randf_range(_EarlyTuning.PAIR_FOLLOW_DELAY[0], _EarlyTuning.PAIR_FOLLOW_DELAY[1])
+		_pair_speed = _pair_rng.randf_range(_EarlyTuning.PAIR_SLIDE_SPEED[0], _EarlyTuning.PAIR_SLIDE_SPEED[1])
+	_pair_clock += delta if delta > 0.0 else 1.0 / float(Engine.physics_ticks_per_second)
+	var target: Vector3 = decision.target
+	var own_sign: float = -1.0 if _player.court_side == 1 else 1.0
+	var my: Vector3 = _player.global_position
+	var mate: Vector3 = partner.global_position
+	var side: float = _Pair.lane(my.x, mate.x, target.x)
+	var threat: float = _Pair.threat_x(ball.global_position, ball.linear_velocity, opponent_depth / float(opponents), own_sign)
+	var x: float = _Pair.link_x(_Pair.slide_x(side, threat), side, mate.x)
+	x = clampf(x, _player.min_x, _player.max_x)
+	# The far partner follows a beat later; the spot moves in steps, so nobody shuffles on the spot.
+	# The far partner starts PAIR_FOLLOW_DELAY after the near one's own start (not after its own roll),
+	# so the gap between the two starts is exactly that range.
+	var start: float = _pair_start
+	if _Pair.is_far(side, threat):
+		var mate_brain = partner.get("ai_brain") if partner.is_ai else null
+		if mate_brain != null and mate_brain._pair_flight == _pair_flight: start = mate_brain._pair_start
+		start += _pair_follow
+	var waiting: bool = _pair_clock < start
+	if not is_finite(_pair_x): _pair_x = my.x if waiting else x
+	elif not waiting and absf(x - _pair_x) >= _EarlyTuning.PAIR_STEP: _pair_x = x
+	target.x = _pair_x
+	_pair_tick = Engine.get_physics_frames()
+	if not waiting and _pair_began < 0.0 and absf(_pair_x - my.x) > 0.2:
+		_pair_began = _pair_clock
+		_pair_was_far = _Pair.is_far(side, threat)
+		_pair_moved = absf(_pair_x - my.x)
+	if _pair_began >= 0.0 and absf(target.z - my.z) < _EarlyTuning.PAIR_SLIDE_ONLY_Z: _pair_peak = maxf(_pair_peak, absf(_player.current_velocity.x))
+	target.z = own_sign * clampf(_Pair.linked_depth(absf(target.z), absf(my.z), absf(mate.z)), absf(target.z), 7.5)
+	decision = decision.duplicate(); decision["target"] = target
+	return decision
+
 ## Both opponents' true positions, for the plan note (gap share) and the middle target.
 func _opponent_positions() -> Array:
 	var out: Array = []
@@ -2126,7 +2211,9 @@ func solve_match_launch(ball_pos: Vector3) -> Dictionary:
 		_planned_shot = MatchTactics.plan(context, _tactic_rng.randf(), _tactic_rng.randf())
 		_planned_flight = ball.flight_id if ball else -1
 		_planned_bounces = ball.bounces_since_last_hit if ball else -1
+	_game_node.shot_physics.style_effect = _ShotStyle.effect(str(motion_context.get("style", "")))
 	var launch: Dictionary = MatchTactics.solve_plan(_game_node.shot_physics, ball_pos, context, _planned_shot)
+	_game_node.shot_physics.style_effect = {}
 	if not launch.is_empty():
 		last_match_tactic = launch.tactic
 		last_kitchen_tactic = last_match_tactic
@@ -2147,10 +2234,20 @@ func solve_practice_launch(ball_pos: Vector3) -> Dictionary:
 	return practice.solve_exchange_launch(ball_pos, _player.player_num)
 
 func _capture_plan_context(ball, base: PostureDefinition, point: Vector3, time: float, shot: Dictionary) -> Dictionary:
-	return MotionContext.capture(_player, ball, base, point, time, {
+	var options: Dictionary = {
 		"charge": float(shot.get("charge", 0.5)), "spin_mode": int(shot.get("spin_mode", 0)),
 		"shot_intent": str(shot.get("intent", "AUTO")), "shot_type": str(shot.get("shot_type", "GROUNDSTROKE")),
-		"tactic": str(shot.get("kind", "")), "target": shot.get("target", Vector3.ZERO), "arc": float(shot.get("arc", 0.0))})
+		"tactic": str(shot.get("kind", "")), "target": shot.get("target", Vector3.ZERO), "arc": float(shot.get("arc", 0.0)),
+		"trait": preload("res://scripts/player_traits.gd").for_ai(playing_style_id, _player.get_actor_id())}
+	var context: Dictionary = MotionContext.capture(_player, ball, base, point, time, options)
+	# The named shot also sets the ball's spin (shot_style.gd): the plan carries it, so the
+	# launch is solved with that spin and still lands on the planned target.
+	var spin: int = _ShotStyle.spin_mode(str(context.get("style", "")), int(options.spin_mode))
+	if spin != int(options.spin_mode) and not shot.is_read_only():
+		shot["spin_mode"] = spin
+		options["spin_mode"] = spin
+		context = MotionContext.capture(_player, ball, base, point, time, options)
+	return context
 
 func get_or_commit_motion_intent(point: Vector3, time: float) -> Dictionary:
 	# A validated special-reach opportunity may precede ordinary pose selection.
@@ -2196,8 +2293,10 @@ func _presolve_shot(ball, point: Vector3) -> void:
 	if not PerfToggles.shot_presolve or _planned_shot.is_empty() or _planned_flight != ball.flight_id or _exchange_practice(): return
 	var key: Array = _shot_plan_key(_planned_shot)
 	if int(_shot_hint.get("flight", -1)) == ball.flight_id and _shot_hint.get("key") == key: return
+	_game_node.shot_physics.style_effect = _ShotStyle.effect(str(motion_context.get("style", "")))
 	var launch: Dictionary = _game_node.shot_physics.solve_aimed_launch(point, _planned_shot.target, _planned_shot.charge, _player.court_side,
 		int(_planned_shot.get("spin_mode", 0)), _planned_shot.intent, _planned_shot.shot_type, _planned_shot.arc)
+	_game_node.shot_physics.style_effect = {}
 	_shot_hint = {"flight": ball.flight_id, "key": key, "origin": point,
 		"duration": float(launch.get("duration", -1.0)) if not launch.is_empty() and bool(launch.get("feasible", false)) else -1.0}
 
@@ -2311,7 +2410,9 @@ func settle_contact_intent(intent: Dictionary, certificate: Dictionary) -> Dicti
 		if PerfToggles.shot_presolve and float(_shot_hint.get("duration", -1.0)) > 0.0 and int(_shot_hint.get("flight", -1)) == body.flight_id \
 				and _shot_hint.get("key") == _shot_plan_key(plan) and Vector3(_shot_hint.origin).distance_to(body.global_position) <= SHOT_HINT_MAX_M:
 			_game_node.shot_physics.duration_hint = float(_shot_hint.duration)
+		_game_node.shot_physics.style_effect = _ShotStyle.effect(str(motion_context.get("style", "")))
 		launch = MatchTactics.solve_plan(_game_node.shot_physics, body.global_position, context, plan)
+		_game_node.shot_physics.style_effect = {}
 		_game_node.shot_physics.duration_hint = -1.0
 	if launch.is_empty(): last_settle_decline = "unsolved_" + str(plan.get("kind", "")); return {}
 	# Contact rule (match_contact_authority.contact_launch): the planned trajectory
@@ -2344,6 +2445,7 @@ func settle_contact_intent(intent: Dictionary, certificate: Dictionary) -> Dicti
 	if _player.posture: _player.posture.notify_ball_hit()
 	if launch.has("profile"):
 		launch.profile = launch.profile.duplicate(true); launch.profile["motion_profile"] = motion_context.profile
+		launch.profile["style"] = str(motion_context.get("style", ""))
 	body.linear_velocity = launch.velocity; body.angular_velocity = launch.omega
 	# Shot name for the on-court label (scripts/shot_names.gd); gameplay never reads it.
 	var named_profile: Dictionary = launch.get("profile", {}).duplicate()

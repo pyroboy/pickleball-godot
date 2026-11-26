@@ -595,9 +595,26 @@ func _rig_lod_skip() -> bool:
 	if b.linear_velocity.z * global_position.z < 0.0: return true
 	return to_me.length() > LOD_FAR_M and b.linear_velocity.dot(to_me) < 0.0
 
+## The ball is dead and this player is walking: the between-point walk the game runs, or your
+## own stick in the moment after a point (before the game's walk takes over). Footwork and the
+## drawn stance treat both the same: an upright walk, not a rally sprint.
+const DEAD_BALL_MANUAL_SPEED := 3.4   # m/s: your stick while the ball is dead is a run back, not a 5.8 m/s sprint
+func dead_ball_walk() -> bool:
+	if _between_point_owner() != null: return true
+	var game = get_parent()
+	if game == null or not "game_state" in game or not "match_over" in game: return false   # the match scene (not a test stand-in)
+	var b: RigidBody3D = _get_ball_ref()
+	if b != null and b.is_in_play: return false
+	# After the point, and (your own player only) while waiting for the next serve to be set up.
+	# Not once the serve is under way: then everyone faces the play.
+	return int(game.game_state) == int(game.GameState.POINT_SCORED) or (not is_ai and int(game.game_state) == int(game.GameState.WAITING))
+
 func _manual_ground_velocity(target: Vector3, has_input: bool, delta: float) -> Vector3:
 	if has_input: _manual_motion_active = true
 	if not _manual_motion_active: return target
+	# After the point: jog, don't sprint (a 5.3 m/s backpedal in the rally crouch, leaning 32 deg,
+	# was what "no sense of centre of gravity" looked like; user, 2026-11-26).
+	if target.length() > DEAD_BALL_MANUAL_SPEED and dead_ball_walk(): target = target.normalized() * DEAD_BALL_MANUAL_SPEED
 	var current := Vector3(current_velocity.x,0,current_velocity.z)
 	var acceleration: float = MANUAL_ACCEL if has_input else MANUAL_BRAKE
 	if has_input and current.dot(target) < 0.0: acceleration = MANUAL_REVERSE_ACCEL

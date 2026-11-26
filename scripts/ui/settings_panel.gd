@@ -213,6 +213,7 @@ func _build_gameplay_tab() -> ScrollContainer:
 	_option_row(v, "AI Difficulty", "gameplay.difficulty", 
 		["Easy", "Medium", "Hard"])
 	var style_options: Array = preload("res://scripts/ai_playing_styles.gd").NAMES
+	_option_row(v, "Your shot trait", "gameplay.player_trait", preload("res://scripts/player_traits.gd").PLAYER_OPTIONS)
 	_option_row(v, "Partner style (doubles)", "gameplay.ai_style_partner", style_options)
 	_option_row(v, "Opponent 1 style", "gameplay.ai_style_opponent_one", style_options)
 	_option_row(v, "Opponent 2 style (doubles)", "gameplay.ai_style_opponent_two", style_options)

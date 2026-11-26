@@ -1,0 +1,10 @@
+{
+ "n": 8,
+ "author": "user",
+ "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_in_hand_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, right_elbow_swivel_deg, shoulder_protraction_m, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, paddle_path_offsets",
+ "time": "2026-11-26T07:43:05",
+ "notes": [],
+ "score": null,
+ "flags": [],
+ "approved": false
+}
