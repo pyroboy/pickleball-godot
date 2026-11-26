@@ -2732,6 +2732,7 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the court_rule fix lives in MatchStats, which is not created under autoplay. Serial run under the team lock. Stop here: one deterministic seed answers it.
+
 ## 2026-11-27 06:54 · s4cup_off · bench
 - Objective: s4-cup-model: with the split rule (default) does the match play exactly as the base?
 - Seeds: 1 × 60 s · wall 10 s
