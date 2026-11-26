@@ -2371,3 +2371,34 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, Stage 1 plays as the base. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.70 ms (budget 3, OK; base 2.66), worst tick mean 8.1 / p90 8.4 ms (over 6 ms, as on the base 8.0 / 8.4). Headless tool tests ran beside it, so the timing reads "no worse", not exact. No bisect needed.
+
+## 2026-11-27 03:04 · s2settings_off · bench
+- Objective: settings read path unchanged for default runs
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, default runs unchanged: pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.67 ms (budget 3, OK; base 2.66); worst tick mean 8.0 / p90 8.3 ms (over 6 ms, as on the base 8.0 / 8.4). Serial run under the team lock.
+
+## 2026-11-27 03:04 · s2settings_on · bench
+- Objective: switch on: the new keys are only written by this package; with both set (aim_speed=1, match_format=2) the all-AI bench must still be IDENTICAL until s2-real-speed / s2-match-core read them
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, nothing moved: pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. No package reads the keys yet in this tree, so this proves the pinned path accepts them; the switch-on change is measured by s2-real-speed / s2-match-core. Budget: scoped tick 2.68 ms (budget 3, OK); worst tick mean 8.7 / p90 10.7 ms (over 6 ms like the base; single run, noise).
+
+## 2026-11-27 03:05 · s2probe_logcheck · human_seat
+- Objective: human_seat_bench OBJ path writes one log entry with the probe outcome (tool check)
+- Seeds: 1 × 20 s · wall 6 s
+- Data:
+  - human seat: sets gameplay.aim_speed=0, styles 0,1,0,2, difficulty 0, aim 1
+  - serves 1, hits 1, misses 0, errors 0, faults 0
+  - points won 0 lost 1, mean 4.0 shots per rally, endings {'UNCOVERED': 1}
+  - aim focus engaged 2, 1.07 s real time in aim slow motion
+- Verdict: Pass, tool check only (no gameplay decision): the OBJ run appended exactly this entry with the probe_outcome numbers, 0 script errors.
+
+## 2026-11-27 03:12 · s2settings_fix_off · bench
+- Objective: review fix: perf switches pinned under --pin-settings; default and --autoplay runs unchanged
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, default runs unchanged: pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base (--autoplay already pinned perf switches; the fix only changes --pin-settings runs). Budget: scoped tick 2.67 ms (budget 3, OK); worst tick mean 7.4 / p90 8.5 ms (over 6 ms, as on the base 8.0 / 8.4). Serial run under the team lock.
