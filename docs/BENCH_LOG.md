@@ -2337,3 +2337,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: pass. Match loads and plays 20 s with 0 script errors after merging s1-foundation, s1-guide-text, s1-kitchen-line-serve, s1-photo-clean-view (all switches at default). Compile check only, no gameplay comparison.
+
+## 2026-11-27 02:25 · s1_lesson_off · bench
+- Objective: controls lesson is inert without its meta: IDENTICAL to swarm_base keeps it, anything else means the lesson leaks into play
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base says IDENTICAL (within 1.00 mm); points 3, serves 4, rally 7.0 s unchanged; 0 script errors (the match compiles the new controls_lesson.gd through its preload). Scoped tick 2.71 ms (budget 3, OK); worst tick mean 7.6 / p90 8.5 ms (over 6 ms as on the base). The bench never sets the lesson meta, so no switch-on run.
+
+## 2026-11-27 02:27 · s1_lesson_off2 · bench
+- Objective: re-check after adding the proc.controls_lesson timer: IDENTICAL to swarm_base keeps it
+- Seeds: 1 × 60 s · wall 13 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. IDENTICAL to swarm_base (within 1.00 mm) after adding the proc.controls_lesson timer; points, serves and rally length unchanged; 0 script errors. Scoped tick 2.90 ms (budget 3, OK; 2.71 on the run before, same code paths: the lesson does not exist in the bench, so this is run-to-run noise); worst tick mean 8.2 / p90 9.0 ms (over 6 ms as on the base).
