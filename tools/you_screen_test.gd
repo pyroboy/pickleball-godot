@@ -1,11 +1,17 @@
 extends SceneTree
-## Headless check of the top bar and the You screen (docs/GAME_INTERFACE_UPDATE.md Stage 3), in
-## three states: (a) empty progress, (b) placement game 3, (c) a settled rating with history,
-## misses and records; each at 720x1280 and a 375x667 pt phone. Checks every action inside the
+## Headless check of the top bar and the You screen (docs/GAME_INTERFACE_UPDATE.md Stages 3 and 4),
+## in five states: (a) empty progress, (b) placement game 3, (c) a settled rating with history,
+## misses and records, a provisional rating, and (d) "news": a new shot unlock, new badges and new
+## looks; each at 720x1280, a 375x667 pt phone and a 390x844 pt phone. Stage 4 hub: the Shot book
+## and Locker entries (red dots with text, cleared when seen), Back from each returns to You,
+## `_on_close` closes the open sub-screen (and the shot detail) first, `shot_action` re-emits the
+## detail's requests, {"in_match": true} hides Trial / Watch, {"locker_entry": false} hides the
+## Locker entry; badges (earned chips with the tier word and NEW, the rest with next targets, the
+## fresh-profile empty state) and their marks cleared once shown. Checks every action inside the
 ## viewport and safe area, touch targets >= 44 pt, body text >= 14 pt, the pixel font on headings
 ## only, taps fire the signals, `_on_close` closes, the scroller reaches the last section with
 ## Back docked, and the rating's name only from rating_brand.gd / rating_badge.gd.
-## Writes only under user://swarm_test/s3-you-screen/ (PlayerProfile.root), removed after.
+## Writes only under user://swarm_test/s4-you-hub/ (PlayerProfile.root), removed after.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/you_screen_test.gd -- --mobile-runtime
 
 const PlayerProfile := preload("res://scripts/player_profile.gd")
@@ -16,7 +22,13 @@ const Layout := preload("res://scripts/ui/mobile_layout.gd")
 const CourtBoard := preload("res://scripts/ui/court_board.gd")
 const TopBar := preload("res://scripts/ui/top_bar.gd")
 const YouScreen := preload("res://scripts/ui/you_screen.gd")
-const TEST_ROOT := "user://swarm_test/s3-you-screen/"
+const ProgressService := preload("res://scripts/progress/progress_service.gd")
+const Badges := preload("res://scripts/progress/badges.gd")
+const ShotBook := preload("res://scripts/progress/shot_book.gd")
+const Locker := preload("res://scripts/progress/locker.gd")
+const RedDot := preload("res://scripts/ui/red_dot.gd")
+const TEST_ROOT := "user://swarm_test/s4-you-hub/"
+const TODAY := "2026-11-27"
 ## The two sizes the plan names, plus a taller phone (390x844 pt) for a longer canvas.
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667), Vector2i(390, 844)]
 const PHONE_PT_WIDTH := 375.0
@@ -68,6 +80,7 @@ func _summary(won: bool, rated: bool, extra := {}) -> Dictionary:
 func _progress_for(state: String) -> Dictionary:
 	var p := ProgressBook.empty()
 	if state == "empty": return {}
+	if state == "news": return _news_progress()
 	var games: int = {"placement3": 2, "provisional": 8}.get(state, 26)
 	for i in games:
 		var won := i % 3 != 2
@@ -77,6 +90,31 @@ func _progress_for(state: String) -> Dictionary:
 				"timing": {"PERFECT": 3, "GOOD": 4, "EARLY": 1, "LATE": 2}, "longest_rally": 5 + i}
 		p = ProgressBook.apply_match(p, _summary(won, true, extra)).progress
 	return p
+
+
+## A settled profile with badges earned by Badges.apply (their ids in seen.badges) and one
+## non-basic shot opened in matches and not looked at yet (seen.shots).
+func _news_progress() -> Dictionary:
+	var p := _progress_for("settled")
+	p = Badges.apply(p, {"summary": {}, "outcome": {}, "event": {}, "date": TODAY}).progress
+	var key := news_shot()
+	var shots: Dictionary = p.get("shots", {})
+	shots[key] = {"used": 12, "perfect": 3, "landed": 10, "unlocked": true, "by": "matches", "tier": 1}
+	p["shots"] = shots
+	ProgressBook.add_new(p, "shots", key)
+	return p
+
+
+## The first shot the book keeps locked on a fresh profile (opened by the news profile).
+func news_shot() -> String:
+	return str((ShotBook.view(ProgressBook.empty()).locked as Array)[0].key)
+
+
+## A shot still locked in the news profile that has a trial (its detail shows TRIAL).
+func trial_shot() -> String:
+	for row in ShotBook.view(_news_progress()).locked:
+		if str(row.get("trial", "")) != "": return str(row.key)
+	return ""
 
 
 func _save_state(state: String) -> void:
@@ -247,9 +285,21 @@ func _you_case(state: String, size: Vector2i) -> void:
 	var view := root.get_visible_rect()
 	var safe := Layout.safe_rect(root)
 	var back: Button = you._back
-	_action_checks(tag, [back], view, safe)
+	var shot_e: Button = _find(you, "ShotBookEntry")
+	var locker_e: Button = _find(you, "LockerEntry")
+	_check(shot_e != null and locker_e != null, "%s Shot book and Locker entries present" % tag)
+	if shot_e == null or locker_e == null: return
+	_action_checks(tag, [back, shot_e, locker_e], view, safe)
 	var all_buttons := _visible(you, "Button", [])
-	_check(all_buttons.size() == 1, "%s one action (Back), found %d" % [tag, all_buttons.size()])
+	_check(all_buttons.size() == 3, "%s three actions (Back, Shot book, Locker), found %d" % [tag, all_buttons.size()])
+	var se := shot_e.get_global_rect()
+	var le := locker_e.get_global_rect()
+	_check(absf(se.position.y - le.position.y) < 0.5 and se.end.x <= le.position.x + 0.5, "%s entries side by side %s %s" % [tag, se, le])
+	var badge_r: Control = _find(you, "RatingBadge")
+	_check(badge_r != null and badge_r.get_global_rect().end.y <= se.position.y + 0.5 and se.end.y <= view.end.y,
+		"%s entries under the rating badge" % tag)
+	_dot_checks(tag, shot_e, ProgressService.new_items("shots").size(), view)
+	_dot_checks(tag, locker_e, Locker.new_looks(int(you.view.level)).size(), view)
 	var back_rect := back.get_global_rect()
 	_check(back_rect.end.y >= safe.end.y - safe.size.y * 0.15, "%s Back docked low (ends at %.0f of %.0f)" % [tag, back_rect.end.y, safe.end.y])
 	var scroll: ScrollContainer = you._scroll
@@ -265,14 +315,13 @@ func _you_case(state: String, size: Vector2i) -> void:
 	var sections: Array = []
 	for sec in you._body.get_children(): sections.append(str(sec.name))
 	_check(sections == ["Rating", "Level", "Timing", "Records", "Misses", "Badges", "Boards"], "%s sections %s" % [tag, sections])
+	_badge_checks(tag, you, state)
 	_check(_find(you, "RatingBadge") != null, "%s rating badge shown" % tag)
 	var tagline: Label = _find(you, "Tagline")
 	_check(tagline != null and tagline.text == Brand.TAGLINE, "%s tagline '%s'" % [tag, tagline.text if tagline else ""])
 	_check(_find(you, "Confidence") != null and _find(you, "ConfidenceBar") != null, "%s confidence words and bar" % tag)
 	_check(_find(you, "LevelBar") != null and _find(you, "XpLine") != null, "%s Level bar and XP to next" % tag)
-	_check(_find(you, "BadgesEmpty") != null and _find(you, "BoardsEmpty") != null, "%s badges and boards empty states" % tag)
-	var badges_text: String = (_find(you, "BadgesEmpty").get_child(0) as Label).text
-	_check(not badges_text.contains("0") and not badges_text.contains("/"), "%s badges empty state has no count" % tag)
+	_check(_find(you, "BoardsEmpty") != null, "%s boards empty state" % tag)
 	var reds: Array = []
 	for l: Label in _visible(you, "Label", []):
 		if l.get_theme_color("font_color") == UiTheme.RED: reds.append(l.text)
@@ -332,6 +381,187 @@ func _you_case(state: String, size: Vector2i) -> void:
 	_check(closed[0] == 1 and not is_instance_valid(you), "%s %s closes once and frees" % [tag, "Back tap" if size.x != 375 else "_on_close"])
 
 
+func _open_you(opts := {}) -> Node:
+	var you = YouScreen.new()
+	you.setup(TopBar.view_now(), opts)
+	root.add_child(you)
+	await _wait(5)
+	return you
+
+
+## The hub's behaviour on the news profile (saved fresh for each size).
+func _hub_case(size: Vector2i) -> void:
+	var tag := "hub %dx%d" % [size.x, size.y]
+	_save_state("news")
+	var key := news_shot()
+	_check(ProgressService.new_items("shots") == [key] and not ProgressService.new_items("badges").is_empty(),
+		"%s news profile: shot %s and %d badges new" % [tag, key, ProgressService.new_items("badges").size()])
+	var you = await _open_you()
+	var view := root.get_visible_rect()
+	var shot_e: Button = _find(you, "ShotBookEntry")
+	var locker_e: Button = _find(you, "LockerEntry")
+	var looks := Locker.new_looks(int(you.view.level)).size()
+	_check(looks > 0, "%s news profile has %d new looks at Level %d" % [tag, looks, int(you.view.level)])
+	_dot_checks(tag + " news", shot_e, 1, view)
+	_dot_checks(tag + " news", locker_e, looks, view)
+	var new_words := _visible(you._body, "Label", []).filter(func(l: Label) -> bool: return l.name == "New")
+	_check(new_words.size() > 0 and new_words.all(func(l: Label) -> bool: return l.text == YouScreen.WORDS.badge_new),
+		"%s new badges show the NEW word (%d)" % [tag, new_words.size()])
+	_check(ProgressService.new_items("badges").is_empty(), "%s showing the badges cleared their marks" % tag)
+	# You -> Shot book (tap), Back returns to You.
+	await _tap(shot_e)
+	await _wait(4)
+	var book: Control = you.sub
+	_check(book != null and book.name == "ShotBook" and book.get_parent() == you, "%s Shot book entry opens the Shot book as You's child" % tag)
+	if book == null: return
+	_check(book.get_global_rect().encloses(you._column.get_global_rect()), "%s Shot book covers You" % tag)
+	await _tap(book._back)
+	await _wait(3)
+	_check(not is_instance_valid(book) and you.sub == null and is_instance_valid(you) and not you._closing, "%s Shot book Back returns to You" % tag)
+	_check(RedDot.has_dot(shot_e), "%s shot dot stays until the shot is seen" % tag)
+	# Shot book -> detail: the shot is seen; the dot clears; actions re-emit as shot_action.
+	you.open_shot_book()
+	await _wait(4)
+	book = you.sub
+	var got: Array = []
+	you.shot_action.connect(func(kind: String, k: String, speed: float) -> void: got.append([kind, k, speed]))
+	book.open_detail(key)
+	await _wait(4)
+	_check(ProgressService.new_items("shots").is_empty(), "%s opening the detail clears the saved NEW mark" % tag)
+	_check(not RedDot.has_dot(shot_e), "%s opening the detail clears the shot dot" % tag)
+	var detail: Control = book.detail
+	_check(detail != null, "%s shot detail open" % tag)
+	if detail == null: return
+	detail.watch_requested.emit(key, 0.25)
+	detail.trial_requested.emit(key)
+	detail.practise_requested.emit(key)
+	_check(got == [["watch", key, 0.25], ["trial", key, 0.0], ["practise", key, 0.0]], "%s shot_action re-emits kind, key and speed %s" % [tag, got])
+	# _on_close (Back key / Escape through the owner): detail, then book, then You.
+	you._on_close()
+	await _wait(3)
+	_check(not is_instance_valid(detail) and is_instance_valid(book) and you.sub == book, "%s first close: the detail only" % tag)
+	you._on_close()
+	await _wait(3)
+	_check(not is_instance_valid(book) and you.sub == null and is_instance_valid(you), "%s second close: the Shot book only" % tag)
+	# You -> Locker (tap), Back returns to You; the Locker saw its new looks, the dot goes.
+	await _tap(locker_e)
+	await _wait(4)
+	var locker: Control = you.sub
+	_check(locker != null and locker.name == "Locker" and locker.get_parent() == you, "%s Locker entry opens the Locker as You's child" % tag)
+	if locker == null: return
+	you.open_shot_book()
+	await _wait(2)
+	_check(you.sub == locker and _find(you, "ShotBook") == null, "%s one sub-screen at a time" % tag)
+	await _tap(locker._back)
+	await _wait(3)
+	_check(not is_instance_valid(locker) and you.sub == null and is_instance_valid(you), "%s Locker Back returns to You" % tag)
+	_check(Locker.new_looks(int(you.view.level)).is_empty() and not RedDot.has_dot(locker_e), "%s Locker seen: its dot is cleared" % tag)
+	var closed := [0]
+	you.closed.connect(func() -> void: closed[0] += 1)
+	you._on_close()
+	await _wait(2)
+	_check(closed[0] == 1 and not is_instance_valid(you), "%s third close: You" % tag)
+	# Reopened: nothing new any more.
+	you = await _open_you()
+	_dot_checks(tag + " reopened", _find(you, "ShotBookEntry"), 0, view)
+	_dot_checks(tag + " reopened", _find(you, "LockerEntry"), 0, view)
+	_check(_visible(you._body, "Label", []).filter(func(l: Label) -> bool: return l.name == "New").is_empty(), "%s reopened: no NEW badge words" % tag)
+	you._on_close()
+	await _wait(2)
+	# in_match: the detail hides Trial / Watch / Practise; default shows TRIAL on a locked shot.
+	var tkey := trial_shot()
+	_check(tkey != "", "%s a locked shot with a trial: %s" % [tag, tkey])
+	for in_match in [false, true]:
+		you = await _open_you({"in_match": in_match})
+		you.open_shot_book()
+		await _wait(4)
+		you.sub.open_detail(tkey)
+		await _wait(4)
+		var d: Control = you.sub.detail
+		var buttons: Array = _visible(d, "Button", []).map(func(b: Button) -> String: return str(b.name))
+		if in_match:
+			_check(buttons == ["Back"], "%s in_match: the detail has Back only %s" % [tag, buttons])
+		else:
+			_check(buttons.has("Trial"), "%s default: the detail offers TRIAL %s" % [tag, buttons])
+		for i in 3:
+			if is_instance_valid(you): you._on_close()
+			await _wait(2)
+		_check(not is_instance_valid(you), "%s in_match %s: three closes free You" % [tag, in_match])
+	# locker_entry false: no Locker entry; the Shot book entry takes the row.
+	you = await _open_you({"locker_entry": false})
+	_check(_find(you, "LockerEntry") == null and _find(you, "ShotBookEntry") != null, "%s locker_entry false hides the Locker entry" % tag)
+	you.open_locker()
+	await _wait(2)
+	_check(you.sub == null, "%s locker_entry false: open_locker does nothing" % tag)
+	_action_checks(tag + " no locker", [_find(you, "ShotBookEntry")], view, Layout.safe_rect(root))
+	you.set_options({})
+	await _wait(3)
+	_check(_find(you, "LockerEntry") != null, "%s set_options({}) brings the Locker entry back" % tag)
+	you._on_close()
+	await _wait(2)
+
+
+## A red dot on `entry` exactly when `n` > 0, saying it in words (NEW or the count), inside the
+## entry, clear of its caption, white sans text >= 14 pt.
+func _dot_checks(tag: String, entry: Button, n: int, view: Rect2) -> void:
+	var dot: Control = RedDot.dot_of(entry)
+	if n <= 0:
+		_check(dot == null, "%s %s: no red dot (nothing new)" % [tag, entry.name])
+		return
+	_check(dot != null, "%s %s: red dot for %d new" % [tag, entry.name, n])
+	if dot == null: return
+	var label: Label = dot.get_node("Text")
+	_check(label.text == RedDot.text_for(n), "%s %s dot says '%s'" % [tag, entry.name, label.text])
+	var r := dot.get_global_rect()
+	_check(entry.get_global_rect().grow(0.5).encloses(r), "%s %s dot inside the entry %s in %s" % [tag, entry.name, r, entry.get_global_rect()])
+	var cap := RedDot.caption_rect(entry)
+	cap.position += entry.get_global_rect().position
+	_check(not r.intersects(cap), "%s %s dot clear of the caption" % [tag, entry.name])
+	_check(_pt(float(label.get_theme_font_size("font_size")), view) >= 14.0, "%s %s dot text >= 14 pt" % [tag, entry.name])
+
+
+func _badge_checks(tag: String, you: Node, state: String) -> void:
+	var rows := _visible(you._body, "VBoxContainer", []).filter(func(c: Node) -> bool: return c.has_meta("badge"))
+	_check(rows.size() == Badges.BADGES.size(), "%s all %d badges listed (%d)" % [tag, Badges.BADGES.size(), rows.size()])
+	var looks: Label = _find(you, "BadgesLooks")
+	_check(looks != null and looks.text.contains(Badges.WORDS.looks_only), "%s badges looks-only line" % tag)
+	var earned := rows.filter(func(c: Node) -> bool: return bool(c.get_meta("earned")))
+	var first_rest := rows.size()
+	for i in rows.size():
+		if not bool(rows[i].get_meta("earned")):
+			first_rest = i
+			break
+	_check(first_rest == earned.size(), "%s earned badges first (%d earned)" % [tag, earned.size()])
+	for row in rows:
+		var next: Label = row.find_child("Next", true, false)
+		if next == null or next.text == "":
+			_check(false, "%s badge %s has a next-target line" % [tag, row.get_meta("badge")])
+			return
+	if state != "news":
+		var empty: Control = _find(you, "BadgesEmpty")
+		_check(earned.is_empty() and empty != null, "%s no badges: designed empty state" % tag)
+		if empty != null:
+			var targets := _visible(empty, "Label", []).filter(func(l: Label) -> bool: return l.has_meta("first_target"))
+			_check(targets.size() == YouScreen.FIRST_TARGETS.size() and (targets[0] as Label).text.ends_with("for Bronze"),
+				"%s empty state names the first targets %s" % [tag, targets.map(func(l): return l.text)])
+		var rest: Label = _find(rows[0], "Next")
+		_check(rest.text.ends_with("to Bronze") and rest.text.contains(" of "), "%s next target reads '%s'" % [tag, rest.text])
+		return
+	_check(_find(you, "BadgesEmpty") == null and earned.size() > 0, "%s badges earned, no empty state (%d)" % [tag, earned.size()])
+	var words: Array = []
+	for row in earned:
+		var chip: Control = row.find_child("Tier", true, false)
+		var w: String = (chip.get_child(0) as Label).text if chip != null else ""
+		words.append(w)
+	_check(words.all(func(w): return w in ["Bronze", "Silver", "Gold"]), "%s earned chips carry the tier word %s" % [tag, words])
+	var tiers: Array = earned.map(func(r): return Badges.WORDS.tiers.find(r.find_child("Tier", true, false).get_child(0).text))
+	var sorted := tiers.duplicate()
+	sorted.sort()
+	sorted.reverse()
+	_check(tiers == sorted, "%s earned highest tier first %s" % [tag, tiers])
+	_check(ProgressService.new_items("badges").is_empty(), "%s badges shown: their marks are cleared in the save" % tag)
+
+
 ## Every tread (same maths as TrendSteps._draw) starts at y >= 0 and ends above the baseline row.
 func _treads_inside(vals: Array, height: float) -> bool:
 	var px: float = YouScreen.TrendSteps.step_px(height)
@@ -358,7 +588,7 @@ func _run() -> void:
 		and not FileAccess.get_file_as_string("res://scripts/ui/you_screen.gd").contains("func _process"),
 		"no _process in either part")
 	# (a), (b), (c) of the brief, plus a provisional rating: the widest top bar line.
-	for state in ["empty", "placement3", "settled", "provisional"]:
+	for state in ["empty", "placement3", "settled", "provisional", "news"]:
 		_save_state(state)
 		var v := TopBar.view_now()
 		if state == "empty":
@@ -368,6 +598,10 @@ func _run() -> void:
 			await _wait(3)
 			await _top_bar_case(state, size)
 			await _you_case(state, size)
+	for size in [Vector2i(720, 1280), Vector2i(375, 667)]:
+		root.size = size
+		await _wait(3)
+		await _hub_case(size)
 	_rm_tree(TEST_ROOT)
 	PlayerProfile.root = real_root
 	PlayerProfile.drop_cache()
