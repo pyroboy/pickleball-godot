@@ -1,6 +1,7 @@
 extends CanvasLayer
 class_name Hud
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
 
 
 
@@ -30,6 +31,8 @@ const GUIDE := {
 	"back": "Back to game",
 	"singles_scoring_phone": "SINGLES SCORING\nOnly the server can score. The scoreboard ball marks that player. Win while receiving for a Sideout: serve changes, score stays. Right at 0/even, left at odd. First to 11, win by 2.",
 	"singles_scoring_desktop": "SINGLES SCORING\nOnly the server can score. The ball in the scoreboard marks that player. Win a rally while receiving to get a Sideout: the serve changes, the score does not. Serve right at 0/even, left at odd. First to 11, win by 2.",
+	"singles_rally_scoring": "SINGLES RALLY SCORING\nEvery rally scores a point for its winner. Win while receiving: you score and take the serve. Serve from the right at an even score of your own, from the left at odd. First to 11, win by 2.",
+	"rally_scoring": "RALLY SCORING\nEvery rally scores a point for its winner. Win while serving: you score and your team swaps courts to serve again. Win while receiving: you score and take the serve, with one server per side out. The call is serving score, then receiving score. Serve from the right at an even score, from the left at odd. Let both the serve and its return bounce. First to %d, win by 2.",
 	"doubles_scoring": "DOUBLES SCORING\nOnly the serving team scores. The call is serving score, receiving score, then server 1 or 2. Start at 0-0-2: the opening team has one server before the first sideout. After that, both teammates serve before a sideout. Follow the HUD for the server. Serve to the correct receiver in the diagonal service court. Let both the serve and its return bounce. First to %d, win by 2.",
 	"controls_phone": "MOVE\nDrag the left stick to move. Get into reach of the ball.\n\nTAP FOR TOUCH\nTap HIT for a soft shot that lands short. Where you stand picks it: a dink at the kitchen, a reset in midcourt, a drop from the back. On a high ball it is a block.\n\nHOLD FOR POWER\nHold HIT for a hard shot that lands deep: a drive, a speed-up on a high ball, a smash overhead. Hold longer to hit harder. HOLD: STEP IN means hold to step under the ball for a smash.\n\nAIM\nDrag while you hold HIT to move the landing target. The left stick still moves you. Let go to swing.\n\nSWIPE\nSwipe HIT quickly to send a soft shot to that side. A long, fast swipe is a fast dink.\n\nTHE PAD WORDS\nHIT shows what this ball will get: TAP DINK on top, HOLD DRIVE under it. After you hit, the shot's name pops up: green for touch, orange for power. Spin is automatic.\n\nSERVE\nTurn the small wheel to pick a serve. Hold HIT, drag to aim in the diagonal service box, then let go. The ring counts down to contact.\n\nCANCEL\nWhile holding, drag into the CANCEL circle and let go. Drag back out to keep aiming. Pause also cancels a held touch.\n\nTIMING\nA ring closes around HIT as the ball comes. Let go when it turns green and says RELEASE. Yellow or red: too much power for a low ball. MOVE CLOSER: you are out of reach.",
 	"controls_desktop": "MOVE\nWASD / arrow keys move your player. Let the serve bounce before returning it.\n\nTAP FOR TOUCH\nTap Space for a soft shot that lands short. Where you stand picks it: a dink at the kitchen, a reset in midcourt, a drop from the back. On a high ball it is a block.\n\nHOLD FOR POWER\nHold Space for a hard shot that lands deep: a drive, a speed-up on a high ball, a smash overhead. Hold longer to hit harder. Spin is automatic.\n\nAIM\nWhile holding Space in reach, let go of directions to plant your feet. Then WASD / arrows move the landing marker. Release Space to swing. Movement returns at contact.\n\nSERVE\nHold Space and use WASD / arrows to aim in the diagonal service box. [ / ] also aim left or right. R / F raise or lower the arc. Release Space to serve.\n\nREAD THE CONTACT POINT\nPink: move into reach. Purple: load your swing. Blue: contact is close.\n\nTIMING RING\nRelease Space as the outer ring meets the center. You still need to be within paddle reach.\n\nP  Camera     X  Difficulty     N  Indicators\nF2  Edit poses     M  Sound tuning\nQ / E  Spin and drop in practice drills\nEscape closes the active panel, then pauses.",
@@ -680,7 +683,15 @@ func _toggle_guide() -> void :
 		var section_end := _guide_instructions.text.find("\n\n")
 		var controls := _guide_instructions.text.substr(section_end) if section_end >= 0 else ""
 		var target: int = game.doubles_state.target_score if "doubles_state" in game and game.doubles_state != null else 11
-		_guide_instructions.text = GUIDE.doubles_scoring % target + controls
+		var rally: bool = "doubles_state" in game and game.doubles_state != null and bool(game.doubles_state.rally_scoring)
+		_guide_instructions.text = (GUIDE.rally_scoring % target if rally else GUIDE.doubles_scoring % target) + controls
+	elif game != null and game.get("match_format_id") != null and int(game.match_format_id) != 0:
+		# Singles in a short format (scripts/match_format.gd): its target, and rally rules.
+		var fmt_id: int = int(game.match_format_id)
+		var section_end := _guide_instructions.text.find("\n\n")
+		var rest := _guide_instructions.text.substr(section_end) if section_end >= 0 else ""
+		var first: String = GUIDE.singles_rally_scoring if MatchFormat.rally_scoring(fmt_id) else _guide_instructions.text.substr(0, section_end if section_end >= 0 else _guide_instructions.text.length())
+		_guide_instructions.text = first.replace("First to 11", "First to %d" % MatchFormat.target(fmt_id)) + rest
 	_guide.visible = not _guide.visible
 	if _guide.visible:
 		# A hidden PanelContainer can retain the older font minimum while the
@@ -710,7 +721,8 @@ func _refresh_pill() -> void :
 		var ds = game.doubles_state
 		mine = int(ds.scores[ds.serving_team])
 		theirs = int(ds.scores[1 - ds.serving_team])
-		text = "%d-%d-%d" % [mine, theirs, int(ds.server_number)]
+		# Rally scoring has no server number (0): a two-number call.
+		text = "%d-%d-%d" % [mine, theirs, int(ds.server_number)] if int(ds.server_number) > 0 else "%d-%d" % [mine, theirs]
 		first = int(ds.serving_team)
 	if _practice_exchange_context or _wall_context: text = score.text.replace("   ", "")
 	_pill_chrome.first_team = first

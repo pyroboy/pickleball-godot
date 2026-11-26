@@ -278,7 +278,11 @@ static func attach(player) -> PixelCardRig:
 	if host == null: return null
 	var rig_name: = "PixelCards_%d" % player.get_instance_id()
 	var existing: Node = host.get_node_or_null(rig_name)
-	if existing != null: existing.queue_free()
+	if existing != null:
+		# A rebuild (open play look change): out of the tree now, so the new rig takes the
+		# exact name everything looks it up by (paddle, camera, shadows, photo history).
+		host.remove_child(existing)
+		existing.queue_free()
 	var rig: = PixelCardRig.new()
 	rig.name = rig_name
 	rig._player = player
@@ -350,6 +354,9 @@ func _ready() -> void:
 func _pick_profile(meta: Dictionary) -> String:
 	var all: Dictionary = meta.get("profiles", {})
 	if all.is_empty(): return ""
+	# Open play: the regular's own look (game.gd apply_lineup) wins. No meta on a normal match.
+	var look: = str(_player.get_meta("look_id", "")) if _player.has_meta("look_id") else ""
+	if all.has(look): return look
 	var saved: = str(Settings.get_value(PROFILE_KEY, ""))
 	if not bool(_player.get("is_ai")) and all.has(saved): return saved
 	var used: Array = [saved]

@@ -31,6 +31,8 @@ class FakeGame extends Node:
 	var pose_studio_from_title := false
 	var controls_lesson_active := false
 	var doubles_mode := false
+	var open_play_active := false
+	var match_format_id := 0
 	var score_left := 0
 	var score_right := 0
 	func _is_practice() -> bool: return practice
@@ -205,12 +207,15 @@ func _recorder_tests() -> void:
 	if m.size() == 1:
 		var e: Dictionary = m[0]
 		_check(e.ended == "finished" and e.result == "win" and e.mode == "singles" and int(e.score[0]) == 11 and int(e.score[1]) == 6, "finished entry: ended, result, mode, score")
+		_check(e.get("format", "") == "eleven", "finished entry: format eleven by default")
 		_check(e.minutes is float and float(e.minutes) >= 0.0 and int(e.match_id) > 0, "finished entry: minutes and match_id")
 		_check(e.first_serve_s != null and float(e.first_serve_s) > 0.0, "first match of the process has first_serve_s")
 		_check(e.between_s != null and absf(float(e.between_s) - 0.5) < 0.3, "between_s measured from the last match end")
 	# Rematch: a new match at the next serve; quitting writes a quit entry.
 	g.doubles_mode = true
+	g.match_format_id = 1
 	g.game_serve.serve_launched.emit(0)
+	g.match_format_id = 2   # read at the first serve: a later change does not move the entry
 	g.score_left = 3; g.score_right = 4
 	g.queue_free()
 	await process_frame
@@ -220,6 +225,7 @@ func _recorder_tests() -> void:
 	if m.size() == 2:
 		var q: Dictionary = m[1]
 		_check(q.ended == "quit" and q.result == "none" and q.mode == "doubles" and int(q.score[1]) == 4, "quit entry: ended, result none, mode, score")
+		_check(q.get("format", "") == "sideout7", "quit entry: format read at its first serve")
 		_check(q.first_serve_s == null and q.between_s != null, "second match: no first_serve_s, has between_s")
 	# Backgrounded, then finished: two entries with the same match_id.
 	_clear_log()
@@ -231,6 +237,14 @@ func _recorder_tests() -> void:
 	g.match_finished.emit(1, [9, 11])
 	m = _match_entries()
 	_check(m.size() == 2 and m[0].ended == "backgrounded" and m[1].ended == "finished" and int(m[0].match_id) == int(m[1].match_id) and m[1].result == "loss", "backgrounded once, then finished with the same match_id")
+	g.free()
+	# Open play: its own mode and the lineup's format.
+	_clear_log()
+	g = _make_game(); g.doubles_mode = true; g.open_play_active = true; g.match_format_id = 2
+	rec = Recorder.new(); g.add_child(rec); rec.setup(g)
+	g.game_serve.serve_launched.emit(0); g.match_finished.emit(0, [7, 5])
+	m = _match_entries()
+	_check(m.size() == 1 and m[0].mode == "open_play" and m[0].format == "rally7" and int(m[0].score[0]) == 7, "open play entry: mode open_play, format rally7")
 	g.free()
 	await _practice_and_reset_tests()
 	# Pose Studio from the title: nothing.
