@@ -8,7 +8,8 @@ extends SceneTree
 ##   the version line is BuildInfo.label() (+ " beta");
 ## - first launch: the question shows on a fresh profile, one tap records it in profile.cfg and
 ##   play_log.jsonl, then the lesson offer; neither shows again; Back on the question = skipped;
-## - Send report opens an overlay that _on_close() removes;
+## - Send report opens an overlay that _on_close() removes; Open play (under PLAY DOUBLES, with
+##   its note) opens the court board overlay, which _on_close() removes;
 ## - start_match("lesson") sets the controls_lesson meta and disables every button, then
 ##   request_loading_back drains the threaded load and quits (exit 0 only when all passed).
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/title_screen_test.gd -- --mobile-runtime
@@ -137,9 +138,16 @@ func _beta_rows(tag: String, beta: bool) -> void:
 	_check(founder_ok == beta, "%s founder note %s" % [tag, "shown" if beta else "absent"])
 	var want: String = BuildInfo.label() + (" beta" if beta else "")
 	_check(t._version.is_visible_in_tree() and t._version.text == want, "%s version line '%s'" % [tag, t._version.text])
-	for want_cap in ["PLAY DOUBLES", "Singles", "Practice", "Controls lesson", "Settings"]:
+	for want_cap in ["PLAY DOUBLES", "Open play", "Singles", "Practice", "Controls lesson", "Settings"]:
 		_check(want_cap in caps, "%s has %s" % [tag, want_cap])
 	_check(t._play_note.text.contains("You + AI partner vs 2 AI") and t._play_note.text.contains("slow-motion aiming"), "%s PLAY DOUBLES lines" % tag)
+	# Open play (Stage 2): one full-width row under PLAY DOUBLES and its note, with its own note.
+	var kids: Array = t._content.get_children()
+	var at: int = kids.find(t._play)
+	_check(at >= 0 and at + 3 < kids.size() and kids[at + 1] == t._play_note and kids[at + 2] == t._open_play and kids[at + 3] == t._open_play_note, "%s Open play row under PLAY DOUBLES" % tag)
+	_check(t._open_play_note.is_visible_in_tree() and t._open_play_note.text == "Six AI regulars · partner drawn · games to 7", "%s Open play note" % tag)
+	_check(absf(t._open_play.size.x - t._play.size.x) < 1.0, "%s Open play full width (%.0f vs %.0f)" % [tag, t._open_play.size.x, t._play.size.x])
+	_check(t._buttons.has(t._open_play), "%s Open play in _buttons" % tag)
 
 func _press(node: Node, caption: String) -> bool:
 	for b in _buttons(node, []):
@@ -232,6 +240,11 @@ func _tick(delta: float) -> void:
 			_wait = 0.2
 		14:
 			_check(_title._overlay == null and _title.get_children().filter(func(c): return c.get_script() == load("res://scripts/ui/beta_report.gd")).is_empty(), "_on_close() removes the report overlay")
+			# Open play opens the court board in _overlay; _on_close() (Back) removes it.
+			_press(_title._content, "Open play")
+			_check(_title._overlay != null and _title._overlay.get_script() == load("res://scripts/ui/court_board.gd"), "Open play opens the court board overlay")
+			if _title._overlay != null: _title._overlay._on_close()
+			_check(_title._overlay == null and not _title._loading, "_on_close() closes the court board, no load")
 			# _fail clears the lesson meta and re-enables the menu.
 			set_meta("controls_lesson", true)
 			_title._fail("test")

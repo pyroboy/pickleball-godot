@@ -2,7 +2,10 @@ extends Control
 ## Main menu (Beta 1 rows, docs/GAME_INTERFACE_UPDATE.md Stage 1 item 2): title art (+ BETA tag),
 ## founder note (beta), PLAY DOUBLES, Singles | Practice, Controls lesson | Settings,
 ## Send report (beta), Pose Studio (phone, not beta), status, progress bar, version line.
-## Overlays (settings, Send report, first launch) all go in `_overlay` and close with `_on_close()`.
+## Open play (Stage 2): one button under PLAY DOUBLES opens the court board; PLAY on the board
+## shows the matchup while the court loads; "Tap when ready" enters the match.
+## Overlays (settings, Send report, first launch, court board, matchup) all go in `_overlay`
+## and close with `_on_close()`.
 
 ## Every word the title shows, in one place.
 const WORDS := {
@@ -10,6 +13,8 @@ const WORDS := {
  "founder_note": "Thank you for playing the first builds.\nSomething odd? Tap Send report below.",
  "play_doubles": "PLAY DOUBLES",
  "play_doubles_note": "You + AI partner vs 2 AI\nCasual · slow-motion aiming",
+ "open_play": "Open play",
+ "open_play_note": "Six AI regulars · partner drawn · games to 7",
  "singles": "Singles",
  "practice": "Practice",
  "lesson": "Controls lesson",
@@ -50,6 +55,10 @@ const MenuBallScene = preload("res://scripts/ui/menu_ball_scene.gd")
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
 const PlayerProfile = preload("res://scripts/player_profile.gd")
+const OpenPlayCourt = preload("res://scripts/open_play/open_play_court.gd")
+const CourtBoard = preload("res://scripts/ui/court_board.gd")
+const MatchupCard = preload("res://scripts/ui/matchup_card.gd")
+const OPEN_PLAY_LEVELS := ["Easy", "Medium", "Hard"]
 const NEON := Color("d2ee2c")          # Pixel Pickleball neon yellow-green (the ball)
 const CREAM := Color("f3ead2")
 ## Portrait sizes in canvas units (720 wide; on a 375 pt phone 1 pt = 1.92 units):
@@ -76,6 +85,10 @@ var _beta_label: Label
 var _founder: Label
 var _play: Button
 var _play_note: Label
+var _open_play: Button
+var _open_play_note: Label
+var _open_play_loading := false      # the matchup waits for the court to load (no auto-enter)
+var _open_play_entering := false     # "Tap when ready" was tapped: the existing entry runs
 var _mode_row: HBoxContainer
 var _tool_row: HBoxContainer
 var _lesson: Button
@@ -186,6 +199,9 @@ func _ready() -> void :
  UiTheme.make_primary(_play)
  _play_note = _body_label(WORDS.play_doubles_note, UiTheme.MUTED)
  _content.add_child(_play_note)
+ _open_play = _button(WORDS.open_play, _open_court_board, _content, MAIN_FONT_PX)
+ _open_play_note = _body_label(WORDS.open_play_note, UiTheme.MUTED)
+ _content.add_child(_open_play_note)
  _mode_row = _row()
  _button(WORDS.singles, start_match, _mode_row, MAIN_FONT_PX)
  _button(WORDS.practice, _start_practice, _mode_row, MAIN_FONT_PX)
@@ -324,7 +340,7 @@ func _fit_content(portrait: bool, s: float, safe: Rect2) -> void:
   row.add_theme_constant_override("separation", roundi(14 * s * k))
  _word.add_theme_font_size_override("font_size", UiTheme.pixel_size(36 * s) if portrait else UiTheme.pixel_size(18 * s))
  _word2.add_theme_font_size_override("font_size", UiTheme.pixel_size(72 * s) if portrait else UiTheme.pixel_size(36 * s))
- for label in [_status, _version, _play_note, _founder]:
+ for label in [_status, _version, _play_note, _open_play_note, _founder]:
   if label != null: label.add_theme_font_size_override("font_size", body)
  if _beta_label != null:
   _beta_label.add_theme_font_size_override("font_size", UiTheme.pixel_size(TAG_FONT_PX * s * k))
@@ -435,11 +451,16 @@ func _perf_process(delta: float) -> void:
  if not progress.is_empty():
   _progress_value = maxf(_progress_value, clampf(float(progress[0]), 0.0, 1.0))
   _progress.value = _progress_value * 100.0
+  if _open_play_loading and is_instance_valid(_overlay) and _overlay.has_method("set_progress"): _overlay.set_progress(_progress_value)
  if state == ResourceLoader.THREAD_LOAD_LOADED:
   _finishing = true
   _progress.value = 100.0
   _status.text = WORDS.preparing_court
-  call_deferred("_enter_match")
+  # Open play: the matchup's "Tap when ready" enters; the loaded scene waits in the loader.
+  if _open_play_loading:
+   if is_instance_valid(_overlay) and _overlay.has_method("set_ready"): _overlay.set_ready()
+  else:
+   call_deferred("_enter_match")
  elif state == ResourceLoader.THREAD_LOAD_FAILED or state == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
   _fail(WORDS.fail_load)
 
@@ -464,6 +485,12 @@ func _start_lesson() -> void:
 ## game.gd adds ControlsLesson when the tree meta "controls_lesson" is true).
 func start_match(mode: String = "singles") -> void :
  if _loading or is_instance_valid(_overlay): return
+ if get_tree().has_meta("open_play_lineup"): get_tree().remove_meta("open_play_lineup")
+ _begin_load(mode)
+
+## The load start, split from start_match's overlay guard: open play starts it under the matchup.
+func _begin_load(mode: String) -> void:
+ if _loading: return
  if mode == "practice": get_tree().set_meta("open_practice", true)
  elif get_tree().has_meta("open_practice"): get_tree().remove_meta("open_practice")
  if mode == "lesson": get_tree().set_meta("controls_lesson", true)
@@ -572,6 +599,11 @@ func _fail(message: String) -> void :
  if get_tree().has_meta("open_practice"): get_tree().remove_meta("open_practice")
  if get_tree().has_meta("open_pose_studio"): get_tree().remove_meta("open_pose_studio")
  if get_tree().has_meta("controls_lesson"): get_tree().remove_meta("controls_lesson")
+ if get_tree().has_meta("open_play_lineup"): get_tree().remove_meta("open_play_lineup")
+ if _open_play_loading:
+  _open_play_loading = false
+  _open_play_entering = false
+  _close_overlay()
  _loading = false
  _finishing = false
  _progress.visible = false
@@ -614,3 +646,82 @@ func _open_first_launch() -> void:
 func _first_launch_closed() -> void:
  _overlay = null
  if is_instance_valid(_play): _play.grab_focus()
+
+# ------------------------------------------------------------------ open play (Stage 2)
+
+func _open_play_format() -> int:
+ return OpenPlayCourt.open_play_format(int(get_node("/root/Settings").get_value("gameplay.match_format", 0)))
+
+func _open_play_level() -> String:
+ return str(OPEN_PLAY_LEVELS[clampi(int(get_node("/root/Settings").get_value("gameplay.difficulty", 0)), 0, OPEN_PLAY_LEVELS.size() - 1)])
+
+## Open play -> the court board in `_overlay`.
+func _open_court_board() -> void:
+ if _loading or is_instance_valid(_overlay): return
+ _show_court_board()
+
+func _show_court_board() -> void:
+ var court: RefCounted = OpenPlayCourt.current()
+ court.set_format(int(get_node("/root/Settings").get_value("gameplay.match_format", 0)))
+ var board: Control = CourtBoard.new()
+ board.name = "CourtBoard"
+ board.setup(court, {"level": _open_play_level(), "format": _open_play_format()})
+ board.play_pressed.connect(_open_play_go)
+ board.back_requested.connect(_close_open_play)
+ _overlay = board
+ add_child(board)
+
+## PLAY on the board: paddle in, the games you sit out are drawn, the next four are paired, and
+## the matchup shows while the court loads (the load starts at once).
+func _open_play_go() -> void:
+ if _loading: return
+ var court: RefCounted = OpenPlayCourt.current()
+ court.paddle_in()
+ court.play_unseen_games()
+ var four: Dictionary = court.draw_next()
+ if not court.next_game_has_you():
+  push_warning("open play: you are not on court after the unseen games")
+  return
+ var fmt := _open_play_format()
+ _close_overlay()
+ var matchup: Control = MatchupCard.new()
+ matchup.name = "Matchup"
+ matchup.setup(MatchupCard.info_for(court, four, fmt, false))
+ matchup.ready_pressed.connect(_open_play_enter)
+ matchup.back_requested.connect(_matchup_back)
+ _overlay = matchup
+ add_child(matchup)
+ get_tree().set_meta("open_play_lineup", court.lineup_for(four, fmt))
+ _open_play_loading = true
+ _begin_load("doubles")
+
+## "Tap when ready": the existing entry (prewarm, MatchEntryGate, scene change).
+func _open_play_enter() -> void:
+ if not _open_play_loading or not _finishing or _open_play_entering: return
+ _open_play_entering = true
+ _enter_match()
+
+## Back on the matchup: while loading (and once the entry runs), the existing loading back
+## (drains the load, then quits); once loaded and not yet tapped, back to the board (the loaded scene is taken from the loader and dropped).
+func _matchup_back() -> void:
+ if not _open_play_loading: return
+ if not _finishing or _open_play_entering:
+  request_loading_back()
+  return
+ if _game_load_pending:
+  var unused: Resource = ResourceLoader.load_threaded_get(GAME_PATH)
+  unused = null
+  _game_load_pending = false
+ _fail("")
+ _show_court_board()
+
+func _close_open_play() -> void:
+ if get_tree().has_meta("open_play_lineup"): get_tree().remove_meta("open_play_lineup")
+ _close_overlay()
+ if is_instance_valid(_open_play): _open_play.grab_focus()
+
+func _close_overlay() -> void:
+ if is_instance_valid(_overlay):
+  remove_child(_overlay)
+  _overlay.queue_free()
+ _overlay = null

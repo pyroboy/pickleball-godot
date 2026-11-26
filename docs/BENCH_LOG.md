@@ -2456,3 +2456,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: pass. swarm/integration with s2-settings-probe, s2-real-speed, s2-match-core and s2-open-play-model merged loads the match with 0 script errors; a compile check only, no gameplay conclusion from a 20 s run.
+
+## 2026-11-27 04:35 · s2screens_load · bench
+- Objective: open play scripts compile
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: pass. swarm/s2-open-play-screens loads the match with 0 script errors. A normal match does not load the new open play scripts (game.gd adds OpenPlay only for an open play lineup); those compile and run in tools/open_play_screens_test.gd (185 checks, 0 failed). Compile check only, no gameplay conclusion.
+
+## 2026-11-27 04:35 · s2screens_off · bench
+- Objective: switch off: open play screens leave a normal match untouched (pose_diff IDENTICAL vs swarm base)? keep if IDENTICAL, find the cause if not
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff vs bench_swarm_base: IDENTICAL within 1.00 mm; points 3, serves 4, rally 7.0 s as the base; 0 script errors. Budget: scoped tick 2.65 ms (OK, budget 3), worst tick mean 8.0 / p90 8.2 ms (over 6 ms, as on the base). Menu and screens only: nothing a normal match plays changed.
