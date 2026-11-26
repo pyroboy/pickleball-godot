@@ -2462,35 +2462,35 @@ Fill in each Verdict after reading the result.
 - Seeds: 1 × 120 s · wall 21 s
 - Data:
   - Points 3 (body_hit 1, ball_in_net 1, wrong_receiver 1) | rally 21.2s, between 9.6s, serve wait 0.8s | serves 4, faulted at the hit 0
-- Verdict: Flag (harness), no tuning. tools/partner_report.py: partner (All-Rounder) took 10% of team 0's rally shots (4/40) FAIL; neither went 0 of 42 balls PASS; partner missed 0 of 5 balls meant for it vs opponents 0 of 40 PASS; both went 9 of 42 (21/100); middle hole median 0.92 m, p90 1.38 (team 1 0.87 / 1.29); team 0 won 0 of 3, 20.0 contacts a point; 0 script errors. The share FAIL is the stand-in, not the partner: --bench-human plays every ball itself (team_coordination_bridge.gd advise), so the partner only gets what actor 0 cannot reach. Counts are small (3 points).
+- Verdict: Flag (harness), no tuning. tools/partner_report.py: partner (All-Rounder) took 10% of team 0's rally shots (4/40) FAIL; neither went n/a (stand-in charges on nearly every ball, so it cannot fail); partner missed 0 of 5 balls meant for it vs opponents 0 of 40 PASS; both went, partner side, 5 of 42 (11.9/100, all owner changes; review fix, was 9 counting the stand-in's charges); middle hole median 0.92 m, p90 1.38 (team 1 0.87 / 1.29); team 0 won 0 of 3, 20.0 contacts a point; 0 script errors. The share FAIL is the stand-in, not the partner: --bench-human plays every ball itself (team_coordination_bridge.gd advise), so the partner only gets what actor 0 cannot reach. Counts are small (3 points).
 
 ## 2026-11-27 03:57 · s2partner_1 · bench
 - Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 1) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3)
 - Seeds: 1 × 120 s · wall 19 s
 - Data:
   - Points 5 (double_bounce 3, body_hit 1, ball_in_net 1) | rally 12.8s, between 9.4s, serve wait 0.8s | serves 6, faulted at the hit 0
-- Verdict: Flag (harness), no tuning. Partner (Power Attacker) share 8% (2/25) FAIL; neither went 0 of 26 PASS; partner missed 0 of 3 vs opponents 2 of 30 (6.7/100) PASS; both went 5 of 26 (19/100); middle hole median 1.08 m, p90 1.36 (team 1 0.90 / 1.22); team 0 won 4 of 5, 11.0 contacts a point; 0 script errors. Share FAIL from the stand-in playing every ball (as s2partner_0).
+- Verdict: Flag (harness), no tuning. Partner (Power Attacker) share 8% (2/25) FAIL; neither went n/a (stand-in charges on nearly every ball, so it cannot fail); partner missed 0 of 3 vs opponents 2 of 30 (6.7/100) PASS; both went, partner side, 2 of 26 (7.7/100; review fix, was 5); middle hole median 1.08 m, p90 1.36 (team 1 0.90 / 1.22); team 0 won 4 of 5, 11.0 contacts a point; 0 script errors. Share FAIL from the stand-in playing every ball (as s2partner_0).
 
 ## 2026-11-27 03:58 · s2partner_4 · bench
 - Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 4) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3)
 - Seeds: 1 × 120 s · wall 20 s
 - Data:
   - Points 3 (double_bounce 2, ball_in_net 1) | rally 16.2s, between 10.2s, serve wait 0.8s | serves 4, faulted at the hit 0
-- Verdict: Flag Lob Tactician to watch, no tuning. Partner share 29% (10/35) FAIL (highest of the five); neither went 0 of 39 PASS; partner missed 1 of 17 balls meant for it (5.9/100) vs opponents 0 of 37 FAIL (one event: any single miss fails against an opponent rate of 0); both went 18 of 39 (46/100, about twice the other styles); middle hole median 0.64 m, p90 1.08 (team 1 0.90 / 1.21); team 0 won 1 of 3, 14.3 contacts a point; 0 script errors. Differs from styles 0/1 beyond noise (share 29 vs 8-10% on ~35 shots), so styles 2 and 3 were run too.
+- Verdict: Flag Lob Tactician to watch on its one miss only, no tuning. Partner share 29% (10/35) FAIL (highest of the five); neither went n/a (stand-in charges on nearly every ball, so it cannot fail); partner missed 1 of 17 balls meant for it (5.9/100) vs opponents 0 of 37 FAIL (one event: any single miss fails against an opponent rate of 0); both went, partner side, 5 of 39 (12.8/100, all owner changes, level with All-Rounder's 11.9; review fix: the earlier 18 of 39 counted the stand-in chasing the 17 balls the coordinator gave the partner, a harness effect); middle hole median 0.64 m, p90 1.08 (team 1 0.90 / 1.21); team 0 won 1 of 3, 14.3 contacts a point; 0 script errors. Differs from styles 0/1 beyond noise (share 29 vs 8-10% on ~35 shots), so styles 2 and 3 were run too.
 
 ## 2026-11-27 03:58 · s2partner_2 · bench
 - Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 2) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3). Run because styles 0/1/4 differed beyond noise (share 10/8/29%)
 - Seeds: 1 × 120 s · wall 20 s
 - Data:
   - Points 4 (ball_in_net 2, kitchen_volley 1, wrong_receiver 1) | rally 18.7s, between 9.2s, serve wait 0.8s | serves 5, faulted at the hit 0
-- Verdict: Flag (harness), no tuning. Partner (Patient Dinker) share 16% (5/32) FAIL; neither went 0 of 34 PASS; partner missed 0 of 6 vs opponents 0 of 34 PASS; both went 8 of 34 (24/100); middle hole median 0.81 m, p90 1.41 (team 1 1.00 / 1.23); team 0 won 1 of 4, 16.8 contacts a point; 0 script errors. One wrong-receiver fault: the stand-in returned a serve meant for the partner.
+- Verdict: Flag (harness), no tuning. Partner (Patient Dinker) share 16% (5/32) FAIL; neither went n/a (stand-in charges on nearly every ball, so it cannot fail); partner missed 0 of 6 vs opponents 0 of 34 PASS; both went, partner side, 2 of 34 (5.9/100; review fix, was 8); middle hole median 0.81 m, p90 1.41 (team 1 1.00 / 1.23); team 0 won 1 of 4, 16.8 contacts a point; 0 script errors. One wrong-receiver fault: the stand-in returned a serve meant for the partner.
 
 ## 2026-11-27 03:58 · s2partner_3 · bench
 - Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 3) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3). Run because styles 0/1/4 differed beyond noise (share 10/8/29%)
 - Seeds: 1 × 120 s · wall 21 s
 - Data:
   - Points 1 (ball_in_net 1) | rally 67.1s, between 9.6s, serve wait 0.8s | serves 2, faulted at the hit 0
-- Verdict: Flag (harness), no tuning. Partner (Counterpuncher) share 10% (5/49) FAIL; neither went 0 of 50 PASS; partner missed 0 of 8 vs opponents 0 of 50 PASS; both went 10 of 50 (20/100); middle hole median 0.81 m, p90 1.32 (team 1 1.03 / 1.26); one 63-contact point only (team 0 lost it); 0 script errors. Same picture as styles 0/1/2; only Lob Tactician stands apart.
+- Verdict: Flag (harness), no tuning. Partner (Counterpuncher) share 10% (5/49) FAIL; neither went n/a (stand-in charges on nearly every ball, so it cannot fail); partner missed 0 of 8 vs opponents 0 of 50 PASS; both went, partner side, 3 of 50 (6.0/100; review fix, was 10); middle hole median 0.81 m, p90 1.32 (team 1 1.03 / 1.26); one 63-contact point only (team 0 lost it); 0 script errors. Same picture as styles 0/1/2; Lob Tactician stands apart only on share (more balls given to it) and its one miss.
 
 ## 2026-11-27 03:59 · s2partner_probe · human_seat
 - Objective: Stage 2 check 1, partner quality with real input: does the AI partner (actor 2, All-Rounder) share the court with the scripted human seat (probe, aimed)? same marks as the --bench-human runs (share 35-65%, neither-went <= 5/100, partner miss <= 1.5x opponents)

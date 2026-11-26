@@ -33,14 +33,21 @@ Marks (provisional): partner share 35-65 %, neither went <= 5 per 100, partner m
 the opponents'. Seed 1, Easy, 120 s (`HUMAN=0 STYLES=0,1,<p>,2 tools/bench.sh s2partner_<p> 120`),
 plus `AIM=1 STYLES=0,1,0,2 tools/human_seat_bench.sh s2partner_probe 180`.
 
-| Run | Partner style | Share | Miss /100 partner / opp | Both went /100 | Neither went /100 | Middle hole med / p90 m (team 1) | Team 0 won | Contacts / point | Share / Neither / Miss |
+| Run | Partner style | Share | Miss /100 partner / opp | Both went /100 (partner side) | Neither went /100 | Middle hole med / p90 m (team 1) | Team 0 won | Contacts / point | Share / Neither / Miss |
 |---|---|---|---|---|---|---|---|---|---|
-| s2partner_0 | 0 All-Rounder | 10 % (4/40) | 0.0 (0/5) / 0.0 (0/40) | 21.4 (9/42) | 0.0 (0/42) | 0.92 / 1.38 (0.87 / 1.29) | 0 of 3 | 20.0 | FAIL / PASS / PASS |
-| s2partner_1 | 1 Power Attacker | 8 % (2/25) | 0.0 (0/3) / 6.7 (2/30) | 19.2 (5/26) | 0.0 (0/26) | 1.08 / 1.36 (0.90 / 1.22) | 4 of 5 | 11.0 | FAIL / PASS / PASS |
-| s2partner_4 | 4 Lob Tactician | 29 % (10/35) | 5.9 (1/17) / 0.0 (0/37) | 46.2 (18/39) | 0.0 (0/39) | 0.64 / 1.08 (0.90 / 1.21) | 1 of 3 | 14.3 | FAIL / PASS / FAIL |
-| s2partner_2 | 2 Patient Dinker | 16 % (5/32) | 0.0 (0/6) / 0.0 (0/34) | 23.5 (8/34) | 0.0 (0/34) | 0.81 / 1.41 (1.00 / 1.23) | 1 of 4 | 16.8 | FAIL / PASS / PASS |
-| s2partner_3 | 3 Counterpuncher | 10 % (5/49) | 0.0 (0/8) / 0.0 (0/50) | 20.0 (10/50) | 0.0 (0/50) | 0.81 / 1.32 (1.03 / 1.26) | 0 of 1 | 63.0 | FAIL / PASS / PASS |
+| s2partner_0 | 0 All-Rounder | 10 % (4/40) | 0.0 (0/5) / 0.0 (0/40) | 11.9 (5/42) | n/a | 0.92 / 1.38 (0.87 / 1.29) | 0 of 3 | 20.0 | FAIL / n/a / PASS |
+| s2partner_1 | 1 Power Attacker | 8 % (2/25) | 0.0 (0/3) / 6.7 (2/30) | 7.7 (2/26) | n/a | 1.08 / 1.36 (0.90 / 1.22) | 4 of 5 | 11.0 | FAIL / n/a / PASS |
+| s2partner_4 | 4 Lob Tactician | 29 % (10/35) | 5.9 (1/17) / 0.0 (0/37) | 12.8 (5/39) | n/a | 0.64 / 1.08 (0.90 / 1.21) | 1 of 3 | 14.3 | FAIL / n/a / FAIL |
+| s2partner_2 | 2 Patient Dinker | 16 % (5/32) | 0.0 (0/6) / 0.0 (0/34) | 5.9 (2/34) | n/a | 0.81 / 1.41 (1.00 / 1.23) | 1 of 4 | 16.8 | FAIL / n/a / PASS |
+| s2partner_3 | 3 Counterpuncher | 10 % (5/49) | 0.0 (0/8) / 0.0 (0/50) | 6.0 (3/50) | n/a | 0.81 / 1.32 (1.03 / 1.26) | 0 of 1 | 63.0 | FAIL / n/a / PASS |
 | s2partner_probe | 0 All-Rounder, real input | 83 % (24/29) | 0.0 (0/26) / 0.0 (0/32) | 0.0 (0/35) | 2.9* (1/35) | 0.84 / 1.30 (0.97 / 1.28) | 0 of 8 | 4.9 | FAIL / PASS / PASS |
+
+In the five `--bench-human` runs the stand-in (actor 0) charges a stroke on 25-49 of its 27-49
+planned flights (93-100 %), so both went counts partner-side evidence only (owner changes, the
+partner charging on / hitting a ball the coordinator gave the stand-in; in these runs every case
+but one is an owner change), and neither went has no mark: it cannot fail while the stand-in is
+charging on the ball. Stand-in side, not marked (the stand-in charging on / hitting a ball given to
+the partner): 4 / 3 / 13 / 6 / 7. Partner idle on its own lost, reachable ball: 0 in every run.
 
 \* upper bound: the miss tracker (`ai_miss`) runs under `--autoplay` only, so the probe run has no
 stroke data and every lost, reachable, owned ball counts. Partner errors (own shot into the net or
@@ -49,18 +56,21 @@ out): 0 in every run (opponents 0-10 per 100 shots). Probe run: 3 lost balls had
 rally, worst frame 5.46 ms. All runs 0 script errors.
 
 Styles 2 and 3 were run because 0, 1 and 4 differed beyond noise (share 10 / 8 / 29 % on about 35
-team-0 shots, binomial SD about 6 points; both went 21 / 19 / 46 per 100, SD about 7).
+team-0 shots, binomial SD about 6 points; both went as first counted 21 / 19 / 46 per 100, SD
+about 7; after the review fix both went no longer differs, 12 / 8 / 13, and share alone justified it).
 
-**Reading.** Neither went and the partner's miss rate pass for every style except one: the Lob
-Tactician missed 1 of 17 balls meant for it while the opponents missed none, and against a zero
-opponent rate any single miss fails the 1.5x mark, so that FAIL is one event. The Lob Tactician
-also stands apart on claims: both went on 46 of 100 balls, twice the 19-24 of the other four, and
-the smallest middle hole (0.64 m): it plays closer to its partner and sets up for more of the same
-balls. The share mark fails everywhere, and for opposite reasons in the two harnesses, so it says
+**Reading.** The partner's miss rate passes for every style except one: the Lob Tactician missed
+1 of 17 balls meant for it while the opponents missed none, and against a zero opponent rate any
+single miss fails the 1.5x mark, so that FAIL is one event. Both went, counted from the partner's
+side, is 6-13 per 100 for all five styles (Lob Tactician 12.8, All-Rounder 11.9), nearly all owner
+changes: no style stands apart on it. Neither went is only measured by the scripted seat run (2.9
+per 100, an upper bound, PASS for All-Rounder); the `--bench-human` runs cannot fail it, so they
+give no neither-went result for any style. The Lob Tactician has the smallest middle hole (0.64 m)
+and was given more balls (17 meant against 3-8). The share mark fails everywhere, and for opposite reasons in the two harnesses, so it says
 nothing about the partner yet: `--bench-human` plays every ball itself, never coordinated
 (`team_coordination_bridge.gd` `advise`), so the partner only gets what actor 0 cannot reach
 (8-29 %); the scripted seat sends no movement input, so the partner covers nearly everything
-(83 %). Flag: Lob Tactician, for both went and its one miss. No style is cleared on share until
+(83 %). Flag: Lob Tactician, for its one miss only (a single event, read as "watch"). No style is cleared on share until
 people play it (hand-off). Counts are small (1-8 points per run): read misses and neither went as
 counts.
 
@@ -130,7 +140,11 @@ of rally (earlier probe runs 11.6-21.6).
   that landed in (WINNER / UNCOVERED, DOUBLE_BOUNCE); `ai_miss` is written for every planned flight,
   hits included, so the note alone is not a miss.
 - Both went = both partners charging a stroke on the same ball, or the owner changing mid-flight, or
-  the non-owner hitting it: the three ways two players go for one ball that the notes can show.
+  the non-owner hitting it: the three ways two players go for one ball that the notes can show. With
+  the bench stand-in (detected by `ai_miss` notes of the human actor), partner-side evidence only:
+  owner changes, or the partner charging on / hitting a stand-in ball (review fix).
+- Neither went has no mark in stand-in runs (shown n/a): the stand-in charges on nearly every ball
+  (review fix).
 - Neither went counts only balls the coordinator had a reachable offer for: a ball nobody could
   reach is a winner, not a claim problem.
 - The middle hole is computed in `partner_report.py` from pair_pos (ball to the nearer partner, shots
@@ -159,6 +173,30 @@ of rally (earlier probe runs 11.6-21.6).
 - Real speed: the plan's fallback (0.3 s window if Real speed loses over a third of Casual's hits)
   is not triggered by the scripted seat; the decision moves to the testers.
 
+## Review fixes
+
+- Both went in `--bench-human` runs read a stand-in effect as a style property: real. The stand-in
+  plays every ball (`team_coordination_bridge.gd` `advise`, "bench human") and charges on 93-100 % of
+  them, so "all mates charging" reduced to "the partner charged". `tools/partner_report.py` now
+  detects stand-in runs and counts both went from the partner's side only (owner changes, partner on
+  a stand-in ball); the stand-in's own going for partner balls is printed apart, not marked. New
+  numbers: 11.9 / 7.7 / 12.8 / 5.9 / 6.0 per 100 (were 21.4 / 19.2 / 46.2 / 23.5 / 20.0). The Lob
+  Tactician's 46 was mostly the stand-in chasing the 17 balls given to the partner (13 stand-in side).
+  Its "both went" flag is withdrawn; the flag now rests on its one miss only, said as one event. Table,
+  reading, BENCH_LOG verdicts (s2partner_0, _1, _4, _2, _3) and the hand-off are corrected.
+- Neither went could not fail in `--bench-human` runs: real. It counts a ball only when no team-0
+  mate charged, and the stand-in charges on nearly all. The mark now prints n/a for stand-in runs
+  (BENCH_LOG verdicts corrected); only the probe run (2.9 / 100, upper bound) reports it. The script
+  also prints "partner idle" (lost, reachable, partner-owned balls the partner did not charge on),
+  the partner-side half of neither went: 0 in all five runs, shown, not marked.
+- Rechecked after the fixes: smoke (only `ERROR: 2 resources still in use at exit`); rule_tests 22
+  checks 0 failed, fault_tests 62 checks 0 failed 1 known gap, flight_tests 22 checks 0 failed, all
+  exit 0; pause_menu_test 149 PASS 0 FAIL exit 0; both report scripts rerun on the logged runs (no
+  new bench: the fixes are in a Python tool and docs, no file the match loads). Real speed numbers
+  unchanged.
+- WHY for styles 2 and 3 stands: it rested on share (29 against 8-10 % on about 35 shots) as well
+  as both went, and the share difference is real in the data (more balls given to the Lob Tactician).
+
 ## Hand-off
 
 - Testers (TestFlight build of this branch): set Settings > Gameplay > Aim speed to Real speed and
@@ -167,7 +205,7 @@ of rally (earlier probe runs 11.6-21.6).
   you would have made on Casual. If Real speed feels clearly worse than Short window, testers'
   Rated trial uses Short window.
 - Watch two or three people play doubles with an AI partner (one game with each regular's
-  style if possible, Lob Tactician first): note balls both went for and balls neither went for,
+  style if possible, Lob Tactician first, for its one miss and closest spacing): note balls both went for and balls neither went for,
   and whether the partner took about its half. This is the only check of the 35-65 % share mark.
 - Phone check: one 3-10 minute match on Real speed, then pull `Documents/perf.jsonl`
   (recipe in `docs/PERFORMANCE_PLAN.md`) to confirm frame rate with no slow motion.

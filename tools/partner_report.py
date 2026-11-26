@@ -25,6 +25,15 @@ Per run:
                            reachable offer for it (reason not "no legal reachable offer" /
                            "best-effort chase"), with no team-0 stroke charging on it. Without
                            ai_miss notes: every such ball (an upper bound).
+  Bench stand-in (tools/bench.sh HUMAN=0, detected from ai_miss notes of the human actor): the
+            stand-in plays every ball itself (team_coordination_bridge.gd advise, "bench human") and
+            charges a stroke on nearly all of them, so its own going says nothing about the partner.
+            Both went then counts partner-side evidence only: an owner change, or the partner
+            charging on / hitting a ball the coordinator gave the stand-in. The stand-in's own
+            charges / hits on partner-owned balls are shown apart ("stand-in side"), not marked.
+            Neither went cannot fail by construction (the stand-in is charging on the ball), so its
+            mark reads n/a; "partner idle" counts lost, reachable, partner-owned balls the partner
+            did not charge on (the partner-side half of neither went), shown, not marked.
             Lost-in balls that no team_claim note covers (the coordinator never named an owner) are
             listed apart ("no claim note"): team_claim is only written when an owner is named, so these are balls the coordinator found no reachable offer for (winners), not in either mark.
   hole      the middle hole (tools/pair_report.py "pair_pos"): of the shots struck between the two
@@ -132,9 +141,13 @@ def analyse(notes, partner, human):
     def charging(actor, f):
         return bool(misses_noted.get((actor, f), {}).get("charging", False))
 
+    stand_in = have_miss and any(a == human for a, _ in misses_noted)
+    charged = {a: sum(1 for (b, _), d in misses_noted.items() if b == a and d.get("charging", False)) for a in TEAM}
+    noted = {a: sum(1 for (b, _) in misses_noted if b == a) for a in TEAM}
     meant = {a: 0 for a in TEAM}
     missed = {a: 0 for a in TEAM}
     both = neither = at0 = 0
+    stand_side = changed_n = idle = partner_on_human = 0
     for f in order:
         rec = flights[f]
         o = owner(rec)
@@ -146,13 +159,26 @@ def analyse(notes, partner, human):
             continue
         at0 += 1
         mates = [a for a in TEAM if TEAM[a] == 0]
-        both_charge = have_miss and all(charging(a, f) for a in mates)
-        wrong_hitter = rec["hitter"] is not None and rec["hitter"] != o
-        if both_charge or rec["changed"] or wrong_hitter:
-            both += 1
+        changed_n += rec["changed"]
+        if stand_in:
+            # Partner-side evidence only: the stand-in goes for every ball by construction.
+            partner_went = charging(partner, f) or rec["hitter"] == partner
+            stand_went = charging(human, f) or rec["hitter"] == human
+            if rec["changed"] or (o == human and partner_went):
+                both += 1
+                partner_on_human += not rec["changed"]
+            elif o == partner and stand_went:
+                stand_side += 1
+        else:
+            both_charge = have_miss and all(charging(a, f) for a in mates)
+            wrong_hitter = rec["hitter"] is not None and rec["hitter"] != o
+            if both_charge or rec["changed"] or wrong_hitter:
+                both += 1
         if lost_in(rec) and rec.get("reason") not in UNREACHABLE and rec.get("reachable", False):
             if not have_miss or not any(charging(a, f) for a in mates):
                 neither += 1
+            if stand_in and o == partner and not charging(partner, f):
+                idle += 1
 
     errors = {a: 0 for a in TEAM}
     for p in points:
@@ -177,6 +203,8 @@ def analyse(notes, partner, human):
         "p_err": 100.0 * errors[partner] / shots[partner] if shots[partner] else 0.0,
         "o_err": 100.0 * sum(errors[a] for a in opp) / max(1, sum(shots[a] for a in opp)),
         "at0": at0, "both": both, "neither": neither, "unclaimed": unclaimed,
+        "stand_in": stand_in, "stand_side": stand_side, "changed": changed_n, "idle": idle, "partner_on_human": partner_on_human,
+        "charged": charged, "noted": noted,
         "hole0": hole(0), "hole1": hole(1),
         "points": len(points), "won0": sum(1 for p in points if int(p.get("winner", -1)) == 0),
         "rally": st.fmean([int(p.get("shots", 0)) for p in points]) if points else 0.0,
@@ -186,7 +214,8 @@ def analyse(notes, partner, human):
 
 def marks(r, partner):
     share_ok = r["share"] is not None and 0.35 <= r["share"] <= 0.65
-    neither_ok = r["at0"] > 0 and 100.0 * r["neither"] / r["at0"] <= 5.0
+    # With the bench stand-in, neither went cannot fail by construction: no mark (None).
+    neither_ok = None if r["stand_in"] else (r["at0"] > 0 and 100.0 * r["neither"] / r["at0"] <= 5.0)
     miss_ok = r["p_rate"] <= 1.5 * r["o_rate"] if r["o_rate"] > 0 else r["p_rate"] == 0.0
     return share_ok, neither_ok, miss_ok
 
@@ -200,19 +229,21 @@ def main():
         i = args.index("--human"); human = int(args[i + 1]); del args[i:i + 2]
     if not args:
         sys.exit(__doc__)
-    pf = lambda ok: "PASS" if ok else "FAIL"
+    pf = lambda ok: "n/a" if ok is None else ("PASS" if ok else "FAIL")
     print(f"{'run':24s} {'share':>14s} {'miss/100 p|opp':>15s} {'err/100sh p|opp':>16s} {'both/100':>9s} {'neither/100':>12s} {'hole med|p90 t0 (t1)':>24s} {'won':>7s} {'rally':>6s}  marks share/neither/miss")
-    any_probe = False
+    any_probe = any_stand = False
     for name in args:
         r = analyse(load(path_for(name)), partner, human)
         any_probe |= not r["have_miss"]
+        any_stand |= r["stand_in"]
         h0, h1 = r["hole0"], r["hole1"]
         hole = (f"{h0[2]:.2f}|{h0[3]:.2f} ({h1[2]:.2f}|{h1[3]:.2f})" if h0[2] is not None and h1[2] is not None else "n/a")
         share = f"{100 * r['share']:.0f}% ({r['shots'][partner]}/{r['t0_shots']})" if r["share"] is not None else "n/a"
         miss = f"{r['p_rate']:.1f}|{r['o_rate']:.1f}"
         err = f"{r['p_err']:.1f}|{r['o_err']:.1f}"
         b = f"{100 * r['both'] / max(1, r['at0']):.1f}"
-        n = f"{100 * r['neither'] / max(1, r['at0']):.1f}" + ("" if r["have_miss"] else "*")
+        b += "+" if r["stand_in"] else ""
+        n = ("n/a+" if r["stand_in"] else f"{100 * r['neither'] / max(1, r['at0']):.1f}") + ("" if r["have_miss"] else "*")
         s, ne, m = marks(r, partner)
         print(f"{name:24s} {share:>14s} {miss:>15s} {err:>16s} {b:>9s} {n:>12s} {hole:>24s} {r['won0']:>3d}/{r['points']:<3d} {r['rally']:6.1f}  {pf(s)} / {pf(ne)} / {pf(m)}")
         print(f"{'':24s} balls at team 0 {r['at0']}: both went {r['both']}, neither went {r['neither']}"
@@ -221,9 +252,17 @@ def main():
               f" | shots per actor {r['shots']} serves {r['serves']}"
               f" | lost-in balls with no claim note: team 0 {r['unclaimed'][0]}, team 1 {r['unclaimed'][1]}"
               f" | struck between partners t0 {h0[0]} of {h0[1]}, t1 {h1[0]} of {h1[1]}")
+        if r["stand_in"]:
+            print(f"{'':24s} stand-in: charged on {r['charged'][human]} of its {r['noted'][human]} ai_miss flights"
+                  f" (partner {r['charged'][partner]} of {r['noted'][partner]}) | both went (partner side) {r['both']}:"
+                  f" owner changes {r['changed']} + partner on a stand-in ball {r['partner_on_human']} | stand-in side (stand-in on a"
+                  f" partner ball, not marked) {r['stand_side']} | partner idle on its own lost reachable ball {r['idle']}")
         print(f"{'':24s} endings: " + ", ".join(f"{e}/{why}" for e, why in r["endings"]))
     if any_probe:
         print("* no ai_miss notes in this run (human-seat probe): neither went is an upper bound, misses from team_claim + point_ending.")
+    if any_stand:
+        print("+ bench stand-in run: both went counts partner-side evidence only; neither went has no mark"
+              " (the stand-in charges on nearly every ball, so it cannot fail).")
     print("Few points per run: miss and neither-went counts are small; read them as counts, not settled rates.")
 
 
