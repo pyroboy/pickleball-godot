@@ -2351,3 +2351,9 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. IDENTICAL to swarm_base (within 1.00 mm) after adding the proc.controls_lesson timer; points, serves and rally length unchanged; 0 script errors. Scoped tick 2.90 ms (budget 3, OK; 2.71 on the run before, same code paths: the lesson does not exist in the bench, so this is run-to-run noise); worst tick mean 8.2 / p90 9.0 ms (over 6 ms as on the base).
+## 2026-11-27 02:25 · s1br_off · bench
+- Objective: file logging on in project.godot: the match still plays exactly as before (IDENTICAL to swarm_base keeps it; anything else means find what play reads)
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, points and serves unchanged, 0 script errors: turning file logging on (and the new iPhone Beta preset, report screen) does not move play. No per-tick work added (the report runs on a button press only).

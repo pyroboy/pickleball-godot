@@ -30,6 +30,10 @@ FXPool="*res://scripts/fx/fx_pool.gd"
 PauseController="*res://scripts/ui/pause_controller.gd"
 PerfMonitor="*res://scripts/debug/perf_monitor.gd"
 
+[debug]
+
+file_logging/enable_file_logging=true
+
 [display]
 
 window/size/viewport_width=720
