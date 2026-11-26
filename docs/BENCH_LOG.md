@@ -2762,3 +2762,10 @@ Fill in each Verdict after reading the result.
   - on: human serves 1, hits 20, misses 1, errors 0, faults 0; points 0-8; mean 8.63 shots per rally; endings UNCOVERED 4, FORCED_ERROR 1, WINNER 1, UNFORCED_ERROR 2; human seat 25.9 ms/s of rally (human.update worst 6.21 ms, more of it because the rallies ran longer: 112 s vs 99 s of rally, 20 vs 5 hits); shot_withheld notes 19 of 20 hits: DEEP_RETURN 18, BLOCK 1.
 - Verdict: Withholding fires and only on your seat: 19 of 20 human strokes played their plain parent (DEEP_RETURN x18, BLOCK x1). The rally then went its own way (5 -> 20 human hits, 3.9 -> 8.6 shots per rally, still 0-8): one seed of a chaotic rally cannot say whether the plain return is better or worse, so this is "what moved", not a strength verdict. Per-stroke cost of the switch is one settings read and, when on, one profile stat + copy per stroke capture (no new hot spot: human.update ms/call 0.62 -> 0.95 follows the longer held/swing phases of 4x the hits). Switch stays off by default. Inconclusive on feel: the phone (a person) judges whether a locked DEEP_RETURN read as weaker.
 
+
+## 2026-11-27 07:50 · s4locks_rf_off · bench
+- Objective: review fixes (pause menu, MATCH COMPLETE rewards once): all-AI play identical with locks off
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against logs/bench_swarm_base2.pose.jsonl.gz IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as before: the review fixes (pause menu hides Practice drills during a ShotTrial, MATCH COMPLETE rewards once per finish) are UI only. Budget: scoped tick 2.66 ms (budget 3, OK), worst tick mean 8.0 / p90 8.3 ms (over 6 ms, as on the base). Serial run under the team lock. Stop: one deterministic seed answers it; no human-seat rerun since no gameplay file changed.

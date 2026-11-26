@@ -119,4 +119,30 @@ All from the worktree, `G` = the toolchain Godot.
 
 ## Outside my files
 
-- None. (The `--import` runs created untracked `.uid` files for other scripts; not mine, not staged.)
+- `scripts/ui/pause_menu.gd` (review fix 2): "Practice drills" is not built while a ShotTrial node exists (`_shot_trial_active()`).
+  The pause menu is rebuilt on every open, so the check holds for the whole trial. One line plus a helper.
+- None else. (The `--import` runs created untracked `.uid` files for other scripts; not mine, not staged.)
+
+## Review fixes
+
+1. Blocking, real: MATCH COMPLETE replayed a private game's rewards each time it was shown again (pause/resume, focus
+   pause, the drills picker and Back / Return to match), stacking RewardPopups. `practice_panel.gd` now keeps
+   `_rewards_shown_for` (the finish frame whose rewards were queued) and `_show_match_rewards()` returns at once for
+   it; `reward_shows` counts real queues. A rematch has a new finish frame, so its own rewards still show.
+   Test (`tools/shot_trial_test.gd` steps 15-19): rewards queued once, pause at MATCH COMPLETE hides it, resume shows
+   it again with `reward_shows == 1` and no extra toast / pop-up nodes, the picker round trip keeps 1. With the guard
+   removed the test fails (2 then 3 shows), so it catches the bug.
+2. Should-fix, real: the pause menu's "Practice drills" did nothing during a ShotTrial (open_practice returns). The
+   button is now left out while a ShotTrial exists (leave the trial from its coach card or Main menu; Restart drill
+   still repeats the trial's drill). Test: step 9 (watch trial paused) has no "Practice drills"; step 16 (a match
+   without a trial) still has it.
+3. Found on the rerun: `tools/shot_locks_tests.gd` printed a SCRIPT ERROR (passing) from
+   `Settings.clear_session_override` in `_initialize` (it emits `get_value`, and the config is not loaded before the
+   autoload's `_ready`). The test now drops its override directly; 72 checks, no error.
+
+Checks rerun: smoke (baseline line only); shot_trial_test 86 checks 0 failed; shot_locks_tests 72/0; rule_tests 22/0;
+fault_tests 62/0 (1 known gap); flight_tests 22/0; shot_style_tests 2834/0; human_shot_choice_tests 1 failure (the
+baseline tap/hold boundary); pause_menu_test 153/0; controls_lesson_test 137/0; wall_drill_test exit 0. Bench
+`s4locks_rf_off` (seed 1, 60 s, serial, team lock): IDENTICAL vs `bench_swarm_base2`, scoped tick 2.66 ms (budget 3, OK),
+worst tick mean 8.0 / p90 8.3 ms (over 6 as on the base). No gameplay file changed, so no human-seat rerun.
+Not run: the windowed Mac check (UI-only fix; the package's earlier run stands).

@@ -62,6 +62,16 @@ func _check(cond: bool, label: String) -> void:
 	print("PASS  " if cond else "FAIL  ", label)
 
 func _pc() -> Node: return root.get_node("PauseController")
+var _reward_children: = 0
+func _reward_nodes(panel: Node) -> int:
+	var n: = 0
+	for child in panel.get_children():
+		if str(child.name).begins_with("RewardToasts") or child.get_script() == preload("res://scripts/ui/reward_popup.gd"): n += 1
+	return n
+func _menu_has(menu: Node, text: String) -> bool:
+	for b in menu.find_children("*", "Button", true, false):
+		if (b as Button).text == text: return true
+	return false
 func _ts() -> Node: return root.get_node("TimeScale")
 func _trial() -> Node: return _game.get_node_or_null("ShotTrial") if is_instance_valid(_game) else null
 func _human_id() -> int: return ActorIdentity.actor_id(_game.player_left)
@@ -201,6 +211,7 @@ func _tick(delta: float) -> void:
 		9:
 			_check(paused and not _ts()._slowmo_sources.has("shot_demo"), "pause releases the slow motion")
 			_check(is_equal_approx(Engine.time_scale, 1.0), "paused at normal time scale (%.2f)" % Engine.time_scale)
+			_check(_pc()._menu != null and not _menu_has(_pc()._menu, "Practice drills"), "the pause menu has no Practice drills button during a trial")
 			_pc().close(); _wait = 0.05; _step = 10
 		10:
 			_check(not paused and _ts()._slowmo_sources.has("shot_demo") and is_equal_approx(Engine.time_scale, 0.25), "resume asks for 0.25 again (%.2f)" % Engine.time_scale)
@@ -241,6 +252,27 @@ func _tick(delta: float) -> void:
 			_check(toast != null and toast.layer > panel.layer, "it shows as a toast above MATCH COMPLETE (layer %s)" % (toast.layer if toast != null else -1))
 			_check(toast != null and str(toast.current().get("title", "")) == "First win", "the toast shows 'First win'")
 			_check(panel._first_button != null and panel._first_button.text == "Rematch", "private games keep the Rematch panel")
+			_check(panel.reward_shows == 1, "rewards queued once (%d)" % panel.reward_shows)
+			_reward_children = _reward_nodes(panel)
+			_pc().open(); _wait = 0.2; _step = 16
+		16:
+			var panel = _game.practice_panel
+			_check(paused and not panel.visible, "pausing at MATCH COMPLETE hides it")
+			_check(_pc()._menu != null and _menu_has(_pc()._menu, "Practice drills"), "outside a trial the pause menu keeps Practice drills")
+			_pc().close(); _wait = 0.2; _step = 17
+		17:
+			var panel = _game.practice_panel
+			_check(panel._shown_result and panel.visible, "MATCH COMPLETE shows again after resume")
+			_check(panel.reward_shows == 1, "resume does not show the rewards again (%d)" % panel.reward_shows)
+			_check(_reward_nodes(panel) == _reward_children, "no extra toast or pop-up nodes (%d -> %d)" % [_reward_children, _reward_nodes(panel)])
+			panel.open_practice(); _wait = 0.1; _step = 18
+		18:
+			var panel = _game.practice_panel
+			panel.close_picker(); _pc().close(); _wait = 0.2; _step = 19
+		19:
+			var panel = _game.practice_panel
+			_check(panel._shown_result and panel.visible, "MATCH COMPLETE shows again after the drills picker")
+			_check(panel.reward_shows == 1, "the picker round trip does not show the rewards again (%d)" % panel.reward_shows)
 			_end()
 
 func _end() -> void:

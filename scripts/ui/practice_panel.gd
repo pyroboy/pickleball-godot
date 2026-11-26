@@ -22,6 +22,11 @@ var _first_button: Button
 var _finish_frame: = -1
 ## The rewards the last MATCH COMPLETE showed ([] when none were this game's).
 var shown_rewards: Array = []
+## The finish frame whose rewards were already shown: MATCH COMPLETE shows again after a
+## pause, a focus loss or the drills picker, and must not queue the same rewards twice.
+var _rewards_shown_for: = -1
+## How many times rewards were actually queued (tests read it).
+var reward_shows: = 0
 
 func setup(game: Node) -> void :
 	_game = game
@@ -62,8 +67,11 @@ func _on_match_finished(_winner: int, _score: Array) -> void:
 ## another), then the small ones as toasts. Only when ProgressService's last outcome is this
 ## game's (made on the finish frame); a practice or skipped game recorded nothing.
 func _show_match_rewards() -> void:
+	if _finish_frame >= 0 and _rewards_shown_for == _finish_frame: return   # once per finish
 	shown_rewards = []
 	if _finish_frame < 0 or ProgressService.last_frame != _finish_frame: return
+	_rewards_shown_for = _finish_frame
+	reward_shows += 1
 	shown_rewards = (ProgressService.last_outcome.get("rewards", []) as Array).duplicate(true)
 	var split: Dictionary = RewardToast.split(shown_rewards)
 	if (split.big as Array).is_empty(): _show_reward_toasts(split.small)

@@ -119,7 +119,9 @@ func _initialize() -> void:
 	_check(hc.lock_options(game).is_empty(), "a ShotTrial forcing nothing adds nothing")
 	trial.style = "ROLL_DINK"
 	_check(hc.lock_options(game) == {"force_style": "ROLL_DINK"}, "a ShotTrial adds force_style")
-	settings.clear_session_override("gameplay.shot_locks")
+	# clear_session_override emits settings_changed with get_value, which needs the loaded
+	# config (the autoload's _ready has not run in _initialize): drop the override directly.
+	settings._session_overrides.erase("gameplay.shot_locks")
 	game.queue_free()
 	print("SHOT LOCKS  %d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
