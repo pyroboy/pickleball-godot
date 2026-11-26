@@ -9,6 +9,10 @@ extends RefCounted
 ## are played by `play_unseen_games()` with drawn scores; when the four on court include you,
 ## `next_game_has_you()` is true, the match is played in game.gd, and `record_result()` applies
 ## the rule. Others preload this file by path (no class_name).
+##
+## Stage 4 adds the second court rule, the challenge court (King of the Court): the winning pair
+## stays together until beaten, the next two from the rack come on as a pair. `set_rule`; the
+## default RULE_SPLIT plays and draws exactly as before.
 
 const Styles := preload("res://scripts/ai_playing_styles.gd")
 const SELF_PATH := "res://scripts/open_play/open_play_court.gd"
@@ -33,10 +37,15 @@ const RALLY_CAP := 5000
 const LEVEL_EASY := 0
 const LEVEL_MEDIUM := 1
 const LEVEL_HARD := 2
+## Court rules (Stage 4): split = winners stay and split, two games at most (default, today);
+## challenge = King of the Court, the winners stay together until beaten.
+const RULE_SPLIT := 0
+const RULE_CHALLENGE := 1
 
 const WORDS := {
 	"court": "Court 1",
 	"rule": "Winners stay and split",
+	"rule_challenge": "Challenge court",
 	"you_name": "You",
 }
 
@@ -53,6 +62,9 @@ var _results: Array = []           # last RESULTS_KEPT results
 var _games_played := 0
 var _format := FORMAT_SIDE_OUT
 var _rated := false                # Rated court (Stage 3); off = Rec court, today's open play
+var _rule := RULE_SPLIT
+var _reign: Dictionary = {}        # challenge court: {"team": [ids], "games": n}
+var _best_reign := 0               # your longest reign this session (games in a row on top)
 
 
 static func current() -> RefCounted:
@@ -176,6 +188,8 @@ func current_format() -> int:
 ## team_a) and returns them.
 func draw_next() -> Dictionary:
 	var four := _on_court_ids()
+	if _rule == RULE_CHALLENGE:
+		return on_court()   # the pairs are set by the rule: no draw
 	if four.size() == 4:
 		_court = _pair(four, _stayers)
 	return on_court()
@@ -213,7 +227,7 @@ func lineup_for(four: Dictionary, format: int) -> Dictionary:
 		push_error("open play: lineup_for needs you in team_a")
 		return {}
 	var partner: String = a[1] if a[0] == YOU else a[0]
-	return {"format": format, "rated": is_rated(),
+	return {"format": format, "rated": is_rated(), "rule": rule(),
 		"actors": {1: _actor(b[0]), 2: _actor(partner), 3: _actor(b[1])}}
 
 
@@ -237,8 +251,34 @@ func team_rating(ids: Array) -> float:
 	return _team_rating(ids)
 
 
+## The court rule: RULE_SPLIT (default) or RULE_CHALLENGE. Takes effect when the game on court
+## ends; a change starts a new reign. Anything else reads as RULE_SPLIT.
+func set_rule(r: int) -> void:
+	var next := RULE_CHALLENGE if r == RULE_CHALLENGE else RULE_SPLIT
+	if next != _rule:
+		_reign = {}
+	_rule = next
+
+
+func rule() -> int:
+	return _rule
+
+
+## Challenge court: the pair on top and how many games in a row it has won; {} under split or
+## before the first game under challenge.
+func reign() -> Dictionary:
+	return _reign.duplicate(true)
+
+
+## Your longest reign this session (games won in a row on the challenge court).
+func best_reign() -> int:
+	return _best_reign
+
+
 func board() -> Dictionary:
-	return {"court": WORDS.court, "rule": WORDS.rule, "format": _format, "regulars": regulars(),
+	return {"court": WORDS.court, "rule": WORDS.rule_challenge if _rule == RULE_CHALLENGE else WORDS.rule,
+		"rule_id": _rule, "reign": reign(), "best_reign": _best_reign,
+		"format": _format, "regulars": regulars(),
 		"rack": rack(), "on_court": on_court(), "results": _results.duplicate(true),
 		"games_played": _games_played}
 
@@ -293,6 +333,9 @@ func _finish_game(result: Dictionary) -> void:
 ## loser goes straight back on). A streak counts games in a row: it ends only when a player sits
 ## out the next game, not when they walk to the rack.
 func _apply_rule(winner: int) -> void:
+	if _rule == RULE_CHALLENGE:
+		_apply_challenge(winner)
+		return
 	var teams := [_court.team_a, _court.team_b]
 	for id in _on_court_ids():
 		_streak[id] = int(_streak.get(id, 0)) + 1
@@ -323,9 +366,46 @@ func _apply_rule(winner: int) -> void:
 	_court = _pair(stay + incoming, stay)
 
 
+## Challenge court (King of the Court): the winning pair stays together with no limit, the losers
+## go to the rack end and the next two from the rack front come on together as a pair (no draw).
+## The reign counts the staying pair's wins in a row; a new winning pair starts at 1.
+func _apply_challenge(winner: int) -> void:
+	var teams := [_court.team_a, _court.team_b]
+	for id in _on_court_ids():
+		_streak[id] = int(_streak.get(id, 0)) + 1
+	var stay: Array = (teams[winner] as Array).duplicate()
+	var same := not _reign.is_empty() and _same_team(_reign.get("team", []), stay)
+	_reign = {"team": stay.duplicate(), "games": int(_reign.get("games", 0)) + 1 if same else 1}
+	if stay.has(YOU):
+		_best_reign = maxi(_best_reign, int(_reign.games))
+	for id in teams[1 - winner]:
+		_rack.append(id)
+	var incoming: Array = _rack.slice(0, 2)
+	_rack = _rack.slice(2)
+	for id in _rack:
+		_streak[id] = 0
+	_stayers = stay
+	_court = _pair(stay + incoming, stay, true)
+
+
+static func _same_team(a: Array, b: Array) -> bool:
+	return a.size() == b.size() and a.all(func(id): return b.has(id))
+
+
 ## Pairs four players: each staying winner partners a newcomer drawn at random; newcomers left
-## over pair up. You always end in team_a, listed first.
-func _pair(four: Array, stayers: Array) -> Dictionary:
+## over pair up. You always end in team_a, listed first. `together` (challenge court): the
+## stayers are one team and the newcomers the other, in the order given, with no draw.
+func _pair(four: Array, stayers: Array, together := false) -> Dictionary:
+	if together and stayers.size() == 2 and four.size() == 4:
+		var ta: Array = stayers.duplicate()
+		var tb: Array = four.filter(func(id): return not stayers.has(id))
+		if tb.has(YOU):
+			var t3 := ta
+			ta = tb
+			tb = t3
+		if ta[1] == YOU:
+			ta = [YOU, ta[0]]
+		return {"team_a": ta, "team_b": tb}
 	var newcomers := _shuffled(four.filter(func(id): return not stayers.has(id)))
 	var a: Array
 	var b: Array

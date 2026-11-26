@@ -2732,3 +2732,9 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the court_rule fix lives in MatchStats, which is not created under autoplay. Serial run under the team lock. Stop here: one deterministic seed answers it.
+## 2026-11-27 06:54 · s4cup_off · bench
+- Objective: s4-cup-model: with the split rule (default) does the match play exactly as the base?
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: swarm/s4-cup-model (open_play_court.gd gains the challenge court rule, default split; new tournament.gd and cup.json, not loaded by the match) plays exactly as the base. Budget: scoped tick 2.66 ms (budget 3, OK), worst tick mean 7.9 / p90 8.3 ms (over 6 ms, as on the base). Serial run under the team lock. No switch-on bench: the challenge rule only reorders open play's rack between matches and never runs inside a match; tools/open_play_tests.gd covers it. Stop here: one deterministic seed answers it.

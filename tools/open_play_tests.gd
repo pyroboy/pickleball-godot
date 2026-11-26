@@ -42,6 +42,11 @@ func _init() -> void:
 	_test_levels()
 	_test_rated_lineup()
 	_test_draws_unchanged()
+	_test_split_golden()
+	_test_rule_switch()
+	_test_challenge()
+	_test_challenge_unseen()
+	_test_challenge_lineup()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -351,3 +356,168 @@ func _test_draws_unchanged() -> void:
 		ok = ok and got == DRAWS_BEFORE[s]
 	_check(ok, "unseen-game draws and partners unchanged for fixed seeds (Rated or Rec)")
 	_check(randi() == expect_global and global_before != null, "the court never touches the global RNG")
+
+
+# --- Stage 4 (s4-cup-model): the challenge court rule ------------------------------------
+
+## Captured from the court code BEFORE Stage 4 (swarm/integration 4e6fb1b, missing ratings file,
+## you paddled in): per game [team_a, team_b, score, winner, rack after, team_a next, team_b next]
+## over 20 games (your games: won unless game % 3 == 1), then the court RNG state. The split rule
+## (the default) must play and consume the RNG exactly so.
+const SPLIT_GOLDEN := {
+	7: ['[[["june","rafa"],["lito","mara"],[5,7],1,["you","june","rafa"],["mara","dex"],["lito","pia"]],[["mara","dex"],["lito","pia"],[7,2],0,["lito","pia","mara"],["you","june"],["dex","rafa"]],[["you","june"],["dex","rafa"],[7,5],0,["mara","dex","rafa"],["you","pia"],["june","lito"]],[["you","pia"],["june","lito"],[7,5],0,["june","lito","you"],["pia","dex"],["rafa","mara"]],[["pia","dex"],["rafa","mara"],[7,3],0,["rafa","mara","pia"],["you","dex"],["june","lito"]],[["you","dex"],["june","lito"],[7,5],0,["june","lito","dex"],["you","mara"],["rafa","pia"]],[["you","mara"],["rafa","pia"],[7,5],0,["rafa","pia","you"],["june","dex"],["mara","lito"]],[["june","dex"],["mara","lito"],[10,8],0,["you","mara","lito"],["dex","rafa"],["june","pia"]],[["dex","rafa"],["june","pia"],[7,4],0,["june","pia","dex"],["you","rafa"],["lito","mara"]],[["you","rafa"],["lito","mara"],[7,5],0,["lito","mara","rafa"],["you","june"],["dex","pia"]],[["you","june"],["dex","pia"],[4,7],1,["rafa","you","june"],["pia","mara"],["dex","lito"]],[["pia","mara"],["dex","lito"],[6,8],1,["pia","mara","dex"],["you","june"],["lito","rafa"]],[["you","june"],["lito","rafa"],[7,5],0,["dex","lito","rafa"],["you","pia"],["june","mara"]],[["you","pia"],["june","mara"],[4,7],1,["you","pia","june"],["dex","rafa"],["mara","lito"]],[["dex","rafa"],["mara","lito"],[7,3],0,["june","mara","lito"],["you","rafa"],["dex","pia"]],[["you","rafa"],["dex","pia"],[7,5],0,["dex","pia","rafa"],["you","lito"],["june","mara"]],[["you","lito"],["june","mara"],[4,7],1,["rafa","you","lito"],["june","dex"],["mara","pia"]],[["june","dex"],["mara","pia"],[7,5],0,["mara","pia","june"],["you","lito"],["dex","rafa"]],[["you","lito"],["dex","rafa"],[7,5],0,["june","dex","rafa"],["you","pia"],["lito","mara"]],[["you","pia"],["lito","mara"],[4,7],1,["you","pia","lito"],["dex","rafa"],["mara","june"]]]', '404710109181978978'],
+	31: ['[[["june","pia"],["mara","lito"],[7,5],0,["you","mara","lito"],["pia","rafa"],["june","dex"]],[["pia","rafa"],["june","dex"],[3,7],1,["pia","rafa","june"],["you","dex"],["lito","mara"]],[["you","dex"],["lito","mara"],[7,5],0,["lito","mara","dex"],["you","june"],["pia","rafa"]],[["you","june"],["pia","rafa"],[7,5],0,["pia","rafa","you"],["lito","mara"],["june","dex"]],[["lito","mara"],["june","dex"],[6,8],1,["lito","mara","june"],["you","pia"],["dex","rafa"]],[["you","pia"],["dex","rafa"],[7,5],0,["june","dex","rafa"],["you","mara"],["pia","lito"]],[["you","mara"],["pia","lito"],[7,5],0,["pia","lito","you"],["mara","dex"],["june","rafa"]],[["mara","dex"],["june","rafa"],[8,6],0,["june","rafa","mara"],["you","pia"],["dex","lito"]],[["you","pia"],["dex","lito"],[7,5],0,["mara","dex","lito"],["you","rafa"],["pia","june"]],[["you","rafa"],["pia","june"],[7,5],0,["pia","june","you"],["mara","dex"],["rafa","lito"]],[["mara","dex"],["rafa","lito"],[7,5],0,["you","rafa","lito"],["mara","june"],["dex","pia"]],[["mara","june"],["dex","pia"],[5,7],1,["mara","june","dex"],["you","rafa"],["pia","lito"]],[["you","rafa"],["pia","lito"],[7,5],0,["dex","pia","lito"],["you","mara"],["rafa","june"]],[["you","mara"],["rafa","june"],[4,7],1,["you","mara","rafa"],["june","dex"],["lito","pia"]],[["june","dex"],["lito","pia"],[6,8],1,["rafa","june","dex"],["you","pia"],["lito","mara"]],[["you","pia"],["lito","mara"],[7,5],0,["lito","mara","pia"],["you","dex"],["rafa","june"]],[["you","dex"],["rafa","june"],[4,7],1,["pia","you","dex"],["june","mara"],["rafa","lito"]],[["june","mara"],["rafa","lito"],[7,2],0,["rafa","lito","june"],["you","dex"],["mara","pia"]],[["you","dex"],["mara","pia"],[7,5],0,["june","mara","pia"],["you","rafa"],["dex","lito"]],[["you","rafa"],["dex","lito"],[4,7],1,["you","rafa","dex"],["lito","mara"],["june","pia"]]]', '2485198748163647668'],
+}
+
+
+func _golden_run(c: RefCounted) -> String:
+	c.paddle_in()
+	var out := []
+	for g in 20:
+		var res: Dictionary
+		if c.next_game_has_you():
+			var won: bool = g % 3 != 1
+			c.record_result(won, [7, 5] if won else [4, 7])
+			res = c.board().results.back()
+		else:
+			res = c.play_unseen_games(1)[0]
+		out.append([res.team_a, res.team_b, res.score, res.winner, c.rack(), c.on_court().team_a, c.on_court().team_b])
+	return JSON.stringify(out)
+
+
+func _test_split_golden() -> void:
+	var ok := true
+	for s in SPLIT_GOLDEN:
+		var c := _court(s)
+		var got := _golden_run(c)
+		var state := str(c._rng.state)
+		if got != SPLIT_GOLDEN[s][0] or state != SPLIT_GOLDEN[s][1]:
+			print("      seed %d: %s RNG %s" % [s, got, state])
+			ok = false
+	_check(ok, "split rule (default): 20 games, rack, court and RNG state as before Stage 4")
+	var c2 := _court(7)
+	c2.set_rule(Court.RULE_SPLIT)
+	var c3 := _court(7)
+	c3.set_rule(Court.RULE_CHALLENGE)
+	c3.set_rule(Court.RULE_SPLIT)
+	_check(_golden_run(c2) == SPLIT_GOLDEN[7][0] and _golden_run(c3) == SPLIT_GOLDEN[7][0],
+		"set_rule(split), or challenge then back to split before a game, plays the golden run")
+
+
+func _test_rule_switch() -> void:
+	var c := _court(1)
+	_check(c.rule() == Court.RULE_SPLIT and Court.RULE_SPLIT == 0 and Court.RULE_CHALLENGE == 1, "default rule is split (0)")
+	var b: Dictionary = c.board()
+	_check(b.rule == "Winners stay and split" and b.rule_id == 0 and b.reign.is_empty() and c.reign().is_empty(),
+		"split board: rule words, rule_id 0, no reign")
+	c.set_rule(Court.RULE_CHALLENGE)
+	b = c.board()
+	_check(c.rule() == 1 and b.rule == "Challenge court" and b.rule_id == 1 and b.reign.is_empty(),
+		"challenge board: rule words, rule_id 1, no reign before a game")
+	c.set_rule(5)
+	_check(c.rule() == Court.RULE_SPLIT, "an unknown rule reads as split")
+
+
+func _test_challenge() -> void:
+	for with_you in [true, false]:
+		var label := "7 players" if with_you else "6 players"
+		var stay_ok := true
+		var losers_ok := true
+		var newcomers_ok := true
+		var reign_ok := true
+		var you_ok := true
+		var long_reign := false
+		var resets := 0
+		for s in 150:
+			var c := _court(500 + s)
+			c.set_rule(Court.RULE_CHALLENGE)
+			if with_you:
+				c.paddle_in()
+			var last_reign: Dictionary = {}
+			for g in 30:
+				var rack_before: Array = c.rack()
+				var result: Dictionary
+				if c.next_game_has_you():
+					var won := (s + g) % 3 != 0
+					c.record_result(won, [7, 4] if won else [3, 7])
+					result = c.board().results.back()
+				else:
+					result = c.play_unseen_games(1)[0]
+				var winners: Array = result.team_a if result.winner == 0 else result.team_b
+				var losers: Array = result.team_b if result.winner == 0 else result.team_a
+				var nxt: Dictionary = c.on_court()
+				var rk: Array = c.rack()
+				var w_in_a: bool = nxt.team_a.has(winners[0])
+				var team_w: Array = nxt.team_a if w_in_a else nxt.team_b
+				var others: Array = nxt.team_b if w_in_a else nxt.team_a
+				stay_ok = stay_ok and team_w.has(winners[0]) and team_w.has(winners[1])
+				losers_ok = losers_ok and rk.slice(rk.size() - 2) == losers
+				var front: Array = (rack_before + losers).slice(0, 2)
+				newcomers_ok = newcomers_ok and others.has(front[0]) and others.has(front[1])
+				you_ok = you_ok and (not _ids(nxt).has(YOU) or nxt.team_a[0] == YOU)
+				var r: Dictionary = c.reign()
+				var same: bool = not last_reign.is_empty() and Court._same_team(last_reign.team, winners)
+				var want: int = int(last_reign.get("games", 0)) + 1 if same else 1
+				reign_ok = reign_ok and Court._same_team(r.team, winners) and int(r.games) == want
+				if not same and not last_reign.is_empty(): resets += 1
+				if int(r.games) >= 3: long_reign = true
+				last_reign = r
+			reign_ok = reign_ok and str(c.board().reign) == str(c.reign())
+		_check(stay_ok, "challenge: the winning pair stays on together (%s)" % label)
+		_check(losers_ok, "challenge: losers go to the rack end (%s)" % label)
+		_check(newcomers_ok, "challenge: the next two from the rack front come on as a pair (%s)" % label)
+		_check(reign_ok and resets > 0 and long_reign, "challenge: reign counts up, resets to 1 for a new pair, no two-game limit (%s)" % label)
+		_check(you_ok, "challenge: you are in team_a, listed first (%s)" % label)
+	# Your best reign: a run of wins by your pair.
+	var c := _court(42)
+	c.set_rule(Court.RULE_CHALLENGE)
+	c.paddle_in()
+	c.play_unseen_games()
+	var wins := 0
+	for i in 4:
+		if c.next_game_has_you():
+			c.record_result(true, [7, 3])
+			wins += 1
+	_check(wins == 4 and c.best_reign() == 4 and int(c.reign().games) == 4 and c.board().best_reign == 4,
+		"challenge: your pair wins four in a row: reign 4, your best 4")
+	c.record_result(false, [2, 7])
+	_check(c.best_reign() == 4 and int(c.reign().games) == 1 and not c.reign().team.has(YOU),
+		"challenge: beaten, the new pair's reign is 1, your best stays 4")
+
+
+func _test_challenge_unseen() -> void:
+	var ok := true
+	for s in 50:
+		var c := _court(700 + s)
+		c.set_rule(Court.RULE_CHALLENGE)
+		c.paddle_in()
+		var games: Array = c.play_unseen_games()
+		ok = ok and games.size() >= 1 and games.size() <= 10 and c.next_game_has_you()
+		for g in games:
+			ok = ok and not (g.team_a + g.team_b).has(YOU)
+	_check(ok, "challenge: play_unseen_games stops when you are on court (50 seeds)")
+	var a := _court(77)
+	var b := _court(77)
+	for x in [a, b]:
+		x.set_rule(Court.RULE_CHALLENGE)
+		x.paddle_in()
+	_check(str(a.play_unseen_games()) == str(b.play_unseen_games()) and str(a.board()) == str(b.board()),
+		"challenge: same seed gives the same sequence")
+
+
+func _test_challenge_lineup() -> void:
+	var c := _court(21)
+	c.paddle_in()
+	c.play_unseen_games()
+	var split_lineup: Dictionary = c.lineup_for(c.draw_next(), 1)
+	_check(split_lineup.has("rule") and split_lineup.rule == Court.RULE_SPLIT, "lineup carries rule 0 under split")
+	var d := _court(21)
+	d.set_rule(Court.RULE_CHALLENGE)
+	d.paddle_in()
+	d.play_unseen_games()
+	var before: Dictionary = d.on_court()
+	var four: Dictionary = d.draw_next()
+	var l: Dictionary = d.lineup_for(four, 1)
+	_check(str(four) == str(before), "challenge: draw_next keeps the pairs (no draw)")
+	_check(l.rule == Court.RULE_CHALLENGE and l.actors[2].id == four.team_a[1] and four.team_a[0] == YOU,
+		"challenge: lineup carries rule 1, partner is actor 2")
