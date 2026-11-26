@@ -1,0 +1,13 @@
+{
+	"version": 1,
+	"name": "Court 1 Cup",
+	"guest": {
+		"id": "nico",
+		"name": "Nico",
+		"look": "speedster",
+		"style": 1,
+		"level": 1,
+		"rating": 3.0,
+		"placeholder": true
+	}
+}
