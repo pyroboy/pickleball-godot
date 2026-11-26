@@ -2697,3 +2697,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the new regular_ratings.json (2.5 / 3.0 / 3.5 by level) and the LEVELS mode of tools/round_robin.sh do not touch the match; the ratings feed only open play's drawn sit-out scores. Budget: scoped tick 2.65 ms (budget 3, OK), worst tick mean 7.9 / p90 8.2 ms (over 6 ms, as on the base). The switch-on runs are the rrl_g4..6 round robin above (gameplay.ai_skill_per_player=true with per-actor level pins). Serial run under the team lock.
+
+## 2026-11-27 05:52 · s3w2_load · bench
+- Objective: compile check after merging Stage 3 wave 2
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: Pass, swarm/integration with s3-result, s3-you-screen and s3-regular-levels merged loads the match and plays 20 s with 0 script errors (all switches at their defaults); points, rally and serves match s3w1_load exactly. Compile check only: no pose_diff (the reference is a 60 s run). Stop here: one deterministic seed answers it.
