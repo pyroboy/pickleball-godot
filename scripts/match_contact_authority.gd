@@ -91,7 +91,17 @@ func setup(owner) -> void:
 	process_physics_priority = 200
 	for player in _players(): game.ball.add_collision_exception_with(player)
 	game.ball.set_authoritative_paddles(_paddles())
+	var settings: Node = game.get_node_or_null("/root/Settings")
+	_touch_stamp_fix = settings != null and bool(settings.call("get_value", "gameplay.touch_stamp_fix", false))
 	reset()
+
+## gameplay.touch_stamp_fix (Stage 3, default off), read once per match: a paddle touch that is
+## not a shot (the physical response below, no apply_contact_execution) also becomes the point
+## ending's last contact, so the point stamp names the player who touched the ball last.
+var _touch_stamp_fix := false
+func record_touch(player) -> void:
+	if not _touch_stamp_fix or game == null or game.point_ending == null: return
+	game.point_ending.record_contact(ActorIdentity.actor_id(player), ActorIdentity.team_id(player), 0.0, "TOUCH", game.ball.linear_velocity.length(), false)
 
 func reset() -> void:
 	_interval_reset_epoch += 1
@@ -809,6 +819,7 @@ func _resolve_hand_impl(evidence: Dictionary, full_delta: float) -> Dictionary:
 		var recorded: bool = ball.hit_by_actor(player)
 		var boundary: Dictionary = _contact_callback_boundary(callback_epoch, ball_epoch, recorded)
 		if not boundary.is_empty(): return boundary
+		if recorded and _touch_stamp_fix: record_touch(player)
 		player.set_meta("legal_net_followthrough_flight", ball.flight_id)
 		_anchor_stroke(ActorIdentity.actor_id(player))
 		if not player.is_ai and player.posture.human_contact != null: player.posture.human_contact.notify_physical_hand_contact(evidence)

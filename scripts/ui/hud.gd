@@ -45,6 +45,8 @@ const GUIDE := {
 	"hint_move_classic": "MOVE  ·  WASD / arrows  ·  Hold SPACE to prepare  ·  Q Spin  E Drop",
 	"hint_spin_keys_narrow": "WASD  Move    SPACE  Hit    Q  Spin    E  Drop",
 	"hint_spin_keys_wide": "WASD / arrows  Move    SPACE  Hit    Q  Spin    E  Drop    ESC  Pause",
+	# Stage 3: the tag by the score while the Rated court rules are in effect (game.rated_match).
+	"rated_tag": "RATED",
 }
 
 var score: Label
@@ -76,6 +78,9 @@ var _score_chrome: HudChrome
 var _guidance_chrome: HudChrome
 var _pill_chrome: HudChrome   # portrait corner score pill: team dots
 var _pill_label: Label        # "7-5-2" score-score-server
+var _rated_tag: Label         # Stage 3: "RATED" pill under the score board (set_rated_tag)
+var _rated_on := false
+const RATED_TAG_PX := 27      # canvas units; 14 pt on a 375 pt phone (the canvas stays 720 wide)
 var _board: DigitalScoreboard  # retro LED score board (replaces the pill / big score)
 const SHOW_STATUS_BOX := false   # portrait corner status box (archived; true brings it back)
 var _pill_text: = ""
@@ -422,6 +427,15 @@ func _build_labels() -> void :
 		label.add_theme_color_override("font_shadow_color", PixelDraw.SHADOW)
 		label.add_theme_constant_override("shadow_offset_x", 0)
 		label.add_theme_constant_override("shadow_offset_y", 2)
+	_rated_tag = _label(GUIDE.rated_tag, RATED_TAG_PX, UiTheme.GOLD, true)
+	_rated_tag.name = "RatedTag"
+	_rated_tag.add_theme_font_override("font", UiTheme.pixel_font())
+	UiTheme.crisp(_rated_tag)
+	_rated_tag.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	_rated_tag.add_theme_color_override("font_shadow_color", PixelDraw.SHADOW)
+	_rated_tag.add_theme_constant_override("shadow_offset_x", 0)
+	_rated_tag.add_theme_constant_override("shadow_offset_y", 2)
+	_rated_tag.hide()
 	fault.hide()
 	out_text.hide()
 	zone.hide()
@@ -1032,6 +1046,7 @@ func set_gameplay_elements_visible(p_visible: bool) -> void :
 	_locked_spin_label.visible = p_visible and _spin_locked
 	for widget in [_score_panel, _status_panel, score, state, difficulty, _toolbar, _match_label, _blue_label, _red_label, _serve_label, _controls_hint, _charge_label, _charge_bar, hittable_dot]:
 		widget.visible = p_visible
+	_rated_tag.visible = p_visible and _rated_on
 	if _portrait:
 		_status_panel.hide()
 		difficulty.hide()
@@ -1063,6 +1078,14 @@ func _apply_score_surface() -> void :
 	for widget in [_match_label, _blue_label, _red_label]:
 		widget.visible = _gameplay_visible and not _portrait
 	if is_instance_valid(_serve_ball) and _portrait: _serve_ball.hide()
+
+## Stage 3: the gold RATED pill by the score (the word carries the meaning, not the colour).
+## Hidden by default; game.gd sets it from rated_match when a lineup is put on court.
+func set_rated_tag(on: bool) -> void:
+	_rated_on = on
+	if not is_instance_valid(_rated_tag): return
+	_rated_tag.visible = on and _gameplay_visible
+	_fit_pill(_rated_tag)
 
 func _place(control: Control, rect: Rect2) -> void :
 	control.set_anchors_preset(Control.PRESET_TOP_LEFT)
@@ -1126,6 +1149,7 @@ func _layout_desktop() -> void :
 	var compact: = width < 900.0
 	var score_width: = 300.0 if compact else 328.0
 	_place(_score_panel, Rect2(margin, margin, score_width, 142))
+	_place_rated_tag(1.0, Rect2(margin + score_width + 12, margin, 220, 60))
 	_place(_match_label, Rect2(margin + 18, margin + 12, score_width - 36, 20))
 	_place(_blue_label, Rect2(margin + 22, margin + 38, 138, 22))
 	_place(_red_label, Rect2(margin + score_width - 160, margin + 38, 138, 22))
@@ -1411,6 +1435,9 @@ func _layout_portrait(viewport_size: Vector2) -> void :
 	var gap_y: float = 6 * s
 	var right_w: float = 220 * s
 	_set_pill_region(_serve_label, Rect2(x, row_y, w - right_w - 12 * s, line_h))
+	# RATED under the serve line, left column: clear of the board, the toolbar, the shot /
+	# speed pills on the right and the controls at the bottom.
+	_place_rated_tag(s, Rect2(x, row_y + line_h + gap_y, w - right_w - 12 * s, line_h * 2.0))
 	shot_type.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_set_pill_region(shot_type, Rect2(x + w - right_w, row_y, right_w, line_h))
 	_set_pill_region(speed, Rect2(x + w - right_w, row_y + line_h + gap_y, right_w, line_h))
@@ -1435,6 +1462,11 @@ func _layout_portrait(viewport_size: Vector2) -> void :
 	guide_close.add_theme_font_size_override("font_size", roundi(26 * s))
 	set_aim_state(_aim_mode)
 	set_charge(_charge_bar.value, _charging)
+
+func _place_rated_tag(s: float, region: Rect2) -> void:
+	_rated_tag.add_theme_stylebox_override("normal", PixelStyle.label_pill(s))
+	_rated_tag.add_theme_font_size_override("font_size", maxi(RATED_TAG_PX, UiTheme.pixel_size(RATED_TAG_PX * s)))
+	_set_pill_region(_rated_tag, region)
 
 func _active_exchange_practice():
 	var game = get_parent()

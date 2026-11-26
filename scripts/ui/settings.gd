@@ -74,12 +74,18 @@ const DEFAULTS: Dictionary = {
 	"video.motion_smear": 1.0,   # motion blur strength, 0 = off: the stretched ball (fx/ball_trail.gd) and the smear behind fast limbs (pixel_card.gdshader)
 	"gameplay.stamina_bars": false,   # bars and numbers over the players; off = only the sweat shows
 	"gameplay.serve_kitchen_line_short": false,   # on = a serve on the kitchen line is short (rules); off = today's behaviour
-	"beta_debug.reach_rings": false, 
+	# Stage 3 (docs/GAME_INTERFACE_UPDATE.md). Bench-only per-actor pins gameplay.ai_level_0..3 are
+	# deliberately not here: game.gd reads them through RuntimePolicy.setting_override only.
+	"gameplay.ai_skill_per_player": false,   # the switch: each AI plays its own level, split from your timing help; off = one difficulty for everything (today)
+	"gameplay.assist_level": 0,     # your timing help: 0 follow AI difficulty (today), 1 Wide (today's Easy), 2 Normal (Medium), 3 Tight (Hard); read only with the switch on
+	"gameplay.touch_stamp_fix": false,   # on = a paddle touch that is not a shot also names the toucher in the point stamp; off = today
+	"interface.court_home": false,  # on = the open play court board is the home screen (read by the home screen); off = today's menu
+	"beta_debug.reach_rings": false,
 	"beta_debug.preparation_blocks": false, 
 }
 
 ## Choice settings stored as an index: anything that is not an int in 0..count-1 reads as 0.
-const INT_CHOICES: Dictionary = {"gameplay.aim_speed": 3, "gameplay.match_format": 3}
+const INT_CHOICES: Dictionary = {"gameplay.aim_speed": 3, "gameplay.match_format": 3, "gameplay.assist_level": 4}
 const MOBILE_DEFAULTS: = {"video.shadow_quality": 0, "video.particle_density": 1, "video.shake": 0.5, "video.fps_mode": 1}
 const FOCUS_VISUAL_KEYS: Array[String] = ["video.focus_dim", "video.focus_blur", "video.focus_preview", "video.focus_arc_style"]
 
@@ -304,6 +310,7 @@ func get_value(key: String, fallback: Variant = null) -> Variant:
 	var section: String = parts[0]
 	var _name: String = parts[1]
 	var default_v: Variant = fallback
+	if _session_overrides.has(key): return _sanitize_focus_value(key, _session_overrides[key])
 	if section == "gameplay" and _pinned():
 		var pinned: Variant = RuntimePolicy.setting_override(key)
 		if INT_CHOICES.has(key): return _int_choice(key, pinned if pinned != null else DEFAULTS[key])
@@ -327,8 +334,35 @@ func set_value(key: String, value: Variant) -> void :
 	if parts[0] == "perf" and typeof(value) == TYPE_BOOL:
 		PerfToggles.set_toggle(parts[1], value)
 		_apply_perf_engine()
-	settings_changed.emit(key, value)
+	# The saved value changes, but an override (the Rated court) still wins until it is cleared.
+	settings_changed.emit(key, get_value(key) if _session_overrides.has(key) else value)
 	_queue_save()
+
+## Session overrides (Stage 3, the Rated court: scripts/open_play/court_mode.gd): a value that
+## wins over the saved one, the pins and the defaults until cleared. Never written to
+## settings.cfg (it lives in memory only, and the app's next launch starts without it).
+## Setting or clearing one emits settings_changed(key, the value now in effect).
+var _session_overrides: Dictionary = {}
+
+func set_session_override(key: String, value: Variant) -> void:
+	if _session_overrides.has(key) and typeof(_session_overrides[key]) == typeof(value) and _session_overrides[key] == value: return
+	_session_overrides[key] = value
+	settings_changed.emit(key, get_value(key))
+
+func clear_session_override(key: String) -> void:
+	if not _session_overrides.has(key): return
+	_session_overrides.erase(key)
+	settings_changed.emit(key, get_value(key))
+
+func clear_session_overrides() -> void:
+	for key in _session_overrides.keys(): clear_session_override(key)
+
+## The override for key, or null when it has none.
+func session_override(key: String) -> Variant:
+	return _session_overrides.get(key, null)
+
+func has_session_override(key: String) -> bool:
+	return _session_overrides.has(key)
 
 func reset_focus_visuals() -> void:
 	# Reset only these visual preferences; keep gameplay and custom pose data intact.
