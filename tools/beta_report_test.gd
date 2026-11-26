@@ -1,6 +1,7 @@
 extends SceneTree
 ## Send report check: builds reports from fixture files (perf logs, a godot.log with repeated
-## errors, 5 rallies with different modified times, play log, profile) and reads them back with
+## errors, 5 rallies with different modified times, play log, profile.cfg, profile.json with its
+## .bak and .bad copies, and a leftover .tmp that stays out) and reads them back with
 ## ZIPReader; then lays the screen out at 720x1280 and 375x667 and drives MAKE REPORT and Back.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/beta_report_test.gd -- --mobile-runtime
 ## Live (windowed, writes to the real user dir, for the Mac check):
@@ -98,12 +99,17 @@ func _report_checks() -> void:
 		_touch(FIXTURE + "rallies/" + names[i], stamps[i])
 	_write(FIXTURE + "play_log.jsonl", "{\"v\":1,\"mode\":\"doubles\"}\n")
 	_write(FIXTURE + "profile.cfg", "[founder]\nfirst_build=31\n")
+	_write(FIXTURE + "profile.json", "{\"format\":\"pixel-pickleball-save\"}")
+	_write(FIXTURE + "profile.json.bak", "{\"format\":\"pixel-pickleball-save\"}")
+	_write(FIXTURE + "profile.json.bad", "{trunc")
+	_write(FIXTURE + "profile.json.tmp", "left over")
 
 	var r := BetaReport.build_report()
 	_check(r.ok, "fixture report builds (%s)" % r.error)
 	_check(String(r.path).begins_with(FIXTURE + "reports/report-") and String(r.path).ends_with(".zip"), "report path %s" % r.path)
 	_check(int(r.bytes) > 0 and int(r.bytes) == FileAccess.get_file_as_bytes(r.path).size(), "bytes match the file (%d)" % r.bytes)
 	var expected := ["device.txt", "errors.txt", "perf.1.jsonl", "perf.jsonl", "play_log.jsonl", "profile.cfg",
+		"profile.json", "profile.json.bad", "profile.json.bak",
 		"rallies/1.rally", "rallies/2.rally", "rallies/3.rally"]
 	var entries := _zip_entries(r.path)
 	_check(entries == expected, "exactly the expected entries %s" % [entries])

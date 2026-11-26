@@ -1,12 +1,13 @@
 extends SceneTree
 ## Player profile, play log and play-log recorder checks. Works only in user://s1_tests/profile/
-## (never the real user://profile.cfg or play_log.jsonl) and deletes that folder at the end.
+## (never the real user://profile.json, profile.cfg or play_log.jsonl) and deletes that folder at the end.
 ## Run: godot --headless --path . -s tools/player_profile_tests.gd
 
 const PlayerProfile = preload("res://scripts/player_profile.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
 const Recorder = preload("res://scripts/play_log_recorder.gd")
+const SaveStore = preload("res://scripts/save/save_store.gd")
 const TEST_ROOT := "user://s1_tests/profile/"
 
 var _fails := 0
@@ -73,24 +74,29 @@ func _reset_session() -> void:
 func _clear_log() -> void:
 	if FileAccess.file_exists(PlayerProfile.play_log_path()): DirAccess.remove_absolute(PlayerProfile.play_log_path())
 
+func _saved() -> Dictionary:
+	return SaveStore.read(PlayerProfile.profile_json_path(), PlayerProfile.FORMAT_VERSION)
+
 func _founder_tests() -> void:
-	_check(PlayerProfile.profile_path() == TEST_ROOT + "profile.cfg" and PlayerProfile.play_log_path() == TEST_ROOT + "play_log.jsonl", "paths sit under the test root")
+	_check(PlayerProfile.profile_json_path() == TEST_ROOT + "profile.json" and PlayerProfile.play_log_path() == TEST_ROOT + "play_log.jsonl", "paths sit under the test root")
 	_reset_session()
 	PlayerProfile.start_session()
-	var cfg := ConfigFile.new()
-	_check(cfg.load(PlayerProfile.profile_path()) == OK, "profile.cfg written by start_session")
-	var first: int = int(cfg.get_value("founder", "first_played", -1))
-	_check(first > 0 and int(cfg.get_value("founder", "first_build", -1)) == BuildInfo.BUILD, "founder record: first_played and first_build")
-	_check(int(cfg.get_value("meta", "format", -1)) == PlayerProfile.FORMAT_VERSION, "format number in profile.cfg")
+	var r := _saved()
+	_check(r.ok and r.source == "main" and r.problem == "", "profile.json written by start_session")
+	var first: Variant = r.data.founder.get("first_played", -1)
+	_check(first is int and first > 0 and r.data.founder.get("first_build", -1) is int and int(r.data.founder.first_build) == BuildInfo.BUILD, "founder record: first_played and first_build (ints)")
+	_check(int(r.version) == PlayerProfile.FORMAT_VERSION and int(r.envelope.build) == BuildInfo.BUILD, "format number and build in profile.json")
+	_check(not FileAccess.file_exists(PlayerProfile.profile_path()), "no profile.cfg written")
 	PlayerProfile.start_session()   # same process: no second session line
 	_check(PlayerProfile.read_play_log().size() == 1, "start_session is idempotent per process")
-	# A later process (flag reset) with a different stored value: never overwritten.
-	cfg.set_value("founder", "first_played", 12345)
-	cfg.save(PlayerProfile.profile_path())
+	# A later process (flag reset, cache gone) with a different stored value: never overwritten.
+	var data: Dictionary = r.data
+	data.founder.first_played = 12345
+	SaveStore.write(PlayerProfile.profile_json_path(), data, PlayerProfile.FORMAT_VERSION)
+	PlayerProfile.drop_cache()
 	_reset_session()
 	PlayerProfile.start_session()
-	cfg = ConfigFile.new(); cfg.load(PlayerProfile.profile_path())
-	_check(int(cfg.get_value("founder", "first_played", -1)) == 12345, "founder record kept on a second start_session")
+	_check(int(_saved().data.founder.get("first_played", -1)) == 12345 and int(PlayerProfile.get_founder().get("first_played", -1)) == 12345, "founder record kept on a second start_session")
 	var log: Array = PlayerProfile.read_play_log()
 	_check(log.size() == 2 and str(log[1].get("event")) == "session", "a new session appends one session line")
 
@@ -102,8 +108,11 @@ func _heard_from_tests() -> void:
 	_check(last.get("event") == "heard_from" and last.get("answer") == "club", "heard_from logged")
 	PlayerProfile.set_value("lesson_done", true)
 	_check(PlayerProfile.get_value("lesson_done", false) == true and PlayerProfile.get_value("missing", 7) == 7, "get_value / set_value with fallback")
-	var cfg := ConfigFile.new(); cfg.load(PlayerProfile.profile_path())
-	_check(int(cfg.get_value("meta", "format", -1)) == PlayerProfile.FORMAT_VERSION and int(cfg.get_value("founder", "first_played", -1)) == 12345, "set_value keeps format and founder record")
+	PlayerProfile.drop_cache()
+	_check(PlayerProfile.get_value("lesson_done", false) == true and PlayerProfile.get_value("heard_from") == "club", "values survive a reload from profile.json")
+	var r := _saved()
+	_check(int(r.version) == PlayerProfile.FORMAT_VERSION and int(r.data.founder.get("first_played", -1)) == 12345, "set_value keeps format and founder record")
+	_check(FileAccess.file_exists(PlayerProfile.profile_json_path() + ".bak"), "a save keeps the previous copy as profile.json.bak")
 
 func _play_log_tests() -> void:
 	_clear_log()
@@ -115,7 +124,7 @@ func _play_log_tests() -> void:
 	_check(log.size() == 2 and int(log[0].n) == 1 and int(log[1].n) == 2, "append/read play log skips bad lines")
 	var all_ok := true
 	for e in log:
-		all_ok = all_ok and int(e.get("v", -1)) == PlayerProfile.FORMAT_VERSION and int(e.get("build", -1)) == BuildInfo.BUILD and int(e.get("unix", 0)) > 0 and str(e.get("date", "")).contains("T")
+		all_ok = all_ok and int(e.get("v", -1)) == PlayerProfile.PLAY_LOG_VERSION and int(e.get("build", -1)) == BuildInfo.BUILD and int(e.get("unix", 0)) > 0 and str(e.get("date", "")).contains("T")
 	_check(all_ok, "every log line has v, build, unix and date")
 
 func _build_info_tests() -> void:
@@ -265,7 +274,7 @@ func _recorder_tests() -> void:
 	g.free()
 	RuntimePolicy.autoplay = was
 	_check(not FileAccess.file_exists(PlayerProfile.play_log_path()), "autoplay writes no play log")
-	_check(PlayerProfile.get_value("lesson_done") == true and PlayerProfile.get_value("heard_from") == "club", "autoplay leaves profile.cfg alone")
+	_check(PlayerProfile.get_value("lesson_done") == true and PlayerProfile.get_value("heard_from") == "club", "autoplay leaves profile.json alone")
 	# A tool script never writes the real user:// files (checked without touching them).
 	PlayerProfile.root = "user://"
 	_check(not PlayerProfile._writes_allowed(), "tool scripts never write the real user:// profile or log")

@@ -2649,3 +2649,16 @@ Fill in each Verdict after reading the result.
   - points won 0 lost 9, mean 7.22 shots per rally, endings {'UNCOVERED': 4, 'UNFORCED_ERROR': 3, 'WINNER': 2}
   - aim focus engaged 5, 1.43 s real time in aim slow motion
 - Verdict: Keep behind its switch (default off). 9 points, team 0 won 0; every UNFORCED_ERROR stamp (3: actors 2, 0, 0) now names a player of the team that lost the point; 0 stamps blame the winner (2 of 10 with the switch off). By index 5 of 9 stamps name a different actor (points 3, 5, 7, 8, 9), but the runs diverge from the third rally on: record_contact also counts the touch as a shot and in power_streak / recent_power, which the AI tactics read, so rallies differ (mean 7.2 vs 4.7 shots). That is a gameplay change and why it stays behind gameplay.touch_stamp_fix. Seat 19.6 ms/s, worst frame 5.82 ms (scripted seat; not a cost of the fix: one call per touch). 0 script errors.
+## 2026-11-27 05:11 · s3saving_off · bench
+- Objective: s3-saving: profile store moved to profile.json; does the match still load and play identically (expect IDENTICAL vs swarm base)?
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, the match loads and plays as the base with the new save store (no gameplay switch in this package). pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.64 ms (budget 3, OK; base 2.66), worst tick mean 7.2 / p90 8.7 ms (over 6 ms, as on the base). Serial run under the team lock. Under --autoplay PlayerProfile writes nothing, so profile.json is never touched by the bench.
+
+## 2026-11-27 05:20 · s3savingfix_off · bench
+- Objective: s3-saving review fix (profile.cfg fallback, migration writes backup): does the match still play identically to the swarm base?
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, the review fix (profile.cfg fallback when both profile.json copies are bad, migration writes the backup) leaves the match as the base. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.67 ms (budget 3, OK; base 2.66), worst tick mean 8.2 / p90 9.0 ms (over 6 ms, as on the base). Serial run under the team lock. Under --autoplay PlayerProfile writes nothing.
