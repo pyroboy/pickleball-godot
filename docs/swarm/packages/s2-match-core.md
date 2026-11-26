@@ -75,7 +75,7 @@ scripts/court_callouts.gd and scripts/ui/digital_scoreboard.gd (they read `score
 | Smoke `--headless --quit-after 600` | exactly the baseline line `ERROR: 2 resources still in use at exit` |
 | `-s tools/match_format_tests.gd` (with `--fixed-fps 60 ... -- --mobile-runtime`) | 83/83 pass, exit 0, 0 script errors. Real matches through `rally_scorer._emit` -> `_on_rally_ended`: singles fmt 1 7-0 (17 rallies), singles fmt 2 7-3 (10), doubles fmt 1 7-0 (19), doubles fmt 2 7-3 (10), doubles fmt -1 11-0 (11, 7-0 did not end it); `match_finished` once each, score = the rules replayed on the real winners |
 | `--fixed-fps 60 -s tools/lineup_swap_test.gd -- --mobile-runtime` | 69/69 pass, exit 0, 0 script errors (numbers under Check 2) |
-| `-s tools/player_profile_tests.gd` | 42/42 pass |
+| `-s tools/player_profile_tests.gd` | 39/39 pass (36 before, plus 3 new: format eleven, format read at the first serve, open_play entry) |
 | `-s tools/rule_tests.gd` | 22 checks, 0 failed |
 | `-s tools/fault_tests.gd` | 62 checks, 0 failed, 1 known gap (as before) |
 | `-s tools/flight_tests.gd` | pass, 0 fails |
