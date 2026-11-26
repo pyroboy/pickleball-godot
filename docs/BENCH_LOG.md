@@ -2456,3 +2456,78 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: pass. swarm/integration with s2-settings-probe, s2-real-speed, s2-match-core and s2-open-play-model merged loads the match with 0 script errors; a compile check only, no gameplay conclusion from a 20 s run.
+
+## 2026-11-27 03:55 · s2partner_0 · bench
+- Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 0 All-Rounder) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3)
+- Seeds: 1 × 120 s · wall 21 s
+- Data:
+  - Points 3 (body_hit 1, ball_in_net 1, wrong_receiver 1) | rally 21.2s, between 9.6s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Flag (harness), no tuning. tools/partner_report.py: partner (All-Rounder) took 10% of team 0's rally shots (4/40) FAIL; neither went 0 of 42 balls PASS; partner missed 0 of 5 balls meant for it vs opponents 0 of 40 PASS; both went 9 of 42 (21/100); middle hole median 0.92 m, p90 1.38 (team 1 0.87 / 1.29); team 0 won 0 of 3, 20.0 contacts a point; 0 script errors. The share FAIL is the stand-in, not the partner: --bench-human plays every ball itself (team_coordination_bridge.gd advise), so the partner only gets what actor 0 cannot reach. Counts are small (3 points).
+
+## 2026-11-27 03:57 · s2partner_1 · bench
+- Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 1) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3)
+- Seeds: 1 × 120 s · wall 19 s
+- Data:
+  - Points 5 (double_bounce 3, body_hit 1, ball_in_net 1) | rally 12.8s, between 9.4s, serve wait 0.8s | serves 6, faulted at the hit 0
+- Verdict: Flag (harness), no tuning. Partner (Power Attacker) share 8% (2/25) FAIL; neither went 0 of 26 PASS; partner missed 0 of 3 vs opponents 2 of 30 (6.7/100) PASS; both went 5 of 26 (19/100); middle hole median 1.08 m, p90 1.36 (team 1 0.90 / 1.22); team 0 won 4 of 5, 11.0 contacts a point; 0 script errors. Share FAIL from the stand-in playing every ball (as s2partner_0).
+
+## 2026-11-27 03:58 · s2partner_4 · bench
+- Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 4) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3)
+- Seeds: 1 × 120 s · wall 20 s
+- Data:
+  - Points 3 (double_bounce 2, ball_in_net 1) | rally 16.2s, between 10.2s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Flag Lob Tactician to watch, no tuning. Partner share 29% (10/35) FAIL (highest of the five); neither went 0 of 39 PASS; partner missed 1 of 17 balls meant for it (5.9/100) vs opponents 0 of 37 FAIL (one event: any single miss fails against an opponent rate of 0); both went 18 of 39 (46/100, about twice the other styles); middle hole median 0.64 m, p90 1.08 (team 1 0.90 / 1.21); team 0 won 1 of 3, 14.3 contacts a point; 0 script errors. Differs from styles 0/1 beyond noise (share 29 vs 8-10% on ~35 shots), so styles 2 and 3 were run too.
+
+## 2026-11-27 03:58 · s2partner_2 · bench
+- Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 2) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3). Run because styles 0/1/4 differed beyond noise (share 10/8/29%)
+- Seeds: 1 × 120 s · wall 20 s
+- Data:
+  - Points 4 (ball_in_net 2, kitchen_volley 1, wrong_receiver 1) | rally 18.7s, between 9.2s, serve wait 0.8s | serves 5, faulted at the hit 0
+- Verdict: Flag (harness), no tuning. Partner (Patient Dinker) share 16% (5/32) FAIL; neither went 0 of 34 PASS; partner missed 0 of 6 vs opponents 0 of 34 PASS; both went 8 of 34 (24/100); middle hole median 0.81 m, p90 1.41 (team 1 1.00 / 1.23); team 0 won 1 of 4, 16.8 contacts a point; 0 script errors. One wrong-receiver fault: the stand-in returned a serve meant for the partner.
+
+## 2026-11-27 03:58 · s2partner_3 · bench
+- Objective: Stage 2 check 1, partner quality: does the AI partner (actor 2, style 3) share the court well with a human seat (actor 0 as --bench-human)? PASS if partner takes 35-65% of team 0 shots, neither-went <= 5 per 100, partner miss rate <= 1.5x opponents'; a FAIL flags the style before the court board can become home (Stage 3). Run because styles 0/1/4 differed beyond noise (share 10/8/29%)
+- Seeds: 1 × 120 s · wall 21 s
+- Data:
+  - Points 1 (ball_in_net 1) | rally 67.1s, between 9.6s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: Flag (harness), no tuning. Partner (Counterpuncher) share 10% (5/49) FAIL; neither went 0 of 50 PASS; partner missed 0 of 8 vs opponents 0 of 50 PASS; both went 10 of 50 (20/100); middle hole median 0.81 m, p90 1.32 (team 1 1.03 / 1.26); one 63-contact point only (team 0 lost it); 0 script errors. Same picture as styles 0/1/2; only Lob Tactician stands apart.
+
+## 2026-11-27 03:59 · s2partner_probe · human_seat
+- Objective: Stage 2 check 1, partner quality with real input: does the AI partner (actor 2, All-Rounder) share the court with the scripted human seat (probe, aimed)? same marks as the --bench-human runs (share 35-65%, neither-went <= 5/100, partner miss <= 1.5x opponents)
+- Seeds: 1 × 180 s · wall 28 s
+- Data:
+  - human seat: sets none, styles 0,1,0,2, difficulty 0, aim 1
+  - serves 1, hits 5, misses 1, errors 0, faults 0
+  - points won 0 lost 8, mean 4.88 shots per rally, endings {'UNCOVERED': 3, 'WINNER': 1, 'UNFORCED_ERROR': 3, 'RULE_FAULT': 1}
+  - aim focus engaged 4, 1.17 s real time in aim slow motion
+- Verdict: Flag (harness), no tuning. Real input, partner All-Rounder: partner share 83% (24/29) FAIL on the high side; neither went at most 1 of 35 (2.9/100, upper bound: no ai_miss notes in probe runs) PASS; partner missed 0 of 26 balls meant for it vs opponents 0 of 32 PASS; both went 0; middle hole median 0.84 m, p90 1.30 (team 1 0.97 / 1.28); team 0 won 0 of 8, 4.9 contacts a point; 0 script errors. The probe sends no movement input, so the partner covers nearly all balls: neither harness models a person's share of the court, the share mark needs people. 3 lost balls had no claim note (no reachable offer: winners). Seat cost 20.4 ms/s of rally, worst frame 5.46 ms.
+
+## 2026-11-27 04:00 · s2rs_0 · human_seat
+- Objective: Stage 2 Real speed, scripted human seat: is the game playable at aim speed 0 (0 Casual, 1 Real speed, 2 Short window 0.3 s)? compare human hits, misses, faults, points won across 0/1/2; if Real speed loses more than about a third of Casual's human hits, the 0.3 s window is the recommended setting for testers' Rated trial
+- Seeds: 1 × 180 s · wall 28 s
+- Data:
+  - human seat: sets gameplay.aim_speed=0, styles 0,1,0,2, difficulty 0, aim 1
+  - serves 1, hits 5, misses 1, errors 0, faults 0
+  - points won 0 lost 11, mean 4.0 shots per rally, endings {'UNCOVERED': 3, 'UNFORCED_ERROR': 6, 'WINNER': 2}
+  - aim focus engaged 4, 2.53 s real time in aim slow motion
+- Verdict: Valid base: aim focus engaged 4 times (2.53 s real time in slow motion), so the comparison stands. Casual: human hits 5, misses 1, errors 0, faults 0; won 0 lost 11; 4.00 contacts a point. 6 of the 11 points were lost on a net/out ball after an untracked team-0 paddle touch (physical contact in match_contact_authority.gd, no launch: point_ending blames the opponent, the probe counts neither a hit nor an error). Seat 17.7 ms/s of rally, worst 4.51 ms. 0 script errors.
+
+## 2026-11-27 04:01 · s2rs_1 · human_seat
+- Objective: Stage 2 Real speed, scripted human seat: is the game playable at aim speed 1 (0 Casual, 1 Real speed, 2 Short window 0.3 s)? compare human hits, misses, faults, points won across 0/1/2; if Real speed loses more than about a third of Casual's human hits, the 0.3 s window is the recommended setting for testers' Rated trial
+- Seeds: 1 × 180 s · wall 28 s
+- Data:
+  - human seat: sets gameplay.aim_speed=1, styles 0,1,0,2, difficulty 0, aim 1
+  - serves 1, hits 8, misses 3, errors 0, faults 0
+  - points won 1 lost 10, mean 4.36 shots per rally, endings {'UNCOVERED': 4, 'WINNER': 3, 'UNFORCED_ERROR': 3, 'FORCED_ERROR': 1}
+  - aim focus engaged 0, 0.0 s real time in aim slow motion
+- Verdict: Real speed holds for the scripted seat: human hits 8 (160% of Casual's 5), misses 3, errors 0, faults 0; won 1 lost 10; 4.36 contacts a point; aim focus 0 engagements, 0.00 s slow motion (the mode is live). Untracked touches 3. Real speed does not lose a third of Casual's hits, so by the plan's rule the 0.3 s window is not needed for the scripted seat; the probe releases on a script, so this shows the mechanics work at full speed, not how hard it is for a person (testers). Seat 20.3 ms/s, worst 4.15 ms. 0 script errors. One seed: counts are small, but no second seed could flip 8 vs 5 below two thirds.
+
+## 2026-11-27 04:01 · s2rs_2 · human_seat
+- Objective: Stage 2 Real speed, scripted human seat: is the game playable at aim speed 2 (0 Casual, 1 Real speed, 2 Short window 0.3 s)? compare human hits, misses, faults, points won across 0/1/2; if Real speed loses more than about a third of Casual's human hits, the 0.3 s window is the recommended setting for testers' Rated trial
+- Seeds: 1 × 180 s · wall 29 s
+- Data:
+  - human seat: sets gameplay.aim_speed=2, styles 0,1,0,2, difficulty 0, aim 1
+  - serves 2, hits 9, misses 0, errors 0, faults 0
+  - points won 2 lost 9, mean 4.36 shots per rally, endings {'UNCOVERED': 5, 'UNFORCED_ERROR': 2, 'WINNER': 2, 'FORCED_ERROR': 1, 'RULE_FAULT': 1}
+  - aim focus engaged 9, 2.47 s real time in aim slow motion
+- Verdict: Short window works: human hits 9 (180% of Casual), misses 0, errors 0, faults 0; won 2 lost 9; 4.36 contacts a point; aim focus engaged 9 times, 2.47 s slow motion (0.3 s windows). Untracked touches 2. Hits + untracked touches are 11 / 11 / 11 in the three modes: the modes move which touches become shots, not how many balls the seat meets. Seat 18.4 ms/s, worst 5.77 ms. 0 script errors.
