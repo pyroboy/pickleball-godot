@@ -12,14 +12,38 @@ extends Control
 ##   overlay_parent.add_child(you)
 ## Back (docked at the bottom) and `_on_close()` (PauseController back / swipe) both emit
 ## `closed`, call the optional meta "on_close" Callable, and free the screen.
+##
+## Stage 4 hub (no tab bar yet): two quiet entries under the rating badge open the Shot book and
+## the Locker as You's own child, one at a time; Back there returns to You, and `_on_close()`
+## (Back key, Escape through the owner) closes an open sub-screen first. Each entry carries a red
+## dot while something is new (rule 9), cleared when seen. The Shot book's detail actions come
+## out as `shot_action(kind, key, speed)`. Options (`setup(view, opts)` or `set_options(opts)`):
+##   {"locker_entry": true}   false hides the Locker entry (when the Locker tab exists)
+##   {"in_match": false}      true: the Shot book hides Watch / Trial / Practise
+## Badges (Badges.view of the saved progress) are marked seen once built while visible.
 
 signal closed
+## kind: "watch" (speed 1.0 or 0.25), "trial" or "practise" (speed 0.0); key: the Shot book key.
+signal shot_action(kind: String, key: String, speed: float)
 
 const UiTheme := preload("res://scripts/ui/game_ui_theme.gd")
 const CourtBoard := preload("res://scripts/ui/court_board.gd")
 const RatingBadge := preload("res://scripts/ui/rating_badge.gd")
 const Brand := preload("res://scripts/progress/rating_brand.gd")
 const Pupr := preload("res://scripts/progress/pupr.gd")
+const PlayerProfile := preload("res://scripts/player_profile.gd")
+const ProgressBook := preload("res://scripts/progress/progress_book.gd")
+const ProgressService := preload("res://scripts/progress/progress_service.gd")
+const Badges := preload("res://scripts/progress/badges.gd")
+const ShotBook := preload("res://scripts/progress/shot_book.gd")
+const Locker := preload("res://scripts/progress/locker.gd")
+const ShotBookScreen := preload("res://scripts/ui/shot_book_screen.gd")
+const LockerScreen := preload("res://scripts/ui/locker_screen.gd")
+const RedDot := preload("res://scripts/ui/red_dot.gd")
+
+const DEFAULT_OPTS := {"locker_entry": true, "in_match": false}
+## The badges a fresh profile is pointed at first (the easiest Bronze targets).
+const FIRST_TARGETS := ["regular", "winner", "rally_keeper"]
 
 ## Every word the screen shows, in one place (the rating's words come from rating_brand.gd).
 const WORDS := {
@@ -64,8 +88,14 @@ const WORDS := {
 		"NET": "Into the net",
 		"OUT": "Out",
 	},
+	"shot_book": "Shot book",
+	"locker": "Locker",
 	"badges": "BADGES",
-	"badges_empty": "Badges are coming in a later update. You will earn them for shots you master, rallies you hold and courts you win. They change how things look, never how you play.",
+	"badges_empty": "No badges yet. Your first targets:",
+	"first_target": "%s: %d %s for Bronze",
+	"badges_rest": "Still to earn",
+	"badge_new": "NEW",
+	"badges_looks": "%s.",
 	"boards": "FRIENDS AND WORLD",
 	"boards_empty": "Friends and World boards will rank players by %s. They need Game Center, which comes in a later update.",
 	"back": "Back",
@@ -83,6 +113,12 @@ const TREND_HEIGHT := 120.0
 const MISSES_SHOWN := 5
 
 var view: Dictionary = {}
+var opts: Dictionary = DEFAULT_OPTS.duplicate()
+## The open Shot book or Locker (one at a time), or null.
+var sub: Control = null
+var _shot_entry: Button
+var _locker_entry: Button
+var _badges_unseen := false
 var _backdrop: ColorRect
 var _column: VBoxContainer
 var _title: Label
@@ -95,8 +131,15 @@ var _fit_pending := false
 var _closing := false
 
 
-func setup(progress_view: Dictionary) -> void:
+func setup(progress_view: Dictionary, options := {}) -> void:
 	view = progress_view.duplicate(true)
+	set_options(options)
+
+
+## Hub options (DEFAULT_OPTS); unknown keys are kept and ignored. Rebuilds the body.
+func set_options(options: Dictionary) -> void:
+	opts = DEFAULT_OPTS.duplicate()
+	opts.merge(options, true)
 	_built_scale = -1.0
 	_queue_fit()
 
@@ -144,13 +187,18 @@ func _ready() -> void:
 	_back.pressed.connect(_on_close)
 	_dock.add_child(_back)
 	get_viewport().size_changed.connect(_queue_fit)
+	visibility_changed.connect(_mark_badges_seen)
 	_queue_fit()
 	_back.grab_focus()
 
 
-## Back from the dock or the PauseController (title overlay contract).
+## Back from the dock or the PauseController (title overlay contract). An open Shot book or
+## Locker closes first (the Shot book closes its detail first in turn).
 func _on_close() -> void:
 	if _closing: return
+	if is_instance_valid(sub):
+		sub._on_close()
+		return
 	_closing = true
 	closed.emit()
 	if has_meta("on_close"):
@@ -170,8 +218,175 @@ func _build(s: float) -> void:
 	_section("Timing", _timing_section())
 	_section("Records", _records_section())
 	_section("Misses", _misses_section())
-	_section("Badges", [CourtBoard.heading(WORDS.badges), _empty_card("BadgesEmpty", WORDS.badges_empty)])
+	_section("Badges", _badges_section())
 	_section("Boards", [CourtBoard.heading(WORDS.boards), _empty_card("BoardsEmpty", WORDS.boards_empty % Brand.NAME)])
+	_mark_badges_seen()
+
+
+# --- Hub: Shot book and Locker ----------------------------------------------------------------
+
+## The saved progress (raw, for the Shot book and Badges models), migrated; empty when none.
+static func saved_progress() -> Dictionary:
+	var p: Dictionary = PlayerProfile.get_progress()
+	return ProgressBook.empty() if p.is_empty() else ProgressBook.migrate(p)
+
+
+func level() -> int:
+	return maxi(1, int(view.get("level", 1)))
+
+
+## The two entries side by side (the Locker one only with opts.locker_entry).
+func _entries() -> HBoxContainer:
+	var row := HBoxContainer.new()
+	row.name = "Entries"
+	_shot_entry = _entry("ShotBookEntry", WORDS.shot_book, open_shot_book)
+	row.add_child(_shot_entry)
+	_locker_entry = null
+	if bool(opts.get("locker_entry", true)):
+		_locker_entry = _entry("LockerEntry", WORDS.locker, open_locker)
+		row.add_child(_locker_entry)
+	return row
+
+
+func _entry(node_name: String, caption: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.name = node_name
+	b.text = caption
+	b.add_theme_font_override("font", UiTheme.pixel_font())
+	b.set_meta("height", BUTTON_HEIGHT)
+	b.set_meta("font_px", QUIET_FONT_PX)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.make_quiet(b, UiTheme.BLUE)
+	b.pressed.connect(action)
+	return b
+
+
+## Red dots on the entries: new shots (seen.shots) and new looks (Locker.new_looks).
+func refresh_dots() -> void:
+	if not is_inside_tree(): return
+	if is_instance_valid(_shot_entry):
+		_dot(_shot_entry, ProgressService.new_items("shots").size())
+	if is_instance_valid(_locker_entry):
+		_dot(_locker_entry, Locker.new_looks(level()).size())
+
+
+## The dot sizes its own text (CourtBoard.apply_sizes skips "own_sizes").
+static func _dot(entry: Button, n: int) -> void:
+	var dot: Control = RedDot.attach(entry, n)
+	if dot != null: dot.set_meta("own_sizes", true)
+
+
+func open_shot_book() -> void:
+	if is_instance_valid(sub) or _closing: return
+	var book: Control = ShotBookScreen.new()
+	book.name = "ShotBook"
+	book.setup(ShotBook.view(saved_progress()), {"in_match": bool(opts.get("in_match", false))})
+	book.detail_opened.connect(_on_detail_opened)
+	book.watch_requested.connect(func(k: String, speed: float) -> void: shot_action.emit("watch", k, speed))
+	book.trial_requested.connect(func(k: String) -> void: shot_action.emit("trial", k, 0.0))
+	book.practise_requested.connect(func(k: String) -> void: shot_action.emit("practise", k, 0.0))
+	_open_sub(book)
+
+
+func open_locker() -> void:
+	if is_instance_valid(sub) or _closing or not bool(opts.get("locker_entry", true)): return
+	var locker: Control = LockerScreen.new()
+	locker.name = "Locker"
+	locker.setup(level())
+	_open_sub(locker)
+
+
+func _open_sub(screen: Control) -> void:
+	screen.set_meta("on_close", _sub_closed)
+	sub = screen
+	add_child(screen)
+
+
+## Opening a shot's detail is seeing it: its NEW mark leaves the save and the dot follows.
+func _on_detail_opened(key: String) -> void:
+	ProgressService.mark_seen("shots", [key])
+	refresh_dots()
+
+
+func _sub_closed() -> void:
+	var was: Control = sub
+	sub = null
+	if _closing or not is_inside_tree(): return
+	refresh_dots()
+	if was != null and was.name == "Locker" and is_instance_valid(_locker_entry): _locker_entry.grab_focus()
+	elif is_instance_valid(_shot_entry): _shot_entry.grab_focus()
+
+
+# --- Badges -----------------------------------------------------------------------------------
+
+## Earned badges first as chips with the tier word (NEW while unseen), then the rest with their
+## next target; a fresh profile gets a designed empty state with its first targets.
+func _badges_section() -> Array:
+	var progress := saved_progress()
+	var rows: Array = Badges.view(progress)
+	var parts: Array = [CourtBoard.heading(WORDS.badges)]
+	var looks := _body_label(WORDS.badges_looks % Badges.WORDS.looks_only, UiTheme.MUTED)
+	looks.name = "BadgesLooks"
+	parts.append(looks)
+	var earned := rows.filter(func(r: Dictionary) -> bool: return int(r.tier) > 0)
+	if earned.is_empty():
+		parts.append(_first_targets_card())
+	for r in earned: parts.append(_badge_row(r, true))
+	_badges_unseen = not ProgressService.new_items("badges").is_empty()
+	var rest := rows.filter(func(r: Dictionary) -> bool: return int(r.tier) <= 0)
+	if not rest.is_empty():
+		var sub_head := _body_label(WORDS.badges_rest, UiTheme.MUTED)
+		sub_head.name = "BadgesRest"
+		parts.append(sub_head)
+	for r in rest: parts.append(_badge_row(r, false))
+	return parts
+
+
+func _first_targets_card() -> PanelContainer:
+	var lines: Array = []
+	for id in FIRST_TARGETS:
+		var b := Badges.find(id)
+		if b.is_empty(): continue
+		var line := _body_label(WORDS.first_target % [Badges.WORDS.names[id], int(b.targets[0]), Badges.WORDS.units[id]], UiTheme.INK)
+		line.set_meta("first_target", id)
+		lines.append(line)
+	return _empty_card("BadgesEmpty", WORDS.badges_empty, lines)
+
+
+## One badge: its name, NEW (gold word) while unseen and a tier chip when earned; under it the
+## next target ("8 of 10 games to Silver", "Gold: the top tier").
+func _badge_row(r: Dictionary, earned: bool) -> VBoxContainer:
+	var box := VBoxContainer.new()
+	box.name = "Badge_" + str(r.id)
+	box.set_meta("badge", str(r.id))
+	box.set_meta("earned", earned)
+	var line := HBoxContainer.new()
+	var name_l := _body_label(str(r.name), UiTheme.INK if earned else UiTheme.MUTED)
+	name_l.name = "Name"
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(name_l)
+	if earned:
+		var new_l := _body_label(WORDS.badge_new, UiTheme.GOLD)
+		new_l.name = "New"
+		new_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+		new_l.visible = bool(r.get("new", false))
+		line.add_child(new_l)
+		var chip := CourtBoard.chip(str(r.tier_word), ShotBookScreen.tier_colour(int(r.tier)), UiTheme.INK)
+		chip.name = "Tier"
+		line.add_child(chip)
+	box.add_child(line)
+	var next := _body_label(str(r.next_text), UiTheme.MUTED)
+	next.name = "Next"
+	box.add_child(next)
+	return box
+
+
+## Badges built while You shows are seen (rule 9): their marks leave the save once; the NEW
+## words stay on this build so the player sees what was new.
+func _mark_badges_seen() -> void:
+	if not _badges_unseen or not is_visible_in_tree(): return
+	_badges_unseen = false
+	ProgressService.mark_seen("badges")
 
 
 func _section(node_name: String, parts: Array) -> void:
@@ -183,7 +398,7 @@ func _section(node_name: String, parts: Array) -> void:
 
 
 func _rating_section(s: float) -> Array:
-	var parts: Array = [CourtBoard.heading(WORDS.rating), RatingBadge.make(view, s)]
+	var parts: Array = [CourtBoard.heading(WORDS.rating), RatingBadge.make(view, s), _entries()]
 	var unrated := bool(view.get("unrated", true))
 	var rated_games := int(view.get("rated_games", 0))
 	if unrated:
@@ -315,8 +530,9 @@ func _body_label(text: String, colour: Color) -> Label:
 	return CourtBoard.body_label(text, colour)
 
 
-## A designed empty state: a quiet framed card with one or two plain sentences (no count, no red).
-func _empty_card(node_name: String, text: String) -> PanelContainer:
+## A designed empty state: a quiet framed card with one or two plain sentences (no count, no red),
+## and optional extra lines under them (the badges' first targets).
+func _empty_card(node_name: String, text: String, lines: Array = []) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.name = node_name
 	card.set_meta("empty_state", true)
@@ -325,7 +541,14 @@ func _empty_card(node_name: String, text: String) -> PanelContainer:
 	style.border_color = UiTheme.BORDER
 	style.shadow_size = 0
 	card.add_theme_stylebox_override("panel", style)
-	card.add_child(_body_label(text, UiTheme.MUTED))
+	var first := _body_label(text, UiTheme.MUTED)
+	if lines.is_empty():
+		card.add_child(first)
+		return card
+	var box := VBoxContainer.new()
+	box.add_child(first)
+	for l in lines: box.add_child(l)
+	card.add_child(box)
 	return card
 
 
@@ -383,6 +606,11 @@ func _fit() -> void:
 			_apply(part, s)
 	_size_bars(_body, s)
 	CourtBoard.place_column(_column, get_viewport(), s)
+	# The dots place themselves against their entry's caption: once now, once the containers
+	# have sorted (a caption can move without the entry resizing).
+	refresh_dots()
+	if not get_tree().process_frame.is_connected(refresh_dots):
+		get_tree().process_frame.connect(refresh_dots, CONNECT_ONE_SHOT)
 
 
 static func _apply(node: Node, s: float) -> void:
