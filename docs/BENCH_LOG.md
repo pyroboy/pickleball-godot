@@ -2497,3 +2497,12 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the ratings file (all 3.0) does not touch play; it only feeds the drawn scores of open play games the player is not in. Budget: scoped tick 2.67 ms (budget 3, OK), worst tick mean 7.7 / p90 8.4 ms (over 6 ms, as on the base).
+
+## 2026-11-27 · rr_g1..rr_g6 refit · round_robin (re-analysis, no new run)
+- Objective: Do the regulars' styles differ in point share at one AI level enough to give them different placeholder ratings? If the spread is inside the noise, every regular keeps 3.0.
+- Seeds: none run; the six rr_g logs above refitted with the corrected tools/round_robin_fit.py · wall 16 s (fit)
+- Data:
+  - games [1, 2, 3, 4, 5, 6] · 25 rallies · k 0.490 · ridge 0.1 · fit mean 3.000 · fitted spread 2.94
+  - mara 2.00 (95% -2.16 to 2.06) · dex 2.84 (0.87 to 5.36) · lito 2.89 (1.70 to 5.42) · june 3.34 (1.53 to 6.57) · rafa 2.00 (-0.67 to 4.12) · pia 4.94 (3.11 to 7.23)
+  - intervals excluding 3.0: mara, pia · null test: spread >= 2.94 in 26% of 400 coin-flip round robins
+- Verdict: Correction to the rr_g4+rr_g5+rr_g6 entry: its "fit" column and "fitted spread 4.53" were artefacts of the old fit (shift to mean 3.0, then clamp, so the mean drifted to 3.615; the shut-out games 0-3 and 0-4 have no finite unpenalised optimum, so the intervals sat on the search bounds). The fit now maximises the likelihood with a weak ridge (prior sd 3.2) over {mean = 3.0, 2.0 <= r <= 8.0} jointly; checked against 40 000 random and local points on that set, none higher. Answer unchanged: the styles do not separate at Easy, every regular keeps 3.0. Two intervals (mara, pia) now exclude 3.0, but six 95% intervals on 25 rallies do that by chance in 18% of coin-flip round robins (60 simulated, 200 resamples each), and the fitted spread 2.94 is matched by coin flips 26% of the time (unpenalised likelihood ratio, p 0.12-0.20); rafa and pia share style 0 and still sit at the two ends (2.00 vs 4.94). The decision rule is now joint: an interval excludes 3.0 and the null test p < 0.05.

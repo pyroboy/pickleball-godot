@@ -12,12 +12,14 @@ Data: logs/bench_rr_g<N>.perf.jsonl, one per game, "point_ending" notes; "winner
 scoring only scores on serve, so rallies give about twice the data and measure the same play).
 
 Model: per rally, p(team A wins) = 1 / (1 + exp(-k (meanA - meanB))), mean = team mean rating,
-k = ln(0.62 / 0.38) so a 1.0 gap is 62% of rallies. Maximum likelihood (projected Newton steps,
-clamped 2.0-8.0), mean centred at 3.0, rounded to 0.1. A bootstrap over rallies (resampled with
-replacement, refitted within 3.0 +- WIDE, not the clamp) gives a 95% half-width per regular; a
-half-width of WIDE means the data cannot place that regular at all. If every regular's 95% interval holds
-3.0 the styles do not separate and every rating is written as 3.0.
-"""
+k = ln(0.62 / 0.38) so a 1.0 gap is 62% of rallies. Maximum likelihood with a weak ridge toward 3.0
+(RIDGE; plain maximum likelihood has no finite optimum when a game is a shut-out), maximised over
+{mean = 3.0, 2.0 <= r <= 8.0} jointly (projected gradient ascent onto that set), rounded to 0.1.
+A bootstrap over rallies (resampled with replacement, refitted within 3.0 +- WIDE, not the clamp)
+gives a 95% half-width per regular. The styles separate only if an interval excludes 3.0 AND the
+fitted spread is rarer than 5% in NULL_SIMS coin-flip round robins on the same schedule (six
+intervals on a few dozen rallies exclude 3.0 by chance too often to decide alone); otherwise every
+rating is written as 3.0. """
 import datetime, json, math, os, random, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -27,6 +29,9 @@ K = math.log(0.62 / 0.38)
 CENTRE, LO, HI = 3.0, 2.0, 8.0
 WIDE = 10.0   # the bootstrap fits within 3.0 +- WIDE: a 2.0-8.0 clamp piles resamples on the bound and fakes a tight interval
 BOOT = 400
+NULL_SIMS = 400
+RIDGE = 0.1   # weak ridge toward 3.0 (a normal prior with sd 1/sqrt(0.1) = 3.2 rating points): small next to
+              # the data once it separates, but it keeps the fit finite when a game is a shut-out
 
 # Game N: (team A = actors 0 and 2), (team B = actors 1 and 3). Each regular plays 4 games and
 # sits out 2; games 1-3 and games 4-6 each give every regular 2 games. 12 different pairs.
@@ -68,27 +73,56 @@ def finished():
 	return {g: rallies(g) for g in SCHEDULE if rallies(g) is not None}
 
 
-def fit(points, ids, lo=LO, hi=HI):
-	"""points: list of (teamA ids, teamB ids, a_won). Returns {id: rating}."""
+def project(v, lo, hi):
+	"""Euclidean projection onto {mean = CENTRE, lo <= r <= hi}: clip(v + t) with t found by bisection."""
+	n = len(v)
+	a, b = lo - max(v), hi - min(v)
+	for _ in range(100):
+		t = (a + b) / 2
+		if sum(min(hi, max(lo, x + t)) for x in v) / n < CENTRE: a = t
+		else: b = t
+	t = (a + b) / 2
+	return [min(hi, max(lo, x + t)) for x in v]
+
+
+def loglik(points, idx, r, ridge):
+	ll = 0.0
+	for a, b, won in points:
+		d = K * (sum(r[idx[x]] for x in a) / 2 - sum(r[idx[x]] for x in b) / 2)
+		ll -= math.log1p(math.exp(-d if won else d)) if abs(d) < 700 else (abs(d) if (d < 0) == bool(won) else 0.0)
+	return ll - ridge / 2 * sum((x - CENTRE) ** 2 for x in r)
+
+
+def fit(points, ids, lo=LO, hi=HI, ridge=RIDGE, with_ll=False):
+	"""points: list of (teamA ids, teamB ids, a_won). Returns {id: rating}: the maximum of the
+	log-likelihood minus a weak ridge (ridge/2 * sum (r - 3)^2) over {mean = 3, lo <= r <= hi},
+	by projected gradient ascent with backtracking. The objective is concave (strictly, with the
+	ridge), the set convex, so this is the one optimum; without the ridge, perfectly separated
+	games (0-3, 0-4) have no finite optimum and the fit runs to the box."""
 	idx = {i: n for n, i in enumerate(ids)}
 	r = [CENTRE] * len(ids)
-	for _ in range(200):
-		g = [0.0] * len(ids)
-		h = [1e-6] * len(ids)
+	f = loglik(points, idx, r, ridge)
+	step = 4.0
+	for _ in range(5000):
+		g = [-ridge * (x - CENTRE) for x in r]
 		for a, b, won in points:
 			d = K * (sum(r[idx[x]] for x in a) / 2 - sum(r[idx[x]] for x in b) / 2)
-			p = 1 / (1 + math.exp(-d))
-			for x in a:
-				g[idx[x]] += (won - p) * K / 2; h[idx[x]] += p * (1 - p) * K * K / 4
-			for x in b:
-				g[idx[x]] -= (won - p) * K / 2; h[idx[x]] += p * (1 - p) * K * K / 4
-		step = [g[n] / h[n] for n in range(len(ids))]
-		r = [r[n] + step[n] for n in range(len(ids))]
-		shift = CENTRE - sum(r) / len(r)
-		r = [min(hi, max(lo, v + shift)) for v in r]
-		if max(abs(s) for s in step) < 1e-6:
+			e = won - 1 / (1 + math.exp(-max(-700, min(700, d))))
+			for x in a: g[idx[x]] += e * K / 2
+			for x in b: g[idx[x]] -= e * K / 2
+		step = min(step * 2, 64.0)
+		while True:
+			c = project([r[n] + step * g[n] for n in range(len(r))], lo, hi)
+			fc = loglik(points, idx, c, ridge)
+			if fc >= f + 1e-4 * sum(g[n] * (c[n] - r[n]) for n in range(len(r))) or step < 1e-12:
+				break
+			step /= 2
+		moved = max(abs(c[n] - r[n]) for n in range(len(r)))
+		r, f = c, fc
+		if moved < 1e-9:
 			break
-	return {i: r[idx[i]] for i in ids}
+	out = {i: r[idx[i]] for i in ids}
+	return (out, f) if with_ll else out
 
 
 def main():
@@ -130,20 +164,32 @@ def main():
 		v = sorted(boots[i])
 		lo95[i], hi95[i] = v[int(0.025 * BOOT)], v[int(0.975 * BOOT) - 1]
 		ci[i] = round((hi95[i] - lo95[i]) / 2, 1)
-	separate = any(not (lo95[i] <= CENTRE <= hi95[i]) for i in played)
-	ratings = {i: (round(est[i], 1) if separate and i in est else CENTRE) for i in ids}
 	spread = max(est.values()) - min(est.values()) if est else 0.0
-	print(f"games {sorted(games)} · {len(points)} rallies · k {K:.3f} · fitted spread {spread:.2f}")
+	# Global null test: how often is the fitted spread this large when every rally is a coin flip
+	# (same schedule, same rally count per game)? Six 95% intervals at once, on a few dozen
+	# rallies, exclude 3.0 by chance too often to be the test on their own.
+	nrng = random.Random(2)
+	null_big = 0
+	for _ in range(NULL_SIMS):
+		sim = [(a, b, 1 if nrng.random() < 0.5 else 0) for a, b, _ in points]
+		e = fit(sim, played)
+		null_big += max(e.values()) - min(e.values()) >= spread - 1e-9
+	null_p = null_big / NULL_SIMS
+	excl = [i for i in played if not (lo95[i] <= CENTRE <= hi95[i])]
+	separate = bool(excl) and null_p < 0.05
+	ratings = {i: (round(est[i], 1) if separate and i in est else CENTRE) for i in ids}
+	print(f"games {sorted(games)} · {len(points)} rallies · k {K:.3f} · ridge {RIDGE} · fit mean {sum(est.values()) / len(est):.3f} · fitted spread {spread:.2f}")
 	for i in ids:
 		w, l = tally[i]
 		share = w / (w + l) if w + l else float("nan")
 		if i in est:
 			n, z = w + l, 1.96   # Wilson 95% interval of the raw rally share (partners ignored)
 			c = (w / n + z * z / (2 * n)) / (1 + z * z / n); h = z * math.sqrt(w * l / n ** 3 + z * z / (4 * n * n)) / (1 + z * z / n)
-			print(f"  {i:5s} style {regulars()[i]}  won {w:3d} lost {l:3d} ({share:.0%}, 95% {c - h:.0%}-{c + h:.0%})  fit {est[i]:.2f} (unclamped {wide[i]:.2f})  95% {lo95[i]:.2f} to {hi95[i]:.2f}  (+-{ci[i]})")
+			print(f"  {i:5s} style {regulars()[i]}  won {w:3d} lost {l:3d} ({share:.0%}, 95% {c - h:.0%}-{c + h:.0%})  fit {est[i]:.2f} (box 3+-{WIDE:g}: {wide[i]:.2f})  95% {lo95[i]:.2f} to {hi95[i]:.2f}  (+-{ci[i]})")
 		else:
 			print(f"  {i:5s} no games")
-	print("styles separate (an interval excludes 3.0)" if separate else "styles do not separate: every interval holds 3.0 -> all 3.0")
+	print(f"intervals excluding 3.0: {', '.join(excl) or 'none'} · null test: spread >= {spread:.2f} in {null_p:.0%} of {NULL_SIMS} coin-flip round robins")
+	print("styles separate (an interval excludes 3.0 and the null test p < 0.05)" if separate else "styles do not separate (no interval excludes 3.0, or the spread is inside the coin-flip noise) -> all 3.0")
 	if "--write" in args:
 		data = {"version": 1, "placeholder": True,
 			"source": f"tools/round_robin.sh games {','.join('rr_g%d' % g for g in sorted(games))}, seed 1, 180 s, {datetime.date.today()}",
