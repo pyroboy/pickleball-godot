@@ -2296,12 +2296,14 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. pose_diff against swarm_base: IDENTICAL within 1.00 mm; points, rally, serves unchanged. Budget: scoped tick cost 2.67 ms (budget 3 ms, OK), worst tick mean 7.8 / p90 8.3 ms (over the 6 ms budget as on the base, 8.0 / 8.4). No switch-on run: the two new signals have no listener under --autoplay (the recorder is never added there), so the bench cannot reach the changed code.
+
 ## 2026-11-27 02:05 · s1_guide_text_off · bench
 - Objective: s1-guide-text: hud.gd guide strings and desktop hint text only; the match loads hud.gd, so prove compile and IDENTICAL poses vs swarm_base (keep if IDENTICAL, find the gameplay read if not)
 - Seeds: 1 × 60 s · wall 13 s
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. 0 script errors; pose_diff against swarm_base says IDENTICAL (1800 of 1800 ticks), same points, rally and serves: the guide text is not read by gameplay.
+
 ## 2026-11-27 02:02 · s1_kline_off · bench
 - Objective: kitchen-line serve switch off plays as today
 - Seeds: 1 × 60 s · wall 11 s
@@ -2324,6 +2326,7 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Timing only: switch on, no frame log. IDENTICAL to s1_kline_off. Serial scoped tick 2.87 ms (budget 3 ms, OK; off 2.89), worst tick p90 8.6 ms (over 6 ms as on the base; off 11.2 ms, run-to-run noise). The rule is read only on a serve bounce, no per-tick cost.
+
 ## 2026-11-27 02:06 · s1pcv_off · bench
 - Objective: photo mode safe-area and re-place fix is visual only: IDENTICAL to swarm_base keeps it, anything else means find what play reads
 - Seeds: 1 × 60 s · wall 12 s
@@ -2351,6 +2354,7 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Keep. IDENTICAL to swarm_base (within 1.00 mm) after adding the proc.controls_lesson timer; points, serves and rally length unchanged; 0 script errors. Scoped tick 2.90 ms (budget 3, OK; 2.71 on the run before, same code paths: the lesson does not exist in the bench, so this is run-to-run noise); worst tick mean 8.2 / p90 9.0 ms (over 6 ms as on the base).
+
 ## 2026-11-27 02:25 · s1br_off · bench
 - Objective: file logging on in project.godot: the match still plays exactly as before (IDENTICAL to swarm_base keeps it; anything else means find what play reads)
 - Seeds: 1 × 60 s · wall 11 s
@@ -2402,6 +2406,7 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, default runs unchanged: pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base (--autoplay already pinned perf switches; the fix only changes --pin-settings runs). Budget: scoped tick 2.67 ms (budget 3, OK); worst tick mean 7.4 / p90 8.5 ms (over 6 ms, as on the base 8.0 / 8.4). Serial run under the team lock.
+
 ## 2026-11-27 02:59 · s2rs_off · bench
 - Objective: aim speed default plays as today (IDENTICAL to swarm_base keeps it; anything else means the default path changed)
 - Seeds: 1 × 60 s · wall 10 s
@@ -2415,6 +2420,7 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Expected and stop at one seed. IDENTICAL to swarm_base within 1.00 mm with --set=gameplay.aim_speed=1; points, serves and rally length unchanged; 0 script errors. Aim focus only runs for a solo human seat and the bench seat is AI, so the all-AI bench cannot see Real speed. The real switch-on check is the scripted human-seat run (s2-checks, wave 2, needs --hp-aim). Budget: scoped tick 2.69 ms (budget 3, OK), worst tick mean 7.7 / p90 8.5 ms (over 6 ms, as on the base).
+
 ## 2026-11-27 03:10 · s2core_off · bench
 - Objective: formats and lineup hooks off play as today (IDENTICAL to swarm_base keeps it; anything else means find what play reads)
 - Seeds: 1 × 60 s · wall 10 s
@@ -2545,6 +2551,7 @@ Fill in each Verdict after reading the result.
   - points won 2 lost 9, mean 4.36 shots per rally, endings {'UNCOVERED': 5, 'UNFORCED_ERROR': 2, 'WINNER': 2, 'FORCED_ERROR': 1, 'RULE_FAULT': 1}
   - aim focus engaged 9, 2.47 s real time in aim slow motion
 - Verdict: Short window works: human hits 9 (180% of Casual), misses 0, errors 0, faults 0; won 2 lost 9; 4.36 contacts a point; aim focus engaged 9 times, 2.47 s slow motion (0.3 s windows). Untracked touches 2. Hits + untracked touches are 11 / 11 / 11 in the three modes: the modes move which touches become shots, not how many balls the seat meets. Seat 18.4 ms/s, worst 5.77 ms. 0 script errors.
+
 ## 2026-11-27 03:55 · rr_g1+rr_g2+rr_g3 · round_robin
 - Objective: Do the regulars' styles differ in point share at one AI level enough to give them different placeholder ratings? If the spread is inside the noise, every regular keeps 3.0.
 - Seeds: 1 × 180 s · wall 87 s
@@ -2649,6 +2656,7 @@ Fill in each Verdict after reading the result.
   - points won 0 lost 9, mean 7.22 shots per rally, endings {'UNCOVERED': 4, 'UNFORCED_ERROR': 3, 'WINNER': 2}
   - aim focus engaged 5, 1.43 s real time in aim slow motion
 - Verdict: Keep behind its switch (default off). 9 points, team 0 won 0; every UNFORCED_ERROR stamp (3: actors 2, 0, 0) now names a player of the team that lost the point; 0 stamps blame the winner (2 of 10 with the switch off). By index 5 of 9 stamps name a different actor (points 3, 5, 7, 8, 9), but the runs diverge from the third rally on: record_contact also counts the touch as a shot and in power_streak / recent_power, which the AI tactics read, so rallies differ (mean 7.2 vs 4.7 shots). That is a gameplay change and why it stays behind gameplay.touch_stamp_fix. Seat 19.6 ms/s, worst frame 5.82 ms (scripted seat; not a cost of the fix: one call per touch). 0 script errors.
+
 ## 2026-11-27 05:11 · s3saving_off · bench
 - Objective: s3-saving: profile store moved to profile.json; does the match still load and play identically (expect IDENTICAL vs swarm base)?
 - Seeds: 1 × 60 s · wall 11 s
@@ -2753,12 +2761,14 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against swarm_base2 IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: only scripts/ui/you_screen.gd changed, which the match loads only when the court board opens You (never under autoplay). Budget: scoped tick 2.83 ms (budget 3, OK), worst tick mean 8.3 / p90 8.6 ms (over 6 ms, as on the base). Serial run under the team lock. Stop here: one deterministic seed answers it; no switch-on run (no gameplay switch in this package).
+
 ## 2026-11-27 07:28 · s4cb_off · bench
 - Objective: s4-court-board with defaults (Split rule, no tab bar): does the match play exactly as the base? keep if IDENTICAL
 - Seeds: 1 × 60 s · wall 14 s
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. pose_diff against swarm_base2 IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the court board's rule switch, reign card, daily lines, Tournament entry, tab bar option and the top bar's badge / Locker frame are not created under autoplay. Budget numbers from this run are not usable: scoped tick 4.00 ms and worst tick mean 37.7 ms with the Mac at load average ~3 from other sessions' tests running outside the lock (base 2.67 ms); nothing in this package runs in the match tick. Stop here: one deterministic seed answers the identity question; no switch-on bench (the Challenge rule only reorders the rack between matches, covered by tools/open_play_tests.gd and tools/court_board_s4_test.gd).
+
 ## 2026-11-27 07:40 · s4locks_off · bench
 - Objective: shot locks off: all-AI play identical
 - Seeds: 1 × 60 s · wall 11 s
