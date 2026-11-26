@@ -50,7 +50,7 @@ Settings > Beta debug. No class_name anywhere: preload by path.
   own error ending = not landed; a ball still in the air when the point ends counts landed when your
   team won it and it was not your error).
 - `scripts/progress/match_stats.gd`: owns a ShotTracker on `game.ball`; SUMMARY gains `shots`,
-  `court_rule` (lineup.rule), `event` (lineup.event); `mode()` is `"tournament"` when lineup.event
+  `court_rule` (lineup.court_rule, an int; see Review fixes), `event` (lineup.event); `mode()` is `"tournament"` when lineup.event
   is "tournament". Still never created under autoplay; practice and lessons still skipped.
 - `scripts/progress/progress_service.gd`: `static var RULE_PATHS` (shot_book.gd, badges.gd); after
   apply_match each existing script with `apply` is called with ctx {summary, outcome, event {}, date};
@@ -131,9 +131,30 @@ All from the worktree, `G` = the toolchain Godot.
 - `gameplay.shot_locks` reads false for any non-bool saved value. Reason: the safe default is today's play.
 - A short note under the Beta debug switches explains shot_locks. Reason: the other test switches have one.
 
+## Review fixes
+
+- Finding (should-fix, match_stats.gd:248, court_rule read from lineup.rule): real. GDScript
+  int("Winners stay and split") is 0 and int("3 wins") is 3, so the display text decided the number,
+  and a King package setting lineup.rule = 1 would have printed "1" on the court board and matchup card.
+  Fix: `MatchStats._court_rule()` reads `lineup.court_rule` and only when it is an int or float, else 0;
+  lineup.rule is never read. progress_book.gd's SUMMARY header says so. Logged under Plan corrections.
+- Test: tools/match_stats_tests.gd now sets lineup.court_rule = 1 beside rule text "3 wins and split"
+  (expects 1), and a game whose lineup has only rule text "1 game, winners stay" (expects 0; the old code
+  gave 1).
+- Rerun after the fix: smoke (baseline line only); match_stats_tests 47/0 failed; progress_model_tests
+  121/0; daily_tests 47/0; settings_keys_test 176/0; rating_brand_test 16/0; rule_tests 22/0;
+  fault_tests 62/0 (1 known gap, as before); flight_tests 22/0; pause_menu_test --mobile-runtime 153/0;
+  bench `tools/bench.sh s4found_fix_off 60` under the team lock, pose_diff vs swarm_base IDENTICAL within
+  1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s (verdict in docs/BENCH_LOG.md).
+
 ## Plan corrections
 
-- None to the plan's text. Code-level: the brief's "rally_hit" for classify has no serve to count (see Decisions); trial and shot-book packages should expect no SERVE key from ShotTracker.
+- The brief's contract "court_rule = int(game.lineup.get("rule", 0))" is wrong: open play already puts
+  display text in lineup.rule ("Winners stay and split", open_play_court.gd:39/:241, copied by game.gd:420,
+  shown by court_board.gd:274 and matchup_card.gd:56/128). The court's rule NUMBER lives in its own
+  field `lineup.court_rule` (int: 0 plain, 1 challenge court); lineup.rule stays display text. A King /
+  challenge-court package sets lineup.court_rule = 1 (and may set its own words in lineup.rule).
+- Code-level: the brief's "rally_hit" for classify has no serve to count (see Decisions); trial and shot-book packages should expect no SERVE key from ShotTracker.
 
 ## Hand-off
 

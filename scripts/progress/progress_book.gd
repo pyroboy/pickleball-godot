@@ -37,7 +37,8 @@ extends RefCounted
 ##    shots: {raw_key: {used, perfect, landed}},  # your own hits by ShotNames.classify key
 ##                                 # (scripts/progress/shot_tracker.gd); mapping to book
 ##                                 # entries is shot_book.gd's job
-##    court_rule: int,             # lineup "rule": 0 plain court, 1 challenge court (King)
+##    court_rule: int,             # lineup "court_rule" (an int; lineup "rule" is display
+##                                 # text): 0 plain court, 1 challenge court (King)
 ##    event: String}               # lineup "event": "" or "tournament"
 ## Practice and lessons produce no summary (or a mode outside MODES: nothing counts).
 ##

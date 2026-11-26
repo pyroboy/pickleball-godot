@@ -302,7 +302,8 @@ func _bounce(g: FakeGame, x: float, z: float) -> void:
 
 func _shots_checks() -> void:
 	var g := _game(true, true, false, true)
-	g.lineup["rule"] = 1
+	g.lineup["court_rule"] = 1
+	g.lineup["rule"] = "3 wins and split"  # display text (open play): never read as the number
 	g.lineup["event"] = "tournament"
 	var done: Array = []
 	_stats(g)._tracker.shot_done.connect(func(k, pf, ld): done.append([k, pf, ld]))
@@ -363,6 +364,7 @@ func _shots_checks() -> void:
 	await process_frame
 	# A plain game: no lineup keys.
 	g = _game(true, false, false, true)
+	g.lineup["rule"] = "1 game, winners stay"  # open play's display text alone: court_rule stays 0
 	g.match_finished.emit(0, [11, 3])
 	s = _stats(g).last_summary
 	_check(int(s.get("court_rule", -1)) == 0 and str(s.get("event", "x")) == "" and s.get("shots") == {} and s.get("mode") == "doubles", "private game: court_rule 0, event '', shots {}")

@@ -175,8 +175,16 @@ func build_summary(won: bool, score: Array, left_early: bool) -> Dictionary:
 		"misses": _misses.duplicate(), "timing": _timing.duplicate(), "longest_rally": _longest,
 		"minutes": snappedf(float(Time.get_ticks_msec() - _started_msec) / 60000.0, 0.01),
 		"date": Time.get_date_string_from_system(),
-		"shots": _tracker.counts(), "court_rule": int(_lineup().get("rule", 0)),
+		"shots": _tracker.counts(), "court_rule": _court_rule(),
 		"event": str(_lineup().get("event", ""))}
+
+
+## The court's rule number from lineup.court_rule (0 plain, 1 challenge court). lineup.rule is
+## display text in open play ("Winners stay and split") and is never read here: int() of a
+## string quietly gives 0, or a wrong number when the text starts with a digit.
+func _court_rule() -> int:
+	var v: Variant = _lineup().get("court_rule", 0)
+	return int(v) if typeof(v) == TYPE_INT or typeof(v) == TYPE_FLOAT else 0
 
 
 ## Partner and opponents. Open play: from the lineup, with ratings and levels. Private games:
