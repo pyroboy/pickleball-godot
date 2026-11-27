@@ -150,8 +150,9 @@ func _ready() -> void :
  theme = UiTheme.create()
  UiTheme.crisp(self)
  # 3D backdrop: the neon ball in the lower-right corner, tilt-shifted (menu_ball_scene)
- _ball_scene = MenuBallScene.new()
- add_child(_ball_scene)
+ if not _v2_home():                  # V2 Home builds its own court with the hero on it
+  _ball_scene = MenuBallScene.new()
+  add_child(_ball_scene)
  # darken the left side so the borderless menu reads over the scene
  _shade = TextureRect.new()
  var grad := Gradient.new()
@@ -481,7 +482,9 @@ func _process(delta: float) -> void:
  PerfMonitor.record("proc.title_screen", Time.get_ticks_usec() - _pt)
 
 func _perf_process(delta: float) -> void:
- if _hero != null: _hero.set_status(_status.text)
+ if _hero != null:
+  _hero.set_status(_status.text)
+  _hero.set_live(not _loading and not is_instance_valid(_overlay))   # nothing runs under another screen
  # Ambient backdrop motion at ~15 fps (the pixel ball steps anyway; saves redraws).
  _motion += delta
  _redraw_clock += delta

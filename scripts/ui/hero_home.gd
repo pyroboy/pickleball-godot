@@ -3,8 +3,11 @@ extends Control
 ## "Home lobby"): Profile card top left, Court and Settings top right, Locker and Practice on the
 ## left rail, Court Board on the right rail, your equipped player in the middle and one goal line
 ## above a full-width PLAY in the bottom dock. Fits 375 x 667 pt without scrolling.
+## Behind it all, home_court_scene.gd: the real court with the hero standing on it, framed in the
+## space between the rails (`stage`, an empty marker rect), idling. Dark bands behind the top row
+## and the dock keep the words readable over the court.
 ## The title screen owns every route: this screen only emits what was tapped. Event-driven: no
-## _process here; the hero still (home_hero_stage.gd) freezes after a few frames.
+## _process here; the title calls set_live() so the court stops while another screen is on top.
 ## Not yet (later V2 bricks): the Play chooser (PLAY starts Casual doubles today), Today (no screen
 ## yet, so no rail button), the guided first game, a court picker (one venue: a plain label).
 
@@ -18,7 +21,7 @@ signal practice_choice(kind: String)   # "rally", "lesson", "shots"
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const TopBar = preload("res://scripts/ui/top_bar.gd")
-const HeroStage = preload("res://scripts/ui/home_hero_stage.gd")
+const HomeCourt = preload("res://scripts/ui/home_court_scene.gd")
 const Locker = preload("res://scripts/progress/locker.gd")
 
 ## Every word the screen shows, in one place.
@@ -53,10 +56,15 @@ const RAIL_FONT_PX := 27.0    # 14 pt
 const BODY_PX := 28.0         # 14.6 pt
 const GOAL_H := 64.0
 const DOCK_PAD := 24.0
-const SHADOW := Color(0.0, 0.03, 0.05, 0.38)
+const SCRIM := Color(0.03, 0.05, 0.07, 0.86)   # the dark bands behind the top row and the dock
 
 var top_bar: Control
-var stage: TextureRect
+var court: SubViewportContainer   # the court and the hero (home_court_scene.gd)
+var stage: Control                # where the hero stands (an empty marker the camera frames)
+var _scrim: Control              # the dark bands, drawn over the court and under the controls
+var _top_band := 0.0
+var _dock_band := 0.0
+var _s := 1.0
 var _settings: Button
 var _court: Label
 var _locker: Button
@@ -73,8 +81,17 @@ func _ready() -> void:
 	UiTheme.crisp(self)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage = HeroStage.new()
+	court = HomeCourt.new()
+	add_child(court)
+	_scrim = Control.new()
+	_scrim.name = "Scrim"
+	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scrim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_scrim.draw.connect(_draw_scrim)
+	add_child(_scrim)
+	stage = Control.new()
 	stage.name = "HeroStage"
+	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stage)
 	top_bar = TopBar.new()
 	top_bar.name = "TopBar"
@@ -128,7 +145,11 @@ func set_status(text: String) -> void:
 func refresh() -> void:
 	if top_bar != null: top_bar.refresh()
 	if _goal != null: _goal.text = goal_text(TopBar.view_now())
-	if stage != null and stage.has_method("rebuild"): stage.rebuild()
+	if court != null: court.rebuild_hero()
+
+## The court and the hero run only while Home is on top (no screen over it, nothing loading).
+func set_live(on: bool) -> void:
+	if court != null: court.set_live(on)
 
 ## The one line above PLAY: first game, else the nearest Locker unlock, else the next Level.
 static func goal_text(view: Dictionary) -> String:
@@ -272,6 +293,11 @@ func _fit() -> void:
 	var stage_right := right - rail_w - 8.0 * s
 	stage.position = Vector2(stage_left, hero_top)
 	stage.size = Vector2(maxf(2.0, stage_right - stage_left), maxf(2.0, hero_h))
+	court.frame(Rect2(stage.position, stage.size))
+	_top_band = top_end + 24.0 * s
+	_dock_band = _goal.position.y - 40.0 * s
+	_s = s
+	_scrim.queue_redraw()
 	# Practice sheet: above the dock, full width.
 	if _sheet.visible:
 		for b in _sheet_buttons:
@@ -281,17 +307,20 @@ func _fit() -> void:
 		_sheet.reset_size()
 		_sheet.size.x = right - left
 		_sheet.position = Vector2(left, _play.position.y - 16.0 * s - _sheet.get_combined_minimum_size().y)
-	queue_redraw()
 
 func _set_label_size(l: Label, want: Vector2) -> void:
 	l.size = want
 
-## A soft contact shadow under the hero's feet (drawn under the stage, once per layout).
-func _draw() -> void:
-	if stage == null: return
-	var w := stage.size.x * 0.36
-	var h := maxf(6.0, stage.size.y * 0.025)
-	var c := stage.position + Vector2(stage.size.x * 0.5, stage.size.y * 0.93)
-	draw_set_transform(c, 0.0, Vector2(1.0, h / maxf(1.0, w)))
-	draw_circle(Vector2.ZERO, w * 0.5, SHADOW)
-	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+## Dark bands: solid behind the top row and the dock, fading to clear toward the hero.
+func _draw_scrim() -> void:
+	if _top_band <= 0.0: return
+	var clear := Color(SCRIM, 0.0)
+	var w := _scrim.size.x
+	var top_solid := _top_band * 0.6
+	_scrim.draw_rect(Rect2(0, 0, w, top_solid), SCRIM)
+	_scrim.draw_polygon(PackedVector2Array([Vector2(0, top_solid), Vector2(w, top_solid), Vector2(w, _top_band), Vector2(0, _top_band)]),
+		PackedColorArray([SCRIM, SCRIM, clear, clear]))
+	var fade_end := _dock_band + 56.0 * _s
+	_scrim.draw_polygon(PackedVector2Array([Vector2(0, _dock_band), Vector2(w, _dock_band), Vector2(w, fade_end), Vector2(0, fade_end)]),
+		PackedColorArray([clear, clear, SCRIM, SCRIM]))
+	_scrim.draw_rect(Rect2(0, fade_end, w, _scrim.size.y - fade_end), SCRIM)

@@ -6,7 +6,8 @@ extends SceneTree
 ##   Locker, Practice, Court Board, goal line, PLAY;
 ## - every button inside the safe area, at least 44 x 44 pt; goal and court text at least 14 pt;
 ##   PLAY spans the width and sits under the goal line; rails do not overlap the hero or the dock;
-## - the hero still freezes (no processing) after its settle frames;
+## - the court scene is behind it with the hero player and its card rig; it runs while Home is
+##   on top and stops (live off) while another screen is open, and runs again after Back;
 ## - one tap each: Profile opens You, Locker opens the Locker, Settings opens Settings, Court
 ##   Board opens the board; Practice opens its sheet, and Shot Book there opens You; Back
 ##   (_on_close) returns to Home each time, with the overlay cleared;
@@ -16,7 +17,9 @@ extends SceneTree
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/hero_home_test.gd -- --mobile-runtime
 
 const PlayerProfile = preload("res://scripts/player_profile.gd")
-const HeroHome = preload("res://scripts/ui/hero_home.gd")
+## Loaded at run time: a parse-time preload compiles the court scripts before the Settings
+## autoload exists and caches them broken (court_branding then fails in this test only).
+var HeroHome: GDScript
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const TITLE := "res://scenes/title.tscn"
 const TEST_ROOT := "user://v2_test/hero_home/"
@@ -44,6 +47,7 @@ func _frames(n: int) -> void:
 	for i in n: await process_frame
 
 func _run() -> void:
+	HeroHome = load("res://scripts/ui/hero_home.gd")
 	for size in SIZES:
 		root.size = size
 		_title = (load(TITLE) as PackedScene).instantiate()
@@ -57,7 +61,7 @@ func _run() -> void:
 		_title.queue_free()
 		await _frames(2)
 	_check(HeroHome.goal_text({"games": 0}) == HeroHome.WORDS.goal_first, "goal: fresh profile -> first game")
-	var played := HeroHome.goal_text({"games": 3, "level": 1, "xp": 20, "xp_needed": 100})
+	var played: String = HeroHome.goal_text({"games": 3, "level": 1, "xp": 20, "xp_needed": 100})
 	_check(not played.is_empty() and played != HeroHome.WORDS.goal_first, "goal: played profile names a next step (%s)" % played)
 	_remove_dir(TEST_ROOT)
 	print("HERO HOME  %d checks, %d failed" % [_checks, _fails])
@@ -97,7 +101,11 @@ func _layout_checks(size: Vector2i) -> void:
 		_check(r.end.y <= goal.get_global_rect().position.y + 0.5, "%s: %s above the dock" % [tag, n])
 	var bar: Control = hero.get("top_bar")
 	_check(bar.get_global_rect().end.y <= stage.get_global_rect().position.y + 0.5, tag + ": Profile card above the hero")
-	_check(stage.has_method("is_frozen") and stage.is_frozen(), tag + ": hero still frozen (no per-frame work)")
+	var court = hero.get("court")
+	_check(court != null and court.get("hero") != null, tag + ": court scene with the hero player")
+	_check(court != null and court.rig() != null, tag + ": the hero's card rig attached")
+	_check(court != null and court.is_live(), tag + ": court live while Home is on top")
+	_check(_title.get_node_or_null("MenuBallScene") == null, tag + ": no second court (old menu backdrop not built)")
 
 func _route_checks(size: Vector2i) -> void:
 	var tag := "%dx%d" % [size.x, size.y]
@@ -109,11 +117,13 @@ func _route_checks(size: Vector2i) -> void:
 		await _frames(2)
 		var o = _title.get("_overlay")
 		var opened: bool = is_instance_valid(o) and (pair[1] == "" or o.name == pair[1])
+		_check(not hero.get("court").is_live(), "%s: court stopped under %s" % [tag, pair[0]])
 		_check(opened, "%s: %s opens %s in one tap" % [tag, pair[0], pair[1] if pair[1] != "" else "Settings"])
 		if is_instance_valid(o) and o.has_method("_on_close"): o._on_close()
 		elif is_instance_valid(o): _title._close_overlay()
 		await _frames(2)
 		_check(not is_instance_valid(_title.get("_overlay")), "%s: Back from %s returns to Home" % [tag, pair[0]])
+		_check(hero.get("court").is_live(), "%s: court live again after %s" % [tag, pair[0]])
 	(hero.get_node("Practice") as Button).pressed.emit()
 	await _frames(1)
 	_check(hero.is_practice_open(), tag + ": Practice opens its sheet")
