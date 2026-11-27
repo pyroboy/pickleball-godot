@@ -7,7 +7,7 @@ Branches: `swarm/base` (copy of the main checkout's working tree), `swarm/integr
 
 The whole run, Stages 1 to 5 of `docs/GAME_INTERFACE_UPDATE.md`, as checked by the final verifier on
 2026-11-27 at `swarm/integration` `1818333` plus its docs commit. 39 packages, all merged; stage tags
-`swarm/stage-1` to `swarm/stage-4` (no Stage 5 tag). With every switch at its default the game plays
+`swarm/stage-1` to `swarm/stage-5` (the lead rechecked and tagged Stage 5 after this summary was written). With every switch at its default the game plays
 exactly as the base: the defaults bench `s5_complete` is IDENTICAL to the swarm base reference (max 0.000 mm,
 1800 of 1800 ticks), as every stage's final bench was.
 
