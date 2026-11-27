@@ -54,6 +54,7 @@ inline double layer_depth(int code, double rel, double side_w) {
 		case 7: return rel + 0.016 * side_w;
 		case 8: return rel + 0.02 * side_w;
 		case 9: return CLAMP(rel, -0.012, -0.004);   // waist: over the shorts, under the chest
+		case 10: return CLAMP(rel, -0.012, -0.006);  // neck: behind the collar and the chin
 	}
 	return rel;
 }

@@ -121,7 +121,8 @@ const FIRST_PERSON_MIN_TALL: = 0.3
 ## hand over its own upper arm and the head's edge; far forearms and hands, shins and shoes keep
 ## their real depth (an arm reaching across the body stays in front), with the old small side
 ## nudge on shins and shoes. Native twin: native/src/pickle_cards.cpp layer_depth().
-const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8, "waist": 9}
+const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8, "waist": 9, "neck": 10}
+const LAYER_NECK: = Vector2(-0.012, -0.006)    # the neck: behind the collar and the chin
 const LAYER_WAIST: = Vector2(-0.012, -0.004)   # the waist: over the shorts, under the chest
 const LAYER_HEAD: = 0.05       # m in front of the torso plane, at least
 const LAYER_SHORTS: = -0.015   # m in front, at most (behind the shirt)
@@ -146,6 +147,15 @@ const LAYER_THIGH_NUDGE: = 0.012
 const WAIST_SPLIT: = 26.0      # texels down the torso cell where the chest ends and the waist starts
 const WAIST_END: = 34.0        # the hem: the bottom edge of the torso drawing
 const WAIST_HIP_LIFT: = 0.010  # metres up the hips' axis from the hip joint to the hem
+## Neck card (user, 2026-11-27): a skin strip from under the chin to inside the collar, drawn from
+## the plain top of the forearm drawing (NECK_ART texels; cropped before the wristband), behind
+## the head and the torso. Its ends are the rig's own nodes like the waist's.
+const NECK_CHIN: = 4.0         # texels below the head joint, along the head's axis (the chin)
+const NECK_COLLAR: = 6.0       # texels above the torso joint, along its axis (inside the collar)
+const NECK_ART: = Vector2(8.0, 12.0)   # forearm drawing rows used (anchor .. crop)
+var _neck_top: Node3D
+var _neck_bottom: Node3D
+var _neck_head: Node3D
 var _waist_top: Node3D
 var _waist_bottom: Node3D
 var _waist_torso: Node3D
@@ -157,6 +167,10 @@ const LIMB_TAPER: = {"upper_arm": 0.9, "forearm": 0.75, "thigh": 0.85, "shin": 0
 ## Rounded caps past the joints (shader JOINT_CAP): 1 = at the part's own joint, 2 = at the far one.
 ## Shoulder, elbow, hip and knee are capped; the wrist and ankle are not (the hand / shoe sits there).
 const LIMB_CAPS: = {"upper_arm": 3, "forearm": 1, "thigh": 3, "shin": 1}
+## Texels of a limb drawing left out right below its own joint: the upper arm starts this far down
+## so its top sits under the torso's own shoulder (chest in front, shoulder blade behind) instead
+## of rising above the shoulder line (user, 2026-11-27).
+const LIMB_DROP: = {"upper_arm": 2}   # with its cap the round top reaches 0.5 texel above the joint
 
 ## The shader's limb row table from the atlas grid in use: (joint, next joint) as shares of the
 ## cell height and the taper, per atlas row; 0 for rows that are not limbs.
@@ -170,7 +184,7 @@ static func limb_rows(grid: Dictionary) -> PackedVector4Array:
 		if not LIMB_TAPER.has(base) or not q.has("end"): continue
 		var r: int = int(q.row)
 		if r < 0 or r >= 48: continue
-		rows[r] = Vector4(float(q.anchor[1]) / cell_h, float(q.end[1]) / cell_h, float(LIMB_TAPER[base]), float(LIMB_CAPS.get(base, 0)))
+		rows[r] = Vector4(float(q.anchor[1]) / cell_h, float(q.end[1]) / cell_h, float(LIMB_TAPER[base]), float(LIMB_CAPS.get(base, 0)) + 10.0 * float(LIMB_DROP.get(base, 0)))
 	return rows
 const BIAS_BLEND: = 0.04              # metres of side offset over which near/far bias eases
 const POP_AMOUNT: = 0.08
@@ -389,6 +403,7 @@ func _ready() -> void:
 	_add("head", head, null, false, meta, "head")
 	_add("torso", torso, null, false, meta, "torso")
 	_add_waist(torso, hips, meta)
+	_add_neck(head, torso, meta)
 	_add("shorts", hips if hips else _player.body_pivot, null, false, meta, "body")
 	for side in [["right", false], ["left", true]]:
 		var arm: Node3D = _player.get(side[0] + "_arm_node")
@@ -469,16 +484,41 @@ func _add_waist(torso: Node3D, hips: Node3D, meta: Dictionary) -> void:
 		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), WAIST_SPLIT), "end": Vector2(float(info.anchor[0]), WAIST_END),
 		"limb": true, "facing": "torso", "crop_bottom": 0.0})
 
+## The neck card and its two points (see NECK_CHIN).
+func _add_neck(head: Node3D, torso: Node3D, meta: Dictionary) -> void:
+	if head == null or torso == null or not meta.parts.has("forearm"): return
+	var info: Dictionary = meta.parts.forearm
+	_neck_head = head
+	_waist_torso = torso
+	_neck_top = Node3D.new()
+	_neck_top.name = "NeckTop"
+	_neck_bottom = Node3D.new()
+	_neck_bottom.name = "NeckBottom"
+	for n in [_neck_top, _neck_bottom]:
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(n)
+	_cards.append({"shoe": -1, "part": "neck", "a": _neck_top, "b": _neck_bottom, "prev": null, "mirror": false,
+		"row": int(info.row), "low_row": -1, "top_row": -1, "view": 0,
+		"variants": [[0.0, int(info.row), NECK_ART.y - NECK_ART.x]], "hand_variants": {}, "axial": 0.0,
+		"grip_row": -1, "reach_row": -1, "cup_row": -1, "detail": 1.0, "root": null, "arm": null, "side": 0,
+		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), NECK_ART.x), "end": Vector2(float(info.anchor[0]), NECK_ART.y),
+		"limb": true, "facing": "torso", "crop_bottom": NECK_ART.y})
+
 ## The waist's two points from the drawn torso and hips (motion deltas included): top on the
 ## chest's split line, bottom at the hem as the hips carry it.
 func _place_waist() -> void:
-	if _waist_top == null: return
+	if _waist_torso == null: return
 	var s: float = float(_grid.get("meters_per_texel", 0.028))
 	var anchor_y: float = float(_grid.parts.torso.anchor[1]) if _grid.has("parts") else 20.0
 	var t: Transform3D = _xf(_waist_torso)
-	var h: Transform3D = _xf(_waist_hips)
-	_waist_top.global_position = t.origin - t.basis.y.normalized() * (WAIST_SPLIT - anchor_y) * s
-	_waist_bottom.global_position = h.origin + h.basis.y.normalized() * WAIST_HIP_LIFT
+	if _waist_top != null:
+		var h: Transform3D = _xf(_waist_hips)
+		_waist_top.global_position = t.origin - t.basis.y.normalized() * (WAIST_SPLIT - anchor_y) * s
+		_waist_bottom.global_position = h.origin + h.basis.y.normalized() * WAIST_HIP_LIFT
+	if _neck_top != null:
+		var hd: Transform3D = _xf(_neck_head)
+		_neck_top.global_position = hd.origin - hd.basis.y.normalized() * NECK_CHIN * s
+		_neck_bottom.global_position = t.origin + t.basis.y.normalized() * NECK_COLLAR * s
 
 func _add(part: String, a: Node3D, b: Node3D, mirror: bool, meta: Dictionary, facing: String, prev: Node3D = null, root: Node3D = null, arm = null) -> void:
 	if a == null or not meta.parts.has(part): return
@@ -949,6 +989,7 @@ static func layer_depth(code: int, rel: float, side_w: float) -> float:
 		5: return lerpf(rel, maxf(rel, LAYER_HAND_NEAR), near)
 		7, 8: return rel + float(LAYER_SIDE_NUDGE[code]) * side_w
 		9: return clampf(rel, LAYER_WAIST.x, LAYER_WAIST.y)
+		10: return clampf(rel, LAYER_NECK.x, LAYER_NECK.y)
 	return rel
 
 func _native_cards():
@@ -1297,7 +1338,7 @@ func _draw_cards(delta: float) -> void:
 		built += 1
 		cards_drawn += 1
 		if record_drawn: drawn["%s%d" % [c.part, 1 if c.mirror else 0]] = a
-		if first_person and (c.part in FIRST_PERSON_HIDDEN or c.part == "waist"):
+		if first_person and (c.part in FIRST_PERSON_HIDDEN or c.part == "waist" or c.part == "neck"):
 			# Collapsed to a point: nothing drawn, the vertex layout stays the same.
 			var hidden_v: int = i * 4
 			for corner in 4: _verts[hidden_v + corner] = a

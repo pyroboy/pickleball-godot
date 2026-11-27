@@ -52,7 +52,7 @@ const float SUN_BAND = 2.0;
 // narrows by sampling the art wider (edge columns drop out in steps, as hand-drawn pixel art
 // tapers), and each end carries on past its joint as a rounded cap (a capsule limb).
 uniform vec4 limb_rows[48];
-const float JOINT_CAP = 1.5;   // texels of rounded cap past a capped joint (limb_rows.w: 1 = own joint, 2 = far joint, 3 = both)
+const float JOINT_CAP = 1.5;   // texels of rounded cap past a capped joint (limb_rows.w: caps 1 = own joint, 2 = far joint, 3 = both; + 10 x texels dropped below the own joint)
 varying vec3 tick_motion;                         // this corner's move this tick, view space, metres
 
 void vertex() {
@@ -114,8 +114,11 @@ void fragment() {
 		float j1 = limb.y * cell_tx;
 		float t = clamp((ly - j0) / max(j1 - j0, 1e-4), 0.0, 1.0);
 		float w = mix(1.0, limb.z, t);
+		float caps = mod(limb.w, 10.0);
+		float drop = floor(limb.w / 10.0);   // the drawing starts this many texels below its own joint (upper arm)
+		j0 += drop;
 		float d = max(j0 - ly, ly - j1);   // texels past the nearer joint (<= 0 between them)
-		bool capped = (ly < j0) ? mod(limb.w, 2.0) >= 1.0 : limb.w >= 2.0;
+		bool capped = (ly < j0) ? mod(caps, 2.0) >= 1.0 : caps >= 2.0;
 		if (d > 0.0 && !capped) {   // no cap at this end (wrist, ankle): the art as drawn
 			d = 0.0;
 		} else if (d > JOINT_CAP) discard;
