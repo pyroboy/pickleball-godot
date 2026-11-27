@@ -2922,3 +2922,16 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep; stop. Same tree: IDENTICAL again (max 0.000 mm), 0 script errors, same points. The Mac stayed loaded (load average 2.8-3.3, no other Godot running): scoped tick 3.07 ms (budget 3, just OVER), worst tick mean 10.1 / p90 16.0 ms. Read as Mac contention, not Stage 5 work: every system's average ms/frame matches s5_final2 within 0.05 ms (player.physics 0.88 vs 0.84, leg.ik 0.37 vs 0.36, card.rig 0.27 vs 0.26, serve.physics 8.29 vs 9.41), no new label appears, and the worst values rose evenly across unrelated systems (player.physics 12.8 vs 5.5, leg.ik 7.9 vs 2.9, pp.align 6.7 vs 3.0). The match never writes the best-rally file under autoplay. A quiet-Mac timing run is left to the next serial bench; a third run on this loaded Mac could not change the decision.
+
+## 2026-11-27 15:01 · v2_base · bench_seeds
+- Objective: V2 defaults reference: every later V2 bench must be IDENTICAL to this
+- Seeds: 1 × 60 s · wall 12 s
+- Data:
+  - == v2_base: 1 seeds
+  - points 3 (ball_in_net 2, body_hit 1) | AI hits 22
+  - contact snap-back 1 of 26 hits (4%) | head-to-ball over 15 cm 0 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 5 of 22 | paddle flutter episodes 26 | pose changed in last 0.3 s 0 of 26 (+3 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 22 AI hits
+  - FAIL  stretched contacts on at most 5% of AI hits: 9.1%
+  - budget s1 (serial): Worst tick: mean 8.1 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.89 ms per tick (budget average 3 ms)  OK
+- Verdict: Reference taken, keep. swarm/v2-integration at 99a1ba9 (main, Stage 5 + V2 plan files), every switch at its default, serial under the V2 team lock: 0 script errors, points 3 (ball_in_net 2, body_hit 1) / serves 4 / rally 7.0 s / AI hits 22. pose_diff against the Stage 5 swarm base reference (pickleball-godot-swarm/logs/bench_swarm_base.pose.jsonl.gz) IDENTICAL within 1.00 mm (max 0.000 mm), so V2 starts from the same play as Stage 5. The stretched-contacts rule FAIL (2 of 22, 9.1%) is the base's own figure, not a regression. Budget: scoped tick 2.89 ms (budget 3, OK); worst tick mean 8.1 / p90 8.7 ms (over 6 ms, as on every Stage 5 run: s5_final2 8.1 / 8.7), load average 2.6. Pose file copied to pickleball-godot-v2-wt/ref/bench_v2_base_s1.pose.jsonl.gz; every later V2 bench is compared to it. Stop: one deterministic seed answers it.
