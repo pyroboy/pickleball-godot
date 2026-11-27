@@ -13,9 +13,10 @@ extends RefCounted
 ##
 ## Saved in the save store (PlayerProfile.get_value / set_value "locker", profile.json with its
 ## version, backup and checksum):
-##   {"version": 1, "character": "", "paddle": "", "colour": "", "seen_level": 1}
+##   {"version": 1, "character": "", "paddle": "", "colour": "", "seen_level": 1, "starter": ""}
 ## "" in a slot = nothing equipped = today's behaviour (a free look picked at random, the look's
-## own paddle, the blue information colour).
+## own paddle, the blue information colour). "starter" (Stage 5, Name and look): the look picked
+## on first launch, open from Level 1 whatever its Level ("" = none; older saves read as "").
 
 const PlayerProfile := preload("res://scripts/player_profile.gd")
 const UiTheme := preload("res://scripts/ui/game_ui_theme.gd")
@@ -66,7 +67,7 @@ static func paddle_designs() -> Dictionary:
 
 
 static func fresh() -> Dictionary:
-	return {"version": VERSION, "character": "", "paddle": "", "colour": "", "seen_level": 1}
+	return {"version": VERSION, "character": "", "paddle": "", "colour": "", "seen_level": 1, "starter": ""}
 
 
 ## The saved state, filled out with defaults (never null, never a missing key).
@@ -80,6 +81,7 @@ static func state() -> Dictionary:
 	out.seen_level = maxi(1, int(out.seen_level))
 	for slot in SLOTS:
 		if not _known(slot, str(out[slot])): out[slot] = ""
+	if not _known("character", str(out.starter)): out.starter = ""
 	return out
 
 
@@ -94,10 +96,11 @@ static func items(slot: String, level: int) -> Array:
 	var out: Array = []
 	if not OPENS_AT.has(slot): return out
 	var on := equipped_id(slot)
+	var first := starter() if slot == "character" else ""
 	for id: String in OPENS_AT[slot]:
 		if not _exists(slot, id): continue
 		var at := int(OPENS_AT[slot][id])
-		out.append({"id": id, "name": item_name(slot, id), "open": level >= at, "opens_at": at, "equipped": id == on})
+		out.append({"id": id, "name": item_name(slot, id), "open": level >= at or id == first, "opens_at": at, "equipped": id == on})
 	return out
 
 
@@ -113,7 +116,26 @@ static func opens_at(slot: String, id: String) -> int:
 
 
 static func is_open(slot: String, id: String, level: int) -> bool:
-	return _known(slot, id) and not id.is_empty() and level >= opens_at(slot, id)
+	if not _known(slot, id) or id.is_empty(): return false
+	return level >= opens_at(slot, id) or (slot == "character" and id == starter())
+
+
+## The look picked on first launch ("" when none).
+static func starter() -> String:
+	return str(state().starter)
+
+
+## Name and look (first launch): makes `id` the starter look, open from Level 1, equips it and
+## mirrors it to Settings. Looks only. Refuses an unknown look (returns false, writes nothing).
+static func set_starter(id: String) -> bool:
+	if id.is_empty() or not _known("character", id): return false
+	var s := state()
+	if str(s.starter) != id or str(s.character) != id:
+		s.starter = id
+		s.character = id
+		_save(s)
+	apply_to_settings()
+	return true
 
 
 static func item_name(slot: String, id: String) -> String:
@@ -211,9 +233,11 @@ static func _settings() -> Node:
 ## Items opened above the last Level the Locker was seen at, up to `level`: [{slot, id, name, opens_at}].
 static func new_looks(level: int) -> Array:
 	var seen := int(state().seen_level)
+	var first := starter()
 	var out: Array = []
 	for slot in SLOTS:
 		for it in items(slot, level):
+			if slot == "character" and it.id == first: continue   # open since the first launch
 			if it.opens_at > seen and it.opens_at <= level:
 				out.append({"slot": slot, "id": it.id, "name": it.name, "opens_at": it.opens_at})
 	return out

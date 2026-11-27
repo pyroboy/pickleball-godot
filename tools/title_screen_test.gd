@@ -7,7 +7,11 @@ extends SceneTree
 ## - BETA tag, founder note and Send report only in beta; Pose Studio only when not beta;
 ##   the version line is BuildInfo.label() (+ " beta");
 ## - first launch: the question shows on a fresh profile, one tap records it in profile.json and
-##   play_log.jsonl, then the lesson offer; neither shows again; Back on the question = skipped;
+##   play_log.jsonl, then the lesson offer (three choices); "I know the controls" goes on to Name
+##   and look; Back there saves nothing and goes on to the play-record question (both sizes),
+##   whose "No thanks" closes it (asked, off); the next launch asks the name again, and Continue
+##   with a name closes it; nothing shows again; Back on the question = skipped; after "Start the
+##   lesson" the name and record steps are still due (the title reopens it after the match);
 ## - Send report opens an overlay that _on_close() removes; Open play (under PLAY DOUBLES, with
 ##   its note) opens the court board overlay, which _on_close() removes;
 ## - Stage 3 top bar row (s3-home): the player card as the first visible row above the title art,
@@ -28,6 +32,8 @@ const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const FirstLaunch = preload("res://scripts/ui/first_launch.gd")
 const YouScreen = preload("res://scripts/ui/you_screen.gd")
+const PlayerName = preload("res://scripts/progress/player_name.gd")
+const Analytics = preload("res://scripts/save/analytics.gd")
 const TITLE := "res://scenes/title.tscn"
 const TEST_ROOT := "user://swarm_test/s4-home-wiring/title/"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
@@ -239,7 +245,7 @@ func _tick(delta: float) -> void:
 			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "lesson", "lesson offer follows the answer")
 			if _overlay_is(FirstLaunch):
 				_check(_title._overlay._heading.text == "New here? Learn the controls in a short first match.", "lesson offer wording")
-				_check(_captions(_title._overlay._panel) == ["Start the lesson", "I know the controls"], "lesson offer buttons")
+				_check(_captions(_title._overlay._panel) == ["Start the lesson", "I already play pickleball", "I know the controls"], "lesson offer buttons %s" % [_captions(_title._overlay._panel)])
 			_size_i = 0
 		6:
 			root.size = SIZES[_size_i]; _wait = 0.3
@@ -251,10 +257,45 @@ func _tick(delta: float) -> void:
 		8:
 			_press(_title._overlay._panel, "I know the controls"); _wait = 0.2
 		9:
-			_check(_title._overlay == null, "I know the controls closes the overlay")
+			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "name", "I know the controls goes on to Name and look")
 			_check(_cfg_value("lesson_offer_seen") == true, "lesson_offer_seen saved")
+			_check(_cfg_value("knows_rules") == null, "I know the controls does not set knows_rules")
 			_check(not _title._loading, "no match started")
-			_size_i = 0
+			if _overlay_is(FirstLaunch):
+				var nl = _title._overlay._name_look
+				_check(is_instance_valid(nl) and nl.is_visible_in_tree() and not _title._overlay._panel.visible, "Name and look shows (the step panel hides)")
+			root.get_node("PauseController")._handle_back_request()
+			_wait = 0.2; _step = 30
+			return
+		30:
+			_check(not PlayerName.has_name(), "Back on Name and look saves no name")
+			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "record", "Back on Name and look goes on to the record question")
+			if _overlay_is(FirstLaunch):
+				_check(_title._overlay._heading.text == "Keep a play record?", "record question wording")
+				_check(_captions(_title._overlay._panel) == ["Keep a record", "No thanks"], "record buttons %s" % [_captions(_title._overlay._panel)])
+				var body: Array = _labels(_title._overlay._panel, []).map(func(l): return l.text)
+				_check(body.has("It stays on this phone and is sent only if you press Send report. See or delete it in Settings."), "record body wording")
+			_size_i = 0; _step = 31
+			return
+		31:
+			root.size = SIZES[_size_i]; _wait = 0.3; _step = 32
+			return
+		32:
+			_overlay_layout("record question %s" % [SIZES[_size_i]])
+			_size_i += 1
+			if _size_i < SIZES.size(): _step = 31; return
+			root.size = SIZES[0]; _wait = 0.2; _step = 33
+			return
+		33:
+			_press(_title._overlay._panel, "No thanks"); _wait = 0.2; _step = 34
+			return
+		34:
+			_check(_title._overlay == null, "No thanks closes the overlay")
+			PlayerProfile.drop_cache()
+			_check(Analytics.asked() and not Analytics.enabled(), "No thanks: asked, record off")
+			_check(FirstLaunch.should_show(), "the name is still due (asked again next launch)")
+			_size_i = 0; _step = 10
+			return
 		10:
 			root.size = SIZES[_size_i]; _wait = 0.3
 		11:
@@ -297,11 +338,28 @@ func _tick(delta: float) -> void:
 			# Second session, same profile: nothing shows again.
 			_open_title(); _wait = 0.4
 		15:
-			_check(_title._overlay == null, "answered profile: no question, no lesson offer")
+			# The name skipped last time: only Name and look shows; Continue with a name closes it.
+			_check(_overlay_is(FirstLaunch) and _title._overlay._step == "name", "next launch: only Name and look (skipped before)")
+			if _overlay_is(FirstLaunch) and is_instance_valid(_title._overlay._name_look):
+				var nl = _title._overlay._name_look
+				nl.set_name_text("Tester")
+				nl._continue.pressed.emit()
+			_wait = 0.3; _step = 40
+			return
+		40:
+			_check(_title._overlay == null, "Continue with a name closes first launch (nothing else due)")
+			_check(PlayerName.saved() == "Tester", "name saved (%s)" % PlayerName.saved())
+			_check(not FirstLaunch.should_show(), "first launch done for this profile")
+			_open_title(); _wait = 0.4; _step = 41
+			return
+		41:
+			_check(_title._overlay == null, "answered profile: no question, no lesson offer, no name, no record")
 			_check(_heard_lines().size() == 1, "still one heard_from line")
 			# Not beta (developer phone build): Pose Studio, no beta rows.
 			RuntimePolicy.beta_build = false
 			_open_title(); _wait = 0.4; _size_i = 0
+			_step = 16
+			return
 		16:
 			root.size = SIZES[_size_i]; _wait = 0.3
 		17:
@@ -334,7 +392,7 @@ func _tick(delta: float) -> void:
 			_check(bool(get_meta("controls_lesson", false)), "lesson sets the controls_lesson meta")
 			_check(get_meta("local_doubles", true) == false, "lesson loads like singles")
 			_check(_title._loading and _title._buttons.all(func(b): return b.disabled), "loading disables every button")
-			_check(FirstLaunch.should_show() == false, "first launch is done for this profile")
+			_check(FirstLaunch.should_show() and not PlayerName.has_name() and not Analytics.asked(), "after the lesson: name and record still due (the title reopens first launch)")
 			_remove_dir(TEST_ROOT)
 			_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "test profile removed")
 			DirAccess.remove_absolute("user://swarm_test/s4-home-wiring/")   # only when no other test folder is left

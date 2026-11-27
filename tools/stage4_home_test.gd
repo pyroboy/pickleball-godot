@@ -341,6 +341,9 @@ func _cup_flow(home: String, board: Node, menu_taps: int) -> void:
 func _run() -> void:
 	PlayerProfile.set_value("heard_from", "friend")
 	PlayerProfile.set_value("lesson_offer_seen", true)
+	# Stage 5 first launch also asks the name and the play-record question once: answered here.
+	(load("res://scripts/progress/player_name.gd") as GDScript).save("Tester")
+	(load("res://scripts/save/analytics.gd") as GDScript).set_opt_in(false)
 	# ================= Home on ===============================================================
 	_settings().set_session_override(HOME_KEY, true)
 	await _open_title()

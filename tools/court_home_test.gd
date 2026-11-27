@@ -15,6 +15,8 @@ extends SceneTree
 ##   body text >= 14 pt (board, matchup, You).
 ## - Stage 4 (s4-court-board) on the title's board: the Split / Challenge switch (Split by default,
 ##   today's rule line) sits above Rec / Rated, both just above PLAY; the Tournament entry shows.
+## - Stage 5 (s5-first-match): the returning player has a name and answered the record question
+##   (first launch not due); your WHO IS HERE row shows your saved name.
 ## Profile under user://swarm_test/s4-court-board/home/ (removed after). Exit 1 on any failure.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/court_home_test.gd -- --mobile-runtime
 
@@ -28,6 +30,8 @@ const YouScreen = preload("res://scripts/ui/you_screen.gd")
 const FirstLaunch = preload("res://scripts/ui/first_launch.gd")
 const Brand = preload("res://scripts/progress/rating_brand.gd")
 const MatchFormat = preload("res://scripts/match_format.gd")
+const PlayerName = preload("res://scripts/progress/player_name.gd")
+const Analytics = preload("res://scripts/save/analytics.gd")
 const TITLE := "res://scenes/title.tscn"
 const GAME := "res://scenes/game.tscn"
 const TEST_PARENT := "user://swarm_test/"
@@ -196,6 +200,9 @@ func _run() -> void:
 	# A returning player: the first-launch overlay is not due.
 	PlayerProfile.set_value("heard_from", "friend")
 	PlayerProfile.set_value("lesson_offer_seen", true)
+	PlayerName.save("Tester")
+	Analytics.set_opt_in(false)
+	_check(not FirstLaunch.should_show(), "returning player (name and record answered): first launch not due")
 	# --- Home off: the Beta 1 menu is the entry --------------------------------------------
 	_settings().set_session_override(HOME_KEY, false)
 	await _open_title()
@@ -223,7 +230,7 @@ func _run() -> void:
 	_check(board.current_rule() == OpenPlayCourt.RULE_SPLIT and court.rule() == OpenPlayCourt.RULE_SPLIT and board._rule_line.text.begins_with("Winners stay and split · "), "Split by default: today's rule line")
 	_check(_button(board, "Tournament") != null and board.find_child("Reign", true, false) == null, "Tournament entry shown, no reign card under Split")
 	# WHO IS HERE ratings, only through rating_brand
-	_check(_row_text(board, "You").contains(Brand.UNRATED), "YOU row: Unrated (%s)" % _row_text(board, "You").replace("\n", " | "))
+	_check(_row_text(board, "Tester").contains(Brand.UNRATED), "YOU row shows your name, Unrated (%s)" % _row_text(board, "Tester").replace("\n", " | "))
 	var regs: Array = court.regulars()
 	_check(regs.all(func(p): return _row_text(board, str(p.name)).contains("%s · %s %s" % [p.style_name, Brand.NAME, Brand.value_text(float(p.rating))])), "each regular: style · rating (RatingBrand)")
 	# TODAY empty, then the play log

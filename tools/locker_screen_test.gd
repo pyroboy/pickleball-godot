@@ -5,7 +5,8 @@ extends SceneTree
 ## body text >= 14 pt, the pixel font on headings and buttons only, three slots in two columns,
 ## locked items disabled with "Level n", the picked / equipped item marked with a word and a
 ## frame, select + EQUIP changes the saved state, EQUIP disabled with a reason when nothing new
-## is picked, new looks marked seen when shown, Back and `_on_close` close.
+## is picked, new looks marked seen when shown, Back and `_on_close` close; a first-launch
+## starter look (Locker.set_starter) shows open and ON at Level 1.
 ## Writes only under user://swarm_test/s4-locker/ (PlayerProfile.root), removed after; Settings
 ## is pinned, so user://settings.cfg is never written (checked).
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/locker_screen_test.gd -- --mobile-runtime --pin-settings
@@ -262,6 +263,26 @@ func _case(level: int, size: Vector2i) -> void:
 	_check(closed[0] == 1 and not is_instance_valid(screen), "%s %s closes once and frees" % [tag, "Back tap" if size.x != 375 else "_on_close"])
 
 
+## Stage 5 Name and look: a starter look picked on first launch shows open and ON at Level 1;
+## the other looks of its Level stay locked.
+func _starter_case() -> void:
+	root.size = SIZES[1]
+	await _wait(3)
+	_profile(1)
+	_check(Locker.set_starter("bruiser"), "starter Bruiser saved")
+	var screen = LockerScreen.new()
+	root.add_child(screen)
+	await _wait(5)
+	var b := _tile(screen, "character", "bruiser")
+	_check(b != null and not b.disabled and _status(b) == screen.WORDS.on, "starter: Bruiser open and ON at Level 1 (%s)" % [_status(b) if b != null else "none"])
+	var v := _tile(screen, "character", "veteran")
+	_check(v != null and v.disabled, "starter: Veteran still locked at Level 1")
+	var lines: Array = screen.find_children("*", "Label", true, false).filter(func(l): return l.has_meta("opening")).map(func(l): return l.text)
+	_check(lines.all(func(t): return not str(t).contains(Locker.item_name("character", "bruiser"))), "starter: not in the next openings %s" % [lines])
+	screen.queue_free()
+	await _wait(2)
+
+
 func _run() -> void:
 	await _wait(2)
 	var cfg := ProjectSettings.globalize_path("user://settings.cfg")
@@ -278,6 +299,7 @@ func _run() -> void:
 			root.size = size
 			await _wait(3)
 			await _case(level, size)
+	await _starter_case()
 	settings.set_value("video.player_profile", keep_look)
 	settings.set_value("video.paddle", keep_paddle)
 	_rm_tree(TEST_ROOT)
