@@ -27,6 +27,7 @@ const Brand := preload("res://scripts/progress/rating_brand.gd")
 const ProgressService := preload("res://scripts/progress/progress_service.gd")
 const Locker := preload("res://scripts/progress/locker.gd")
 const RedDot := preload("res://scripts/ui/red_dot.gd")
+const PlayerName := preload("res://scripts/progress/player_name.gd")
 
 ## Every word the bar shows, in one place (the rating's words come from rating_brand.gd).
 const WORDS := {
@@ -140,7 +141,7 @@ func _build_card() -> void:
 	top.name = "Top"
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(top)
-	_you = _label("You", WORDS.you, UiTheme.ACCENT)
+	_you = _label("You", PlayerName.shown(WORDS.you), UiTheme.ACCENT)   # your name once saved (Stage 5)
 	_you.set_meta("pixel_px", YOU_PX)
 	UiTheme.use_pixel(_you, YOU_PX)
 	top.add_child(_you)
@@ -178,6 +179,7 @@ func _label(node_name: String, text: String, colour: Color) -> Label:
 
 
 func _apply_view() -> void:
+	_you.text = PlayerName.shown(WORDS.you)
 	var unrated := bool(view.get("unrated", true))
 	_value.text = Brand.UNRATED if unrated else str(view.get("rating_text", Brand.value_text(float(view.get("rating", 0.0)))))
 	_provisional.visible = not unrated and bool(view.get("provisional", false))

@@ -4,8 +4,9 @@ extends SceneTree
 ## at 720x1280 and 375x667 the coach and Skip sit inside the viewport and safe area, clear
 ## of the stick and HIT pad, Skip >= 44 pt and text >= 14 pt; each of the five steps is
 ## driven (MOVE by holding the move input, the rest by emitting the game's own signals with
-## test payloads) and completes, the prompt changes, the done card shows and logs one
-## "done" line; a second lesson's Skip logs one "skipped" line; a match without the meta
+## test payloads) and completes, the prompt changes, the done card shows (with LEARN THE RULES
+## as its lime action above KEEP PLAYING / MAIN MENU; tools/rules_lesson_test.gd presses it) and
+## logs one "done" line; a second lesson's Skip logs one "skipped" line; a match without the meta
 ## has no ControlsLesson. Profile writes go to user://s1_tests/lesson/ (removed after).
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/controls_lesson_test.gd -- --mobile-runtime
 
@@ -87,7 +88,7 @@ func _layout_check(tag: String, lesson: Node) -> void:
 	_check(safe.grow(0.5).encloses(coach), "%s coach inside safe area %s" % [tag, safe])
 	var buttons: Array = []
 	if lesson._skip.is_visible_in_tree(): buttons.append(lesson._skip)
-	if lesson._done_box.is_visible_in_tree(): buttons.append_array([lesson._keep_button, lesson._menu_button])
+	if lesson._done_box.is_visible_in_tree(): buttons.append_array([lesson._rules_button, lesson._keep_button, lesson._menu_button])
 	_check(not buttons.is_empty(), "%s has a visible action" % tag)
 	for b in buttons:
 		var r: Rect2 = b.get_global_rect()
@@ -198,6 +199,9 @@ func _tick(delta: float) -> void:
 			_check(lesson.done.aim, "AIM completes on a flicked shot + contact")
 			_check(lesson._done_box.visible and not lesson._skip.visible, "done card shows, Skip hides")
 			_check(lesson._heading.text == lesson.WORDS.done_heading, "done heading '%s'" % lesson._heading.text)
+			_check(lesson._rules_button.visible and lesson._rules_button.text == lesson.WORDS.learn_rules and lesson._rules_button.get_index() < lesson._keep_button.get_parent().get_index(), "LEARN THE RULES above KEEP PLAYING / MAIN MENU")
+			var st: StyleBox = lesson._rules_button.get_theme_stylebox("normal")
+			_check(st is StyleBoxFlat and (st as StyleBoxFlat).bg_color.is_equal_approx(lesson.UiTheme.ACCENT), "LEARN THE RULES is the lime action (no knows_rules)")
 			_check(bool(PlayerProfile.get_value("lesson_done", false)), "done sets lesson_done")
 			var lines := _lesson_lines()
 			_check(lines.size() == 1 and str(lines[0].get("result")) == "done" and int(lines[0].get("steps", 0)) == 5, "one lesson line, done, 5 steps: %s" % [lines])

@@ -45,6 +45,7 @@ const OpenPlayCourt = preload("res://scripts/open_play/open_play_court.gd")
 const Tournament = preload("res://scripts/open_play/tournament.gd")
 const ProgressService = preload("res://scripts/progress/progress_service.gd")
 const Locker = preload("res://scripts/progress/locker.gd")
+const PlayerName = preload("res://scripts/progress/player_name.gd")
 ## Loaded at use time: the top bar and You preload this file (a preload here would be a cycle);
 ## the settings panel names the Settings autoload, which a tool script's preload cannot see.
 const SETTINGS_PANEL_PATH := "res://scripts/ui/settings_panel.gd"
@@ -573,7 +574,7 @@ static func you_rating_text(view: Dictionary) -> String:
 
 ## The YOU row: no look yet (a YOU plate), your own shots, your rating or Unrated.
 static func you_player() -> Dictionary:
-	return {"id": YOU, "name": WORDS.you, "look": "", "style_name": WORDS.you_style, "rating_text": you_rating_text(you_view())}
+	return {"id": YOU, "name": PlayerName.shown(WORDS.you), "look": "", "style_name": WORDS.you_style, "rating_text": you_rating_text(you_view())}
 
 
 func _build_rack(data: Dictionary, names: Dictionary) -> void:

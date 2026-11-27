@@ -11,6 +11,10 @@ extends CanvasLayer
 ##   HOLD  - a power shot (touch = false) that then meets the paddle
 ##   AIM   - a shot that met the paddle after a flick past FLICK_DEADZONE or a target > 1 m off centre
 ##
+## The done card offers LEARN THE RULES (Stage 5): it hides this coach and adds
+## scripts/ui/rules_lesson.gd as a sibling ("RulesLesson"). It is the lime action unless the
+## player said "I already play pickleball" (profile "knows_rules"), then KEEP PLAYING is.
+##
 ## Paused means stopped: default process mode; per frame only one position read.
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
@@ -27,6 +31,7 @@ const WORDS := {
 	"done_body": "Move, serve, tap, hold and aim. The match goes on.",
 	"keep_playing": "KEEP PLAYING",
 	"main_menu": "MAIN MENU",
+	"learn_rules": "LEARN THE RULES",
 	"move": "Drag the left stick to move",
 	"move_hint": "Left thumb, any direction",
 	# gameplay.left_handed: the stick sits on the right (scripts/ui/mobile_controls.gd).
@@ -57,6 +62,7 @@ const CONTACT_WINDOW_S := 1.5      # a chosen shot must meet the paddle within t
 const AIM_TARGET_X_M := 1.0
 const TICK_SECONDS := 1.2
 const LAYER := 55                  # above the HUD, below banners (60) and the pause menu (100)
+const RULES_LESSON_PATH := "res://scripts/ui/rules_lesson.gd"   # loaded at press time
 
 # Sizes in canvas units at the 720-wide reference (scaled by Layout.scale_for).
 const BODY_PX := 28.0              # 14.6 pt on a 375 pt phone
@@ -95,6 +101,8 @@ var _done_body: Label
 var _coach_box: VBoxContainer
 var _keep_button: Button
 var _menu_button: Button
+var _rules_button: Button
+var rules_lesson: Node             # the RulesLesson this card started (null before)
 
 func _init() -> void:
 	layer = LAYER
@@ -179,6 +187,15 @@ func _build() -> void:
 	_done_body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_done_body.add_theme_color_override("font_color", UiTheme.INK)
 	_done_box.add_child(_done_body)
+	var knows_rules: bool = bool(PlayerProfile.get_value("knows_rules", false))
+	_rules_button = Button.new()
+	_rules_button.name = "LearnRules"
+	_rules_button.text = WORDS.learn_rules
+	_rules_button.focus_mode = Control.FOCUS_NONE
+	if knows_rules: UiTheme.make_quiet(_rules_button, UiTheme.BLUE)
+	else: UiTheme.make_primary(_rules_button)
+	_rules_button.pressed.connect(learn_rules)
+	_done_box.add_child(_rules_button)
 	var row := HBoxContainer.new()
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_done_box.add_child(row)
@@ -187,7 +204,8 @@ func _build() -> void:
 	_keep_button.text = WORDS.keep_playing
 	_keep_button.focus_mode = Control.FOCUS_NONE
 	_keep_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	UiTheme.make_primary(_keep_button)
+	if knows_rules: UiTheme.make_primary(_keep_button)
+	else: UiTheme.make_quiet(_keep_button, UiTheme.BLUE)
 	_keep_button.pressed.connect(keep_playing)
 	row.add_child(_keep_button)
 	_menu_button = Button.new()
@@ -219,7 +237,7 @@ func _layout() -> void:
 	style.content_margin_bottom = 12 * s
 	_card.add_theme_stylebox_override("panel", style)
 	UiTheme.use_pixel(_heading, HEADING_PX * s)
-	for b in [_skip, _keep_button, _menu_button]:
+	for b in [_skip, _keep_button, _menu_button, _rules_button]:
 		UiTheme.use_pixel(b, HEADING_PX * s)
 		b.custom_minimum_size = Vector2(0, ceilf(BUTTON_H * s))
 	_skip.custom_minimum_size.x = ceilf(120 * s)
@@ -359,6 +377,15 @@ func skip() -> void:
 
 func keep_playing() -> void:
 	hide_coach()
+
+## LEARN THE RULES: the coach goes, the rules lesson starts in this match (once).
+func learn_rules() -> void:
+	hide_coach()
+	if is_instance_valid(rules_lesson) or game == null or not is_instance_valid(game): return
+	rules_lesson = (load(RULES_LESSON_PATH) as GDScript).new()
+	rules_lesson.name = "RulesLesson"
+	game.add_child(rules_lesson)
+	rules_lesson.setup(game)
 
 func main_menu() -> void:
 	hide_coach()
