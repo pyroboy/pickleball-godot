@@ -10,6 +10,10 @@ extends RefCounted
 ## Every act eases in and out (EASE s) from whatever the idle shows, and the idle plays for a few
 ## seconds between acts. Arms are placed by a two-bone reach from the drawn shoulder, on top of
 ## the idle's own deltas, so the arms stay on the body as it breathes and stands up.
+## Head: with no ball around, the hero's built head is turned ~60 deg to the side and tipped down
+## (it read as staring at the paddle). Every frame, idle included, the head is first straightened
+## to face where the body faces, level; the idle's glances stay on top. Facing is measured as the
+## rig picks the head card: the drawn basis times the player's forward axis.
 
 const ACTS := ["look_cam", "cross_arms", "hand_hip", "dribble", "paddle_toss"]
 const LENGTH := {"look_cam": 3.5, "cross_arms": 5.5, "hand_hip": 5.5, "dribble": 6.0, "paddle_toss": 4.4}
@@ -63,9 +67,10 @@ func force(name: String) -> void:
 func apply(ml, delta: float) -> void:
 	_advance(delta)
 	ball.visible = false
-	if act == "" or weight <= 1e-3: return
 	var p = ml._rig._player
 	if p == null: return
+	_straighten_head(ml, p)
+	if act == "" or weight <= 1e-3: return
 	var body := _frame(ml, p)
 	if body.is_empty(): return
 	match act:
@@ -173,25 +178,44 @@ static func _turn(pivot: Vector3, a: Vector3, b: Vector3) -> Transform3D:
 
 # ------------------------------------------------------------------ the acts
 
-## The head turns toward the camera (flat), plus `pitch_deg` (negative = chin up).
+## Where the head card faces (as pixel_card_rig.gd _cell_for): drawn basis times the forward axis.
+static func head_facing(ml, p) -> Vector3:
+	var head: Node3D = p.body_pivot.get_node_or_null("TorsoMesh/HeadMesh")
+	if head == null: return Vector3.ZERO
+	return (ml._deltas.get(head, Transform3D.IDENTITY) * head.global_transform).basis * p._get_forward_axis()
+
+## Before the idle's own head motion: turn the built head to face where the body faces, level.
+func _straighten_head(ml, p) -> void:
+	var head: Node3D = p.body_pivot.get_node_or_null("TorsoMesh/HeadMesh")
+	if head == null: return
+	var plain: Transform3D = head.global_transform
+	var plain_fwd: Vector3 = plain.basis * p._get_forward_axis()
+	var body_fwd: Vector3 = _drawn(ml, p.body_pivot).basis * p._get_forward_axis()
+	body_fwd.y = 0.0
+	if plain_fwd.length() < 1e-4 or body_fwd.length() < 1e-4: return
+	var fix := _turn(plain.origin, plain_fwd, body_fwd)
+	ml._deltas[head] = ml._deltas.get(head, Transform3D.IDENTITY) * fix
+
+## The head turns to face the camera (blended by w, at most LOOK_MAX_DEG from where it was), plus
+## `pitch_deg` (negative = chin up).
 func _look(ml, p, w: float, pitch_deg: float) -> void:
 	if _cam == null or w <= 1e-3: return
 	var head: Node3D = p.body_pivot.get_node_or_null("TorsoMesh/HeadMesh")
 	if head == null: return
 	var dh: Transform3D = ml._deltas.get(head, Transform3D.IDENTITY)
 	var at: Vector3 = (dh * head.global_transform).origin
-	var facing: Vector3 = dh.basis * p._get_forward_axis()
-	facing.y = 0.0
+	var facing: Vector3 = head_facing(ml, p)
 	var to_cam: Vector3 = _cam.global_position - at
-	to_cam.y = 0.0
 	if facing.length() < 1e-4 or to_cam.length() < 1e-4: return
-	var yaw := clampf(facing.normalized().signed_angle_to(to_cam.normalized(), Vector3.UP), -deg_to_rad(LOOK_MAX_DEG), deg_to_rad(LOOK_MAX_DEG))
-	var turn := Basis(Vector3.UP, yaw * w)
-	var new_facing: Vector3 = turn * facing.normalized()
-	var tilt_axis := new_facing.cross(Vector3.UP).normalized()
-	var tilt := Basis(tilt_axis, deg_to_rad(pitch_deg)) if absf(pitch_deg) > 0.01 else Basis.IDENTITY
-	var b := tilt * turn
-	ml._deltas[head] = Transform3D(b, at - b * at) * dh
+	var full := facing.normalized().angle_to(to_cam.normalized())
+	var share := w * minf(1.0, deg_to_rad(LOOK_MAX_DEG) / maxf(full, 1e-4))
+	var aim: Vector3 = facing.normalized().slerp(to_cam.normalized(), share)
+	var turn := _turn(at, facing, aim)
+	if absf(pitch_deg) > 0.01:
+		var axis := aim.cross(Vector3.UP).normalized()
+		var b := Basis(axis, deg_to_rad(pitch_deg))
+		turn = Transform3D(b, at - b * at) * turn
+	ml._deltas[head] = turn * dh
 
 ## Both hands to the opposite upper arm, one forearm over the other, elbows out and a little down.
 func _cross_arms(ml, body: Dictionary) -> void:

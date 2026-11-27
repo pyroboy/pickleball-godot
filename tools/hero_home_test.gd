@@ -129,6 +129,7 @@ func _act_checks() -> void:
 	_check(acts != null, "acts: hero acts present")
 	if acts == null: return
 	await _frames(10)
+	acts.set("_idle_left", 99.0)   # hold the idle for the idle check below
 	var rig = court.rig()
 	_check(rig != null and rig._motion != null and rig._motion.post_hook.is_valid(), "acts: hooked into the hero's motion layer")
 	if rig == null or rig._motion == null: return
@@ -138,15 +139,24 @@ func _act_checks() -> void:
 	var cam: Vector3 = court._cam.global_position
 	var head: Node3D = p.body_pivot.get_node("TorsoMesh/HeadMesh")
 	# look_cam: the head turned to the camera (flat angle)
+	# idle (no act): the head is straightened to the body, so the face card is the front or next to it
+	var idle_cells := {}
+	for i in 60:
+		await process_frame
+		if acts.act == "": idle_cells[int(rig._cells.get("head", -1))] = true
+	var idle_ok := true
+	for c in idle_cells: idle_ok = idle_ok and int(c) in [14, 15, 0, 1, 2]
+	_check(idle_ok, "acts: idle head faces front, not side-on (cells %s)" % str(idle_cells.keys()))
 	acts.force("look_cam")
 	await _frames(75)
+	# measured as the rig picks the head card (drawn basis times the forward axis), and the card drawn
 	var hx: Transform3D = rig._xf(head)
-	var facing: Vector3 = hx.basis * (head.global_transform.basis.inverse() * f)
-	facing.y = 0.0
+	var facing: Vector3 = hx.basis * f
 	var to_cam: Vector3 = cam - hx.origin
-	to_cam.y = 0.0
 	var off_deg: float = rad_to_deg(facing.normalized().angle_to(to_cam.normalized()))
 	_check(off_deg < 15.0, "acts: look_cam faces the camera (%.0f deg off)" % off_deg)
+	var cell: int = int(rig._cells.get("head", -1))
+	_check(cell in [15, 0, 1], "acts: look_cam draws the front head card (cell %d of 16)" % cell)
 	# cross_arms: each hand across the chest, on the other side of the body
 	acts.force("cross_arms")
 	await _frames(80)
