@@ -118,6 +118,8 @@ var _level_up_label: Label
 var _badge_holder: Control
 var _fit_pending := false
 var _rewards_shown := false
+## Why the rating prompt did not ask at this result ("" = asked, "-" = not considered yet).
+var rating_reason := "-"
 ## True only where the Shot book can open from here (not in a match): then a new shot's pop-up
 ## offers "See shot" (signal see_shot).
 var shot_book_reachable := false
@@ -127,7 +129,6 @@ var rally_saver: Callable = Callable()
 var _rally_actions: HBoxContainer
 var _watch: Button
 var _save: Button
-var _rating_considered := false
 
 
 ## The info the screen shows, from MatchStats' summary and ProgressService's outcome ({} when
@@ -527,13 +528,6 @@ func _show_rewards() -> void:
 	_consider_rating()
 
 
-## Once per result, after the steps and the rewards: the rules live in rating_prompt.gd.
-func _consider_rating() -> void:
-	if _rating_considered: return
-	_rating_considered = true
-	RatingPrompt.consider(bool(info.get("won", false)), {"mode": str(info.get("mode", ""))})
-
-
 func _queue_rewards() -> void:
 	var list: Array = info.get("rewards", [])
 	if list.is_empty(): return
@@ -544,6 +538,21 @@ func _queue_rewards() -> void:
 	if shot_book_reachable:
 		opts = {"actions": {"shot": {"action_caption": WORDS.see_shot}}, "on_action": _on_reward_action}
 	RewardPopup.queue(self, split.big, opts)
+
+
+## Stage 5: the App Store rating prompt, once per result, after the reveal and the rewards
+## (info.mode when the owner gives it, else from info.cup). RatingPrompt keeps
+## its own rules (never after a loss, not in the first session, 120 days apart, 3 a year) and
+## does nothing without the PixelReview plugin. This screen is only reached after open play
+## and cup games, so the mode is one of those two.
+func _consider_rating() -> void:
+	var mode := str(info.get("mode", ""))
+	if mode == "":
+		var cup: Variant = info.get("cup", {})
+		mode = "tournament" if cup is Dictionary and not (cup as Dictionary).is_empty() else "open_play"
+	var won := bool(info.get("won", false))
+	rating_reason = RatingPrompt.would_ask(won, {"mode": mode})
+	if rating_reason == "": RatingPrompt.consider(won, {"mode": mode})
 
 
 func _on_reward_action(kind: String, id: String) -> void:

@@ -368,3 +368,104 @@ kind (found by s4-cup-screens) and for a gold shot tier; now LEVEL UP and SHOT B
   the last rally); a person decides now or in Stage 5's replay view.
 - Unswitched by design: the practice drill feed fix (exchange drills stalled; feeds now wait for the physics
   tick). It changes practice drills only; matches never feed, and the defaults bench is IDENTICAL.
+
+## Stage 5
+
+Verified on `swarm/integration` at `0bc05c1` plus this verifier's docs commit. Merged: `s5-foundation`,
+`s5-platform`, `s5-accessibility`, `s5-boards` (by the lead) and `s5-share-card` (by this verifier: it was
+committed and tested on its branch, its bench IDENTICAL, but not merged). **Not merged:** `s5-first-match`
+and `s5-replay-view`: their branches have no commits past `da9f088`; their work sits uncommitted in their
+own worktrees (last touched 09:28), which the verifier leaves alone. Package notes:
+`docs/swarm/packages/s5-*.md`. Every new switch is off by default and the defaults bench is IDENTICAL.
+
+### What was built, by plan item
+
+1. **First-match rule lessons (two-bounce, kitchen, scoring); name and look.** NOT DONE (see below). Built
+   underneath: `scripts/progress/player_name.gd` (sanitised name, 12 characters, saved in profile.json;
+   `tools/player_name_tests.gd` 31), shown on the result card as "<name> & <partner>" once saved. No screen
+   asks for the name yet. The look is chosen in the Stage 4 Locker.
+2. **Game Center boards: Friends and World.** `scripts/save/cloud_save.gd` `load_scores` / `BOARD_RATING
+   "pp_rating"` (scale 100) on the none / stand-in / plugin backends; `progress_service.gd` submits a placed
+   rating after each counted rated game; You shows FRIENDS AND WORLD with a RATED tag and designed offline,
+   signed-out, not-placed and empty states. Tests: `boards_tests` (45), `progress_model_tests` (126),
+   `you_screen_test` (1440).
+3. **A replay view for the phone's own screen recording (upright, clean HUD); sharing a rally file after
+   it.** NOT DONE (see below). What exists: photo mode's HIDE (Stage 1, `photo_clean_view_test` 51) leaves
+   only the court picture and the logo, with a saved rally playing.
+4. **Opt-in analytics, privacy policy and labels, age rating, left-handed controls, colour-blind-safe team
+   colours, a support contact, the App Store rating prompt.**
+   - Opt-in play record (local only): `scripts/save/analytics.gd` (off and not asked by default, whitelisted
+     fields, mirrored from `PlayerProfile.append_play`, written only when on, deleted when turned off) and
+     `scripts/ui/analytics_view.gd`; Settings > Gameplay > About: "Keep a play record", SEE, DELETE (twice);
+     the beta report's zip holds it only when on. Tests: `analytics_tests` (34), `player_profile_tests`,
+     `settings_s5_test` (131), `beta_report_test` (76). The first-launch play-record question is part of
+     the unmerged s5-first-match.
+   - Drafts for a person: `docs/PRIVACY_POLICY_DRAFT.md`, `docs/APP_PRIVACY_LABELS_DRAFT.md` (Data Not
+     Collected), `docs/AGE_RATING_DRAFT.md` (4+).
+   - Left-handed controls `gameplay.left_handed` (off): pads, caption, CANCEL, PHOTO / REC, the timing ring
+     and the guide words mirror; gestures keep their meaning. `left_handed_test` (317).
+   - Team colours `video.team_colours` (0 Classic): Okabe-Ito based safe set for fills, words, accents and
+     the LED board, through `UiTheme.team_colour` / `team_text_colour` / `team_accent` /
+     `team_board_colour`. `team_colours_test` (94, with OKLab distances under protan / deutan / tritan).
+   - Support contact and privacy URL: `scripts/launch_info.gd` (both "" today, their About lines hidden).
+   - Rating prompt: `scripts/platform/rating_prompt.gd` (wins in open play or a cup only, not in the first
+     session, 120 days apart, 3 a year, singleton `PixelReview`); this verifier wired its caller: the result
+     screen considers it once when its reveal ends (`result_screen_test` +4 checks).
+5. **Purchase code in place but off; the founder period's end date announced.** `scripts/platform/store.gd`
+   (`PURCHASES_ON := false`, `PRODUCT_IDS := []`, buy / restore refuse "store_closed"; no caller, no price
+   string in the UI: `platform_tests` scans). `scripts/progress/founder.gd` (`END_DATE := ""`): the You
+   screen shows the founder card once a person sets the date; nothing is announced until then.
+6. **A share button on the result card and on a saved rally.** Result card: done (`s5-share-card`): SHARE and
+   Back under the picture only when a share sheet exists; capture without buttons or hint, PNG under
+   `PlayerProfile.root/share/`, handed to `scripts/platform/share_sheet.gd` (`PixelShare` plugin, Mac
+   stand-in). `result_card_share_test` (45) at 720x1280 and 375x667. Saved rally: NOT DONE (s5-replay-view).
+7. **Soft launch first (Canada, then the United States).** Hand-off items 17 and 18: App Store Connect only.
+
+### Checks (stage verifier, on the merged tree)
+
+| Check | Result |
+|---|---|
+| `--import` after the merge | no errors |
+| Smoke `--headless --quit-after 600` | baseline only: `ERROR: 2 resources still in use at exit` |
+| Smoke with `-- --mobile-runtime --beta` | baseline only |
+| Every `tools/*_tests.gd` (30) and `tools/*_test.gd` (27), each with its header's Run line, headless | all exit 0, 0 failed, except the baseline `human_shot_choice_tests` (9 checks, 1 FAIL "tap/hold boundary at 0.18 s of a 0.45 s charge"); `autopose_handles_tests` 54/0 with its baseline `studio_viewport.gd:646` script error; `beta_report_test`'s "SCRIPT ERROR" hit is a PASS label. New in Stage 5: analytics 34, player_name 31, platform 75, boards 45, settings_s5 131, left_handed 317, team_colours 94, result_card_share 45. Grown: settings_keys 193, player_profile 46, beta_report 76, progress_model 126, you_screen 1440, result_screen 126. The rest as in Stage 4 (open_play_screens 434, pause_menu 153, controls_lesson 137, title_screen 381, shot_style 2834, fault 62 with 1 known gap, ...) |
+| Screen tests with `--fixed-fps 60 -- --mobile-runtime` (settings_s5, left_handed, result_card_share, you_screen, result_screen, beta_report) | all exit 0, 0 failed; each checks 720x1280 and 375x667 (you_screen also 390x844): actions inside the viewport and safe area, new targets >= 44 pt, body text >= 14 pt (smallest 14.1 pt). Existing match buttons under 44 pt are reported, not failed (plan corrected) |
+| Windowed run (`PIXEL_PROFILE_ROOT=user://swarm_test/windowed/ tools/run_mac.sh`, 25 s, `tools/game_errors.sh`, under the lock) | no errors, 0 SCRIPT ERROR lines in logs/game.log; the one known benign warning (title menu ball camera interpolated outside physics) |
+| Defaults bench `s5_final` (seed 1, 60 s, Easy, under the lock) + `pose_diff` vs `scratchpad/ref/bench_swarm_base.pose.jsonl` | IDENTICAL within 1.00 mm, max 0.000 mm, 1800 of 1800 ticks; points 3, serves 4, rally 7.0 s, 0 script errors. No bisect needed. Its timing shared the Mac with the test runner |
+| Serial re-run `s5_final2` (after the rating prompt caller) | IDENTICAL, 0 script errors, same points. Scoped tick 2.85 ms (budget 3, OK); worst tick mean 8.1 / p90 8.7 ms (over 6 ms, as on the base; Stage 4 7.7 / 8.0, within run-to-run spread; Stage 5 adds no per-tick work) |
+| Switch-on benches (packages) | `s5found_on` and `s5acc_on` (`SETS=gameplay.left_handed=true`): IDENTICAL, nothing moved (the all-AI bench sends no touches; the touch path is `left_handed_test`). `video.team_colours` is colours only. Switch-off runs `s5found_off`, `s5acc_off`, `s5acc_rf_off`, `s5boards_off`, `s5share_off`: IDENTICAL |
+| Hard limits across `git diff swarm/stage-4..HEAD` (64 files at 0bc05c1) | no network calls (no HTTPRequest / HTTPClient / socket / WebSocket / shell_open / OS.execute / URL in scripts; the only hit is platform_tests' scan list); no `print` in game scripts; nothing under BodyPivot (pixel_card_rig.gd only reads the accent colour at setup and on the setting's change); no new `_process` / `_physics_process`; the play record view is PROCESS_MODE_ALWAYS like Settings' other overlays, with nothing ticking on it; purchases off (`PURCHASES_ON := false`, empty `PRODUCT_IDS`, no caller); no file outside the repository in the diff. Tests write under `user://swarm_test/` |
+
+Fix by this verifier: `RatingPrompt.consider` had no caller (s5-platform said the result screen would call it;
+no package did). `scripts/ui/result_screen.gd` now considers it once, when the reveal ends, mode "tournament"
+for a cup game, else "open_play"; without the `PixelReview` plugin it does nothing. Checks: not before the
+reveal, a loss never asks, a cup win passes the mode rule and the first session holds it, two reveal_all
+calls ask at most once.
+
+### Not checked
+
+- Anything on a phone: real safe areas (headless the full screen is safe), the left-handed pads against the
+  notch and home bar, team colours in daylight and by a colour-blind tester, the About section's scroll.
+- Any iOS plugin: `PixelShare`, `PixelReview`, `PixelStore` and the `PixelCloud` boards method do not exist;
+  the plugin paths are tested only against fake objects. The real viewport capture for SHARE on a real
+  renderer and the Mac stand-in pressed by hand in a window.
+- The windowed run opened the title only; Settings, You and the result card were driven by headless tests.
+- The scripted human-seat bench with left-handed on (the all-AI bench sends no touches).
+- Whether the draft privacy, label and age-rating answers match Apple's forms on the day of filing.
+
+### NOT DONE
+
+- **First-match rule lessons (two-bounce, kitchen, scoring) and the name and look screen**, with the
+  first-launch lesson offer and the play-record question: package `s5-first-match` did not commit
+  (uncommitted `scripts/ui/rules_lesson.gd`, `scripts/ui/name_look.gd`, `tools/rules_lesson_test.gd` and
+  changes to `first_launch.gd`, `controls_lesson.gd`, `court_board.gd`, `top_bar.gd`, `locker.gd` in its
+  worktree). Missing in the game: any rule lesson, any screen to type the name, the first-launch question
+  for the play record.
+- **The upright replay view for screen recording and the share button on a saved rally**, with the result's
+  best rally Watch / Save carried from Stage 3: package `s5-replay-view` did not commit (uncommitted changes
+  to `photo_history.gd`, `photo_mode.gd`, `result_screen.gd`, `open_play_match.gd`, new
+  `tools/replay_view_test.gd`). Missing: CLEAN PLAY (auto-hidden take), the 9:16 crop, keeping more than the
+  last rally, SHARE on a saved rally. Photo mode's HIDE remains the clean view for now.
+- Hand-off items that depend on these (13 first launch and lessons, 14 CLEAN PLAY and WATCH / SAVE, 15
+  watching new players do the lessons) cannot be done until both packages land.
+- Everything else in Stage 5 is built or in `HANDOFF.md`.
