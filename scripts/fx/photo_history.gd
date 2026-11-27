@@ -13,6 +13,8 @@ extends Node
 ## where they are. Only the joints under each player are placed (parents before children), the
 ## drawn ball is moved through a meta the ball's drawing honours, and at the end every joint
 ## gets back exactly the local transform it had when photo mode opened.
+const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+
 var game: Node
 var _players: Array = []
 var _joints: Array = []     # per player: Array[Node3D], parents before children
@@ -25,6 +27,8 @@ func setup(p_game: Node) -> void:
 	game = p_game
 	name = "PhotoHistory"
 	process_physics_priority = 100000   # after every pose of the tick is final
+	# A new match (rematch, or open play's next game) starts a new best rally.
+	if game.has_signal("match_reset") and not game.match_reset.is_connected(_on_match_reset): game.match_reset.connect(_on_match_reset)
 
 ## The C++ recorder (native/src/pickle_replay.cpp, class PickleReplay), when the library is in
 ## this build and the `native_math` switch is on. It keeps the rally as one flat block in the
@@ -131,6 +135,8 @@ const RALLY_MIN_TICKS := 45        # shorter than 1.5 s (a serve fault) is not w
 const RALLY_KEEP := 10
 const RALLY_DIR := "user://rallies"
 const RALLY_VERSION := 1
+## Where saved rallies go (tests point it at their own folder, never user://rallies).
+static var rally_dir := RALLY_DIR
 var _rally: Array = []
 var _rally_live := false
 var _rally_tail := -1
@@ -155,7 +161,9 @@ func _track_rally(record: Array) -> void:
 				_rally_live = false
 				_last_rally = _rally
 				_rally = []
-				if _last_rally.size() >= RALLY_MIN_TICKS: rally_ready.emit(float(_last_rally.size()) / float(Engine.physics_ticks_per_second))
+				if _last_rally.size() >= RALLY_MIN_TICKS:
+					_consider_best_script(_last_rally)
+					rally_ready.emit(float(_last_rally.size()) / float(Engine.physics_ticks_per_second))
 	_last_state = state
 
 ## _track_rally for the C++ recorder: the same rally rules, the records kept on its side.
@@ -177,35 +185,60 @@ func _track_native(state: int, at: Vector3, motion: Vector3, turn: Basis) -> voi
 					_rally_live = false
 					var ticks: int = _native.recorded()
 					_native.finish()
-					if ticks >= RALLY_MIN_TICKS: rally_ready.emit(float(ticks) / float(Engine.physics_ticks_per_second))
+					_last_in_best = false
+					if ticks >= RALLY_MIN_TICKS:
+						_consider_best_native(ticks)
+						rally_ready.emit(float(ticks) / float(Engine.physics_ticks_per_second))
 					else: _native.drop_finished()
 	_last_state = state
 
 func has_unsaved_rally() -> bool:
-	if _native != null: return _native.finished_ticks() >= RALLY_MIN_TICKS
+	if _native != null: return _native.finished_ticks() >= RALLY_MIN_TICKS or _last_in_best
 	return _last_rally.size() >= RALLY_MIN_TICKS
 
 ## Writes the rally that just ended (compressed; 12 numbers per joint per tick, plus the ball).
 func save_last_rally() -> bool:
 	if not has_unsaved_rally(): return false
-	DirAccess.make_dir_recursive_absolute(RALLY_DIR)
+	DirAccess.make_dir_recursive_absolute(rally_dir)
 	if _native != null:
 		# Room for the new file first; then the write (and its compression) runs on a worker
 		# thread, so the match never waits for it.
 		var kept: Array = _rally_files()
-		for extra in range(RALLY_KEEP - 1, kept.size()): DirAccess.remove_absolute("%s/%s" % [RALLY_DIR, kept[extra]])
-		var path: String = "%s/%d.rally" % [RALLY_DIR, int(Time.get_unix_time_from_system())]
+		for extra in range(RALLY_KEEP - 1, kept.size()): DirAccess.remove_absolute("%s/%s" % [rally_dir, kept[extra]])
+		var path: String = _new_rally_path()
+		if _last_in_best:
+			# This rally's block already went to the best file (the recorder hands its block
+			# over once): copy that file, on a worker, once its own write is done.
+			_last_in_best = false
+			var after: int = _best_task
+			_best_task = WorkerThreadPool.add_task(_copy_when_written.bind(after, _best_file(), path))
+			return true
 		WorkerThreadPool.add_task(Callable(_native, "save_finished").bind(path, Engine.physics_ticks_per_second))
 		return true
-	var file := FileAccess.open_compressed("%s/%d.rally" % [RALLY_DIR, int(Time.get_unix_time_from_system())], FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if not _write_records(_new_rally_path(), _last_rally): return false
+	_last_rally = []
+	var saved: Array = _rally_files()
+	for extra in range(RALLY_KEEP, saved.size()): DirAccess.remove_absolute("%s/%s" % [rally_dir, saved[extra]])
+	return true
+
+## A new file name in rally_dir: the save time (unix seconds), one later if that is taken.
+func _new_rally_path() -> String:
+	var stamp: int = int(Time.get_unix_time_from_system())
+	while FileAccess.file_exists("%s/%d.rally" % [rally_dir, stamp]): stamp += 1
+	return "%s/%d.rally" % [rally_dir, stamp]
+
+## The script recorder's file (the same layout the C++ recorder writes).
+func _write_records(path: String, records: Array) -> bool:
+	if records.is_empty(): return false
+	var file := FileAccess.open_compressed(path, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
 	if file == null: return false
-	var rows: Array = _last_rally[0][0]
+	var rows: Array = records[0][0]
 	file.store_32(RALLY_VERSION)
 	file.store_32(Engine.physics_ticks_per_second)
-	file.store_32(_last_rally.size())
+	file.store_32(records.size())
 	file.store_32(rows.size())
 	for row in rows: file.store_32((row as Array).size())
-	for record in _last_rally:
+	for record in records:
 		var numbers := PackedFloat32Array()
 		for row in record[0]:
 			for xf: Transform3D in row:
@@ -216,14 +249,11 @@ func save_last_rally() -> bool:
 		numbers.append_array(PackedFloat32Array([at.x, at.y, at.z, motion.x, motion.y, motion.z, turn.x.x, turn.x.y, turn.x.z, turn.y.x, turn.y.y, turn.y.z, turn.z.x, turn.z.y, turn.z.z]))
 		file.store_buffer(numbers.to_byte_array())
 	file.close()
-	_last_rally = []
-	var saved: Array = _rally_files()
-	for extra in range(RALLY_KEEP, saved.size()): DirAccess.remove_absolute("%s/%s" % [RALLY_DIR, saved[extra]])
 	return true
 
 func _rally_files() -> Array:
 	var names: Array = []
-	var dir := DirAccess.open(RALLY_DIR)
+	var dir := DirAccess.open(rally_dir)
 	if dir == null: return names
 	for name in dir.get_files():
 		if name.ends_with(".rally"): names.append(name)
@@ -235,7 +265,7 @@ func _rally_files() -> Array:
 func saved_rallies() -> Array:
 	var out: Array = []
 	for name in _rally_files():
-		var path: String = "%s/%s" % [RALLY_DIR, name]
+		var path: String = "%s/%s" % [rally_dir, name]
 		var file := FileAccess.open_compressed(path, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 		if file == null: continue
 		var version: int = file.get_32()
@@ -392,3 +422,81 @@ func end() -> void:
 	if not _open: return
 	show_present()
 	_open = false
+
+# ---------------------------------------------------------------- the best rally of the match
+## The longest rally of the match so far (by ticks), kept as one file the result screen can
+## play (WATCH) or keep (SAVE): written each time a longer one ends, over the last, in best_dir
+## (outside rally_dir, so the saved list, RALLY_KEEP and the beta report do not change). A new
+## match starts again from none. Written only where saves are allowed (_writes_allowed): never
+## under autoplay (benches), never from a tool script or headless on the real folders.
+const BEST_DIR := "user://rallies_best/"
+const BEST_NAME := "match_best.rally"
+static var best_dir := BEST_DIR
+var _best_ticks := 0
+var _best_task := -1          # the worker writing (or copying) the best file; -1 = none
+var _last_in_best := false    # C++ recorder: the rally that just ended went to the best file
+
+static func _writes_allowed(dir: String) -> bool:
+	if RuntimePolicy.autoplay: return false
+	if dir.begins_with(RALLY_DIR):   # the real folders (user://rallies and user://rallies_best)
+		if DisplayServer.get_name() == "headless": return false
+		var loop: MainLoop = Engine.get_main_loop()
+		if loop != null and loop.get_script() != null: return false
+	return true
+
+func _best_file() -> String:
+	return best_dir.path_join(BEST_NAME)
+
+## The best file's worker is done (it always is long before anyone asks).
+func _settle_best_task() -> void:
+	if _best_task < 0: return
+	WorkerThreadPool.wait_for_task_completion(_best_task)
+	_best_task = -1
+
+## On a worker: wait for the best file's own write, then copy it to a saved rally.
+func _copy_when_written(task: int, from: String, to: String) -> void:
+	if task >= 0: WorkerThreadPool.wait_for_task_completion(task)
+	DirAccess.copy_absolute(from, to)
+
+func _consider_best_native(ticks: int) -> void:
+	if ticks <= _best_ticks or not _writes_allowed(best_dir): return
+	_settle_best_task()
+	DirAccess.make_dir_recursive_absolute(best_dir)
+	_best_ticks = ticks
+	_last_in_best = true
+	_best_task = WorkerThreadPool.add_task(Callable(_native, "save_finished").bind(_best_file(), Engine.physics_ticks_per_second))
+
+## The script recorder's rally: written on a worker (the records are never changed after the
+## rally ends; a new rally starts a new array), so the match does not wait for the compression.
+func _consider_best_script(records: Array) -> void:
+	if records.size() <= _best_ticks or not _writes_allowed(best_dir): return
+	_settle_best_task()
+	DirAccess.make_dir_recursive_absolute(best_dir)
+	_best_ticks = records.size()
+	_best_task = WorkerThreadPool.add_task(_write_records.bind(_best_file(), records))
+
+func _on_match_reset(_score_before: Array = []) -> void:
+	_settle_best_task()
+	_best_ticks = 0
+	_last_in_best = false
+	if _writes_allowed(best_dir) and FileAccess.file_exists(_best_file()): DirAccess.remove_absolute(_best_file())
+
+## The best rally's file this match, "" when there is none.
+func best_rally_path() -> String:
+	_settle_best_task()
+	return _best_file() if _best_ticks > 0 and FileAccess.file_exists(_best_file()) else ""
+
+func best_rally_seconds() -> float:
+	return float(_best_ticks) / float(Engine.physics_ticks_per_second) if best_rally_path() != "" else 0.0
+
+## Keeps the best rally as a normal saved rally in rally_dir (the newest RALLY_KEEP stay).
+func save_best_rally() -> bool:
+	var from: String = best_rally_path()
+	if from == "" or not _writes_allowed(rally_dir): return false
+	DirAccess.make_dir_recursive_absolute(rally_dir)
+	var kept: Array = _rally_files()
+	for extra in range(RALLY_KEEP - 1, kept.size()): DirAccess.remove_absolute("%s/%s" % [rally_dir, kept[extra]])
+	return DirAccess.copy_absolute(from, _new_rally_path()) == OK
+
+func _exit_tree() -> void:
+	_settle_best_task()

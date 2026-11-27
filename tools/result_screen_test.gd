@@ -9,6 +9,11 @@ extends SceneTree
 ## show as toasts and big ones as pop-ups, once, and not while paused; "See shot" only where the
 ## Shot book is reachable; the Level step's first-win and daily lines; the cup line and the card's
 ## medal line; the card's frame in the Locker colour.
+## Stage 5 (s5-replay-view): WATCH / SAVE on the longest-rally line only with info.best_rally_path,
+## inside the viewport and the safe area, targets >= 44 pt, live only once the line shows; WATCH
+## emits the path, SAVE calls rally_saver and says Saved / Not saved; the rating prompt is asked
+## once on a win (stand-in, a profile whose first session is past, in its own test root that is
+## removed afterwards) and never on a loss.
 ## Writes nothing (the profile root points at user://swarm_test/s4-cup-screens/result/, never
 ## written, removed afterwards).
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/result_screen_test.gd -- --mobile-runtime
@@ -329,6 +334,8 @@ func _run() -> void:
 	await _rewards_checks()
 	await _cup_checks()
 	await _rating_prompt_checks()
+	await _watch_save_checks()
+	await _rating_asks_once_checks()
 	await _frames(2)
 	_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "nothing written to the test profile")
 	DirAccess.remove_absolute(TEST_ROOT)
@@ -366,6 +373,115 @@ func _rating_prompt_checks() -> void:
 	_check(s.rating_reason == "first_session" and standin.requests == 0, "cup win passes the mode rule, first session holds it (%s)" % s.rating_reason)
 	_drop(s)
 	RatingPrompt.clear_standin()
+
+
+# --- Stage 5: WATCH / SAVE on the longest rally, the rating prompt asked once -------------------
+
+const BEST_PATH := "user://swarm_test/s5-replay-view/none/match_best.rally"
+
+func _watch_save_checks() -> void:
+	for size in SIZES:
+		root.size = size
+		await _frames(3)
+		var tag := "best rally %s" % size
+		# Without a best rally: no WATCH / SAVE (the three dock actions only, checked above too).
+		var plain: Control = _add(ResultScreen.new(), _info(_outcome_after(1, false), false, true))
+		await _frames(4)
+		plain.reveal_all()
+		var plain_texts: Array = _buttons(plain, []).map(func(b): return b.text)
+		_check(not plain_texts.has(ResultScreen.WORDS.watch) and not plain_texts.has(ResultScreen.WORDS.save), "%s: no WATCH / SAVE without a best rally (%s)" % [tag, plain_texts])
+		_drop(plain)
+		var info := _info(_outcome_after(1, false), false, true)
+		info["best_rally_path"] = BEST_PATH
+		info["best_rally_seconds"] = 6.4
+		var s: Control = _add(ResultScreen.new(), info)
+		var saves := [0]
+		s.rally_saver = func() -> bool:
+			saves[0] += 1
+			return true
+		var watched: Array = []
+		s.watch_rally.connect(func(path: String) -> void: watched.append(path))
+		await _frames(4)
+		var watch: Button = s.get("_watch")
+		var save: Button = s.get("_save")
+		_check(watch != null and save != null and watch.get_parent() == s.find_child("RallyActions", true, false), "%s: WATCH and SAVE on the longest-rally line" % tag)
+		_check(watch.mouse_filter == Control.MOUSE_FILTER_IGNORE, "%s: WATCH not live before its line shows" % tag)
+		s.reveal_all()
+		await _frames(4)
+		_check(watch.mouse_filter == Control.MOUSE_FILTER_STOP and save.mouse_filter == Control.MOUSE_FILTER_STOP, "%s: live once revealed" % tag)
+		var view: Rect2 = s.get_viewport().get_visible_rect()
+		var safe: Rect2 = Layout.safe_rect(s.get_viewport())
+		var ratio: float = float(root.size.x) / view.size.x
+		# The steps scroll: bring the line into view first.
+		(s._scroll as ScrollContainer).ensure_control_visible(watch)
+		await _frames(3)
+		for b: Button in [watch, save]:
+			var r: Rect2 = b.get_global_rect()
+			_check(view.grow(1).encloses(r) and safe.grow(1).encloses(r), "%s '%s' inside viewport and safe area (%s)" % [tag, b.text, r])
+			_check(b.size.y * ratio >= 44.0, "%s '%s' touch target %.1f pt" % [tag, b.text, b.size.y * ratio])
+			_check(b.get_theme_font_size("font_size") * ratio >= 14.0 - 0.01, "%s '%s' caption >= 14 pt" % [tag, b.text])
+			var fsize: int = b.get_theme_font_size("font_size")
+			var w: float = b.get_theme_font("font").get_string_size(b.text, HORIZONTAL_ALIGNMENT_LEFT, -1, fsize).x
+			_check(w <= b.size.x + 0.5, "%s '%s' caption fits" % [tag, b.text])
+		_text_checks(tag, s, ratio)
+		watch.pressed.emit()
+		_check(watched == [BEST_PATH], "%s: WATCH emits watch_rally(path) (%s)" % [tag, watched])
+		save.pressed.emit()
+		save.pressed.emit()
+		_check(saves[0] == 1 and save.text == ResultScreen.WORDS.saved and save.disabled, "%s: SAVE calls the saver once and says Saved (%d, %s)" % [tag, saves[0], save.text])
+		_drop(s)
+	root.size = SIZES[0]
+	await _frames(3)
+	# A saver that fails (or none): Not saved, and SAVE stays.
+	var info2 := _info(_outcome_after(1, false), false, true)
+	info2["best_rally_path"] = BEST_PATH
+	var s2: Control = _add(ResultScreen.new(), info2)
+	await _frames(3)
+	s2.reveal_all()
+	(s2.get("_save") as Button).pressed.emit()
+	_check((s2.get("_save") as Button).text == ResultScreen.WORDS.not_saved and not (s2.get("_save") as Button).disabled, "no saver: SAVE says Not saved")
+	_drop(s2)
+	_check(not FileAccess.file_exists(BEST_PATH), "WATCH / SAVE checks wrote no rally")
+
+
+## A profile whose first session is in the past, in its own test root (removed afterwards).
+func _rating_asks_once_checks() -> void:
+	const RatingPrompt = preload("res://scripts/platform/rating_prompt.gd")
+	const ASK_ROOT := "user://swarm_test/s5-replay-view/rating/"
+	var keep_root: String = PlayerProfile.root
+	PlayerProfile.root = ASK_ROOT
+	PlayerProfile.drop_cache()
+	var data: Dictionary = PlayerProfile._data()
+	data["founder"] = {"first_played": int(Time.get_unix_time_from_system()) - 10 * 86400}
+	var standin: RefCounted = RatingPrompt.use_standin()
+	var info := _info(_outcome_after(1, false), false, true)
+	info["mode"] = "open_play"
+	var s: Control = _add(ResultScreen.new(), info)
+	await _frames(2)
+	_check(standin.requests == 0, "rating: not asked before the reveal ends")
+	s.reveal_all()
+	s.reveal_all()
+	s._show_rewards()
+	await _frames(2)
+	_check(s.rating_reason == "" and standin.requests == 1, "rating: a win asks once (%s, %d)" % [s.rating_reason, standin.requests])
+	_drop(s)
+	# Clear the ask that was just saved, then a loss with the same profile: never asks.
+	PlayerProfile.set_value(RatingPrompt.SAVE_KEY, {"version": RatingPrompt.SAVE_VERSION, "asked": []})
+	var lost := ResultScreen.info_for(_summary(false, false), _outcome_after(1, false), true)
+	lost["mode"] = "open_play"
+	s = _add(ResultScreen.new(), lost)
+	await _frames(2)
+	s.reveal_all()
+	await _frames(2)
+	_check(s.rating_reason == "loss" and standin.requests == 1, "rating: a loss never asks (%s, %d)" % [s.rating_reason, standin.requests])
+	_drop(s)
+	RatingPrompt.clear_standin()
+	for f in DirAccess.get_files_at(ASK_ROOT): DirAccess.remove_absolute(ASK_ROOT + f)
+	DirAccess.remove_absolute(ASK_ROOT)
+	DirAccess.remove_absolute("user://swarm_test/s5-replay-view/none/")
+	DirAccess.remove_absolute("user://swarm_test/s5-replay-view/")
+	PlayerProfile.root = keep_root
+	PlayerProfile.drop_cache()
 
 
 # --- Stage 4: rewards, the Level step's lines, the cup -------------------------------------------
