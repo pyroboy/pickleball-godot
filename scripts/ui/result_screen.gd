@@ -16,11 +16,18 @@ extends Control
 ## RewardPopup over this screen, once. The Level step adds the first-win and daily lines when the
 ## outcome says so; a cup game adds the cup line under who you played. A new shot's pop-up offers
 ## "See shot" only when `shot_book_reachable` (never in a match: the pop-up just closes on Nice).
+## Stage 5 (s5-replay-view): with info.best_rally_path (the match's longest rally, photo_history.gd)
+## the longest-rally line gets quiet WATCH (signal watch_rally(path)) and SAVE (calls
+## `rally_saver`, then says Saved / Not saved). Once every step shows and the rewards are out, the
+## App Store rating prompt is considered once: RatingPrompt.consider(info.won, {mode: info.mode})
+## (its rules: never after a loss, only open play and the cup, not in the first session).
+## info also: mode ("open_play" | "tournament"), best_rally_path, best_rally_seconds.
 
 signal one_more
 signal show_board
 signal show_card
 signal see_shot(id: String)
+signal watch_rally(path: String)
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
@@ -32,6 +39,7 @@ const Daily = preload("res://scripts/progress/daily.gd")
 const Tournament = preload("res://scripts/open_play/tournament.gd")
 const RewardToast = preload("res://scripts/ui/reward_toast.gd")
 const RewardPopup = preload("res://scripts/ui/reward_popup.gd")
+const RatingPrompt = preload("res://scripts/platform/rating_prompt.gd")
 
 ## Every word the result screen shows, in one place. The rating's name comes from Brand.NAME.
 const WORDS := {
@@ -68,6 +76,11 @@ const WORDS := {
 	"cup_medal": "%s medal",
 	"medals": {"gold": "Gold", "silver": "Silver", "bronze": "Bronze"},
 	"see_shot": "See shot",
+	"best_rally": "Longest rally: %.1f s",
+	"watch": "WATCH",
+	"save": "SAVE",
+	"saved": "Saved",
+	"not_saved": "Not saved",
 }
 
 ## Seconds between the reveal steps; each step fades in over FADE_S.
@@ -108,6 +121,13 @@ var _rewards_shown := false
 ## True only where the Shot book can open from here (not in a match): then a new shot's pop-up
 ## offers "See shot" (signal see_shot).
 var shot_book_reachable := false
+## SAVE on the longest-rally line calls this (the owner sets photo_history.save_best_rally);
+## true = kept.
+var rally_saver: Callable = Callable()
+var _rally_actions: HBoxContainer
+var _watch: Button
+var _save: Button
+var _rating_considered := false
 
 
 ## The info the screen shows, from MatchStats' summary and ProgressService's outcome ({} when
@@ -295,10 +315,43 @@ func _build_steps() -> void:
 		var take: Variant = outcome.get("takeaway", {})
 		if take is Dictionary and str(take.get("text", "")) != "": _add_step(_takeaway_step(str(take.text)))
 	var rally := int(info.get("longest_rally", 0))
-	if rally > 0:
-		var line := CourtBoard.body_label(WORDS.rally_one if rally == 1 else WORDS.rally % rally, UiTheme.INK)
+	var best := str(info.get("best_rally_path", ""))
+	if rally <= 0 and best == "": return
+	var text: String = WORDS.rally_one if rally == 1 else (WORDS.rally % rally if rally > 0 else WORDS.best_rally % float(info.get("best_rally_seconds", 0.0)))
+	var line := CourtBoard.body_label(text, UiTheme.INK)
+	if best == "":
 		line.name = "Rally"
 		_add_step(line)
+		return
+	var box := VBoxContainer.new()
+	box.name = "Rally"
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	line.name = "RallyLine"
+	box.add_child(line)
+	_rally_actions = HBoxContainer.new()
+	_rally_actions.name = "RallyActions"
+	_rally_actions.mouse_filter = Control.MOUSE_FILTER_PASS
+	box.add_child(_rally_actions)
+	_watch = _add_button(_rally_actions, WORDS.watch, func(): watch_rally.emit(best), QUIET_HEIGHT, QUIET_FONT_PX)
+	UiTheme.make_quiet(_watch, UiTheme.BLUE)
+	_save = _add_button(_rally_actions, WORDS.save, _on_save_rally, QUIET_HEIGHT, QUIET_FONT_PX)
+	UiTheme.make_quiet(_save, UiTheme.GOLD)
+	for b in [_watch, _save]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.mouse_filter = Control.MOUSE_FILTER_IGNORE   # until the step shows
+	_add_step(box)
+
+
+func _on_save_rally() -> void:
+	if _save == null or _save.disabled: return
+	var ok: bool = rally_saver.is_valid() and bool(rally_saver.call())
+	_save.text = WORDS.saved if ok else WORDS.not_saved
+	_save.disabled = ok
+
+
+func _actions_live() -> void:
+	for b in [_watch, _save]:
+		if b != null: b.mouse_filter = Control.MOUSE_FILTER_STOP
 
 
 func _add_step(step: Control) -> void:
@@ -423,6 +476,7 @@ func _reveal(i: int) -> void:
 	fade.tween_property(step, "modulate:a", 1.0, FADE_S)
 	_fades.append(fade)
 	if step.name == "LevelStep": _fill_bar(false)
+	if step.name == "Rally": _actions_live()
 
 
 func _fill_bar(at_once: bool) -> void:
@@ -459,6 +513,7 @@ func reveal_all() -> void:
 	_revealed = _steps.size()
 	for i in _steps.size():
 		_steps[i].modulate.a = 1.0
+	_actions_live()
 	_fill_bar(true)
 	_show_rewards()
 
@@ -468,6 +523,18 @@ func reveal_all() -> void:
 func _show_rewards() -> void:
 	if _rewards_shown or not is_inside_tree(): return
 	_rewards_shown = true
+	_queue_rewards()
+	_consider_rating()
+
+
+## Once per result, after the steps and the rewards: the rules live in rating_prompt.gd.
+func _consider_rating() -> void:
+	if _rating_considered: return
+	_rating_considered = true
+	RatingPrompt.consider(bool(info.get("won", false)), {"mode": str(info.get("mode", ""))})
+
+
+func _queue_rewards() -> void:
 	var list: Array = info.get("rewards", [])
 	if list.is_empty(): return
 	var split := RewardToast.split(list)
@@ -524,6 +591,7 @@ func _fit() -> void:
 	_body.add_theme_constant_override("separation", roundi(14 * s))
 	_dock.add_theme_constant_override("separation", roundi(12 * s))
 	_options.add_theme_constant_override("separation", roundi(16 * s))
+	if _rally_actions != null: _rally_actions.add_theme_constant_override("separation", roundi(16 * s))
 	CourtBoard.apply_sizes(_column, s)
 	if _bar != null: _bar.custom_minimum_size.y = roundf(BAR_PX * s)
 	_rebuild_badge(s)

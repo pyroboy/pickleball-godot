@@ -22,6 +22,11 @@ extends Node
 ## opens the tournament screen. A court game on the challenge court that leaves you on top records
 ## the reign (record_event kind "king_reign"). The events' rewards join the result's rewards.
 ## Back: tournament -> board; a cup matchup -> the tournament screen.
+## Stage 5 (s5-replay-view): the result's info carries mode ("open_play" | "tournament") and the
+## match's longest rally (game.photo_history best_rally_path / best_rally_seconds). The result's
+## WATCH pauses the match (PauseController.hold_overlay, the low-power loop on) and opens photo
+## mode over it with that rally in a clean take; DONE (or Back) closes it and the result shows
+## again, unpaused. SAVE keeps the rally through photo_history.save_best_rally.
 
 const OpenPlayCourt = preload("res://scripts/open_play/open_play_court.gd")
 const CourtBoard = preload("res://scripts/ui/court_board.gd")
@@ -33,6 +38,7 @@ const ProgressService = preload("res://scripts/progress/progress_service.gd")
 const Tournament = preload("res://scripts/open_play/tournament.gd")
 const TournamentScreen = preload("res://scripts/ui/tournament_screen.gd")
 const PlayerProfile = preload("res://scripts/player_profile.gd")
+const PhotoMode = preload("res://scripts/ui/photo_mode.gd")
 const CUP_KEY := "cup_active"
 const CUP_EVENT := "tournament"
 
@@ -62,6 +68,7 @@ var _tournament: Control
 var _cup_game := false               # the lineup on court is a cup match
 var _event_rewards: Array = []       # rewards of this game's record_event calls
 var _cup_line: Dictionary = {}       # this cup game for the result: {round, won, medal}
+var _photo: Node                     # photo mode opened by the result's WATCH
 
 
 func setup(owner_game: Node) -> void:
@@ -79,6 +86,9 @@ func is_open() -> bool:
 ## Back: card -> result, result -> board, matchup -> board (true); on the board the pause menu
 ## opens (false).
 func handle_back() -> bool:
+	if is_instance_valid(_photo):
+		_photo.finish()
+		return true
 	if is_instance_valid(_card):
 		_close_card()
 		return true
@@ -191,7 +201,16 @@ func result_info() -> Dictionary:
 	rewards.append_array(_event_rewards)
 	_result_info["rewards"] = ProgressService.sort_rewards(rewards)
 	_result_info["cup"] = _cup_line.duplicate()
+	_result_info["mode"] = CUP_EVENT if _cup_game else "open_play"
+	var history: Node = _history()
+	_result_info["best_rally_path"] = str(history.best_rally_path()) if history != null else ""
+	_result_info["best_rally_seconds"] = float(history.best_rally_seconds()) if history != null else 0.0
 	return _result_info
+
+
+func _history() -> Node:
+	var history: Variant = game.get("photo_history") if game != null else null
+	return history if history is Node and is_instance_valid(history) and (history as Node).has_method("best_rally_path") else null
 
 
 func _base_result_info() -> Dictionary:
@@ -226,6 +245,9 @@ func _show_result() -> void:
 	_result.one_more.connect(_show_tournament if _cup_game else _on_play)
 	_result.show_board.connect(_show_board)
 	_result.show_card.connect(_show_card)
+	_result.watch_rally.connect(watch_rally)
+	var history: Node = _history()
+	if history != null: _result.rally_saver = Callable(history, "save_best_rally")
 	_layer.add_child(_result)
 
 
@@ -259,6 +281,40 @@ func _show_board() -> void:
 	if _board.has_signal("tournament_pressed"): _board.connect("tournament_pressed", open_tournament)
 	_board.back_requested.connect(_on_leave)
 	_layer.add_child(_board)
+
+
+# --- WATCH: the best rally in photo mode -------------------------------------------------------
+
+## Photo mode over the paused match with `path` in a clean take. False when it cannot open.
+func watch_rally(path: String) -> bool:
+	if is_instance_valid(_photo) or path == "" or not is_instance_valid(_result): return false
+	var controller := get_node_or_null("/root/PauseController")
+	if controller != null and controller.has_method("hold_overlay"): controller.hold_overlay(self)
+	else: get_tree().paused = true
+	# Nothing ticks and the screen redraws only when the view changes (as from the pause menu).
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null and settings.has_method("set_pause_idle"): settings.set_pause_idle(true)
+	var photo: Node = PhotoMode.new()
+	game.add_child(photo)
+	if not photo.begin(_layer):
+		photo.queue_free()
+		_release_pause()
+		return false
+	_photo = photo
+	photo.closed.connect(_on_photo_closed)
+	if not photo.open_rally(path, true): push_warning("open play: the best rally does not load: %s" % path)
+	return true
+
+
+func _on_photo_closed() -> void:
+	_photo = null
+	_release_pause()
+
+
+func _release_pause() -> void:
+	var controller := get_node_or_null("/root/PauseController")
+	if controller != null and controller.has_method("release_overlay"): controller.release_overlay(self)
+	else: get_tree().paused = false
 
 
 # --- The Court 1 Cup ----------------------------------------------------------------------------
