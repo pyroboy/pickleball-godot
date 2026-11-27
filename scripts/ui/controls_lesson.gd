@@ -29,6 +29,9 @@ const WORDS := {
 	"main_menu": "MAIN MENU",
 	"move": "Drag the left stick to move",
 	"move_hint": "Left thumb, any direction",
+	# gameplay.left_handed: the stick sits on the right (scripts/ui/mobile_controls.gd).
+	"move_left_handed": "Drag the right stick to move",
+	"move_hint_left_handed": "Right thumb, any direction",
 	"serve": "Your serve: hold HIT, drag to aim, let go",
 	"serve_hint": "The small wheel picks the serve",
 	"serve_wait": "Serve when it is your turn",
@@ -107,6 +110,10 @@ func setup(owner_game: Node) -> void:
 	_connect_ball()
 	if not get_viewport().size_changed.is_connected(_layout): get_viewport().size_changed.connect(_layout)
 	_layout()
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null and settings.has_signal("settings_changed"):
+		settings.settings_changed.connect(func(key: String, _value: Variant) -> void:
+			if key == "gameplay.left_handed": _refresh())
 	_refresh()
 
 func _connect_ball() -> void:
@@ -243,15 +250,26 @@ func _refresh() -> void:
 		_prompt.add_theme_color_override("font_color", UiTheme.ACCENT)
 		_hint.visible = false
 	elif key != "":
-		_prompt.text = WORDS[key]
+		var words := prompt_words(key)
+		_prompt.text = words[0]
 		_prompt.add_theme_color_override("font_color", UiTheme.INK)
-		_hint.text = WORDS[key + "_hint"]
+		_hint.text = words[1]
 		_hint.visible = true
 	_shown_key = key
 	_fit()
 
 ## The prompt shown now: the next undone step that fits the moment ("" when all are done).
 ## Our serve coming up shows SERVE first; otherwise MOVE, TAP, HOLD, AIM, then SERVE.
+## [prompt, hint] for a step: the move step names the stick's side (gameplay.left_handed).
+func prompt_words(key: String) -> Array:
+	var suffix := "_left_handed" if key == "move" and _left_handed() else ""
+	return [WORDS[key + suffix], WORDS[key + "_hint" + suffix]]
+
+## gameplay.left_handed (default off = today's words); read on refresh only, not per frame.
+func _left_handed() -> bool:
+	var settings: Node = get_node_or_null("/root/Settings")
+	return settings != null and settings.has_method("get_value") and bool(settings.get_value("gameplay.left_handed", false))
+
 func current_prompt_key() -> String:
 	if _all_done(): return ""
 	var waiting: bool = game != null and int(game.get("game_state")) == 0

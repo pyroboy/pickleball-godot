@@ -80,7 +80,27 @@ func setup(p_game: Node) -> void :
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # pixel discs and font (pixel_draw.gd)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	get_viewport().size_changed.connect(_layout)
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null and settings.has_signal("settings_changed"):
+		settings.settings_changed.connect(_on_setting_changed)
 	_layout()
+
+## Left-handed layout (Stage 5; docs/CONTROLS_PLAN.md section 5): the pads swap sides.
+## Off = today's layout exactly. Gesture meaning never changes (a drag right still aims right).
+const LEFT_HANDED_KEY := "gameplay.left_handed"
+var left_handed := false
+var _side := 1.0   # +1: HIT pad on the right (today); -1: mirrored about the deck centre
+
+func _on_setting_changed(key: String, _value: Variant) -> void:
+	if key == LEFT_HANDED_KEY: _layout()
+
+func _read_left_handed() -> bool:
+	var settings: Node = get_node_or_null("/root/Settings")
+	return bool(settings.call("get_value", LEFT_HANDED_KEY, false)) if settings != null and settings.has_method("get_value") else false
+
+## Room from the HIT pad's centre to the screen edge on its own side (timing ring, footer).
+func _pad_side_room() -> float:
+	return _charge_center.x - _timing_safe.position.x if left_handed else _timing_safe.end.x - _charge_center.x
 
 func _layout() -> void :
 	cancel_all()
@@ -91,14 +111,19 @@ func _layout() -> void :
 	_deck_rect = Layout.deck_rect(viewport_size, Layout.safe_rect(get_viewport()))
 	_stick_radius = 96.0 * _s   # was 78: bigger move stick (user's call)
 	_charge_radius = 78.0 * _s
+	left_handed = _read_left_handed()
+	_side = -1.0 if left_handed else 1.0
 	_stick_center = Vector2(_deck_rect.position.x + 122 * _s, _deck_rect.end.y - 124 * _s)
 	_charge_center = Vector2(_deck_rect.end.x - 136 * _s, _stick_center.y)
+	if left_handed:
+		_stick_center.x = _deck_rect.end.x - 122 * _s
+		_charge_center.x = _deck_rect.position.x + 136 * _s
 
 
 	var safe: Rect2 = Layout.safe_rect(get_viewport())
 	_timing_safe = safe.grow(-7.0 * _s)
 	_timing_ring_max = maxf(_charge_radius, safe.size.x * TIMING_RING_WIDTH_FRACTION * 0.5)
-	_timing_caption_center = _charge_center + Vector2(-100, -246) * _s
+	_timing_caption_center = _charge_center + Vector2(-100.0 * _side, -246.0) * _s
 	_serve_selector_center = Vector2((_stick_center.x + _charge_center.x) * 0.5, _stick_center.y)
 	_serve_selector_radius = 56 * _s
 	# Drawn areas of the move stick (with its MOVE caption) and the HIT pad (with its footer):
@@ -623,8 +648,8 @@ func _perf_draw() -> void:
 	var sub_baseline: float = _second_caption_baseline(19, 15, 23, 19)
 	_caption_in("sub", subcaption, _charge_center + Vector2(0, sub_baseline), 15, UiTheme.INK, 19, _chord_width(pad_inner, sub_baseline, 15, 19))
 	if not _cancel_armed:
-		# Under the pad: kept inside the screen's right edge.
-		_caption_in("footer", footer, _charge_center + Vector2(0, 106 * _s), 20, hit_color, 23, 2.0 * (_timing_safe.end.x - _charge_center.x))
+		# Under the pad: kept inside the screen edge on the pad's side.
+		_caption_in("footer", footer, _charge_center + Vector2(0, 106 * _s), 20, hit_color, 23, 2.0 * _pad_side_room())
 
 	if held:
 		var cancel_color: Color = UiTheme.RED if _cancel_armed else UiTheme.MUTED
@@ -676,10 +701,14 @@ func _timing_radius() -> float:
 	var reach: float = _charge_radius + TIMING_HELD_REACH * _s if _charge_id != -1 else _timing_ring_max
 	return lerpf(_charge_radius, reach, _timing_draw_fraction)
 
+## Left-handed: the pad sits by the left edge, so the angles are worked out as if mirrored
+## onto the right and mirrored back (an angle a becomes PI - a).
 func _timing_arc_angles(radius: float) -> Vector2:
+	var angles: Vector2 = _timing_arc_angles_right(radius)
+	return Vector2(PI - angles.y, PI - angles.x) if left_handed else angles
 
-
-	var right: float = _timing_safe.end.x - _charge_center.x
+func _timing_arc_angles_right(radius: float) -> Vector2:
+	var right: float = _pad_side_room()
 	var bottom: float = _timing_safe.end.y - _charge_center.y
 	var clips_right: bool = radius > right
 	var clips_bottom: bool = radius > bottom
@@ -690,14 +719,13 @@ func _timing_arc_angles(radius: float) -> Vector2:
 		TAU - right_angle if clips_right else TAU + bottom_angle)
 
 func _timing_corner_arc_angles(radius: float) -> Vector2:
-
-
-	var right: float = _timing_safe.end.x - _charge_center.x
+	var right: float = _pad_side_room()
 	var bottom: float = _timing_safe.end.y - _charge_center.y
 	if radius <= right or radius <= bottom: return Vector2.ZERO
 	var start: float = acos(clampf(right / radius, 0.0, 1.0))
 	var end: float = asin(clampf(bottom / radius, 0.0, 1.0))
-	return Vector2(start, end) if end > start else Vector2.ZERO
+	if end <= start: return Vector2.ZERO
+	return Vector2(PI - end, PI - start) if left_handed else Vector2(start, end)
 
 func _draw_timing_arc(radius: float, angles: Vector2, color: Color, flash: float) -> void :
 	if angles.y <= angles.x: return
@@ -866,7 +894,7 @@ func _draw_stamina_cost(held: bool) -> void:
 	var cost: float = 1.0 if touch else me.stamina.contact_cost("DRIVE", 12.0) + tuning.STREAK_COST * float(me.stamina.power_streak)
 	var after: float = float(me.stamina.value) - cost
 	var color: Color = Color(1, 1, 1) if after >= tuning.STAMINA_PENALTY_AT else (Color(1.0, 0.68, 0.2) if after >= 25.0 else Color(1.0, 0.3, 0.25))
-	_caption("-%d" % int(round(cost)), _charge_center + Vector2(_charge_radius * 0.95, -_charge_radius * 0.95), 20, color)
+	_caption("-%d" % int(round(cost)), _charge_center + Vector2(_charge_radius * 0.95 * _side, -_charge_radius * 0.95), 20, color)
 
 func _draw_serve_selector() -> void :
 	var active: = _serve_selector_id != -1
@@ -909,11 +937,12 @@ func _draw_serve_timing() -> void :
 func _cache_hit_guide() -> void :
 
 	_shot_button_radius = 46.0 * _s
-	_cancel_center = _charge_center + Vector2(64, -294) * _s
+	_cancel_center = _charge_center + Vector2(64.0 * _side, -294.0) * _s
 	_cancel_radius = 40.0 * _s
 	_guide_nodes = PackedVector2Array()
 	_guide_labels = PackedVector2Array()
-	for degrees in [-170.0, -130.0, -90.0]:
+	for authored in [-170.0, -130.0, -90.0]:
+		var degrees: float = 180.0 - authored if left_handed else authored   # mirrored ring
 		var center: Vector2 = _charge_center + Vector2.from_angle(deg_to_rad(degrees)) * 174.0 * _s
 		_guide_nodes.append(center)
 		_guide_labels.append(center + Vector2(0, 6 * _s))

@@ -238,10 +238,10 @@ static func level_word(level: int) -> String:
 
 ## The opponent rows: style, AI level and rating ("Power Attacker · AI level Easy · PUPR 3.00").
 func _next_card() -> Control:
-	var card := _card("NextOpponents", UiTheme.RED)
+	var card := _card("NextOpponents", UiTheme.team_text_colour(1))
 	var box: VBoxContainer = card.get_node("Box")
 	var head := CourtBoard.heading(WORDS.next)
-	head.add_theme_color_override("font_color", UiTheme.RED)
+	head.add_theme_color_override("font_color", UiTheme.team_text_colour(1))
 	box.add_child(head)
 	var nm: Dictionary = cup.next_match()
 	var round_name: String = str(Tournament.WORDS.get(str(nm.get("round_id", "")), ""))
@@ -255,7 +255,7 @@ func _next_card() -> Control:
 		var row := CourtBoard.player_row(row_p, "red")
 		row.set_meta("opponent", str(p.id))
 		box.add_child(row)
-	var team: Label = CourtBoard.body_label(WORDS.your_team % _pair_text(nm.get("team_a", [])), UiTheme.BLUE)
+	var team: Label = CourtBoard.body_label(WORDS.your_team % _pair_text(nm.get("team_a", [])), UiTheme.team_text_colour(0))
 	team.name = "YourTeam"
 	box.add_child(team)
 	return card

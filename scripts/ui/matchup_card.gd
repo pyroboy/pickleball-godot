@@ -166,12 +166,12 @@ func _ready() -> void:
 	_body = VBoxContainer.new()
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_scroll.add_child(_body)
-	_body.add_child(_team_card(WORDS.your_team, info.get("team_a", []), "blue", UiTheme.TEAM_BLUE, true))
+	_body.add_child(_team_card(WORDS.your_team, info.get("team_a", []), "blue", UiTheme.team_colour(0), true))
 	var vs := CourtBoard.heading(WORDS.vs)
 	vs.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	vs.add_theme_color_override("font_color", UiTheme.INK)
 	_body.add_child(vs)
-	_body.add_child(_team_card(WORDS.opponents, info.get("team_b", []), "red", UiTheme.TEAM_RED, false))
+	_body.add_child(_team_card(WORDS.opponents, info.get("team_b", []), "red", UiTheme.team_colour(1), false))
 	_status = CourtBoard.body_label("", UiTheme.MUTED)
 	_status.name = "Status"
 	_column.add_child(_status)
@@ -212,7 +212,7 @@ func _team_card(title: String, players: Array, atlas: String, edge: Color, yours
 	box.add_theme_constant_override("separation", 10)
 	card.add_child(box)
 	var head := CourtBoard.heading(title)
-	head.add_theme_color_override("font_color", UiTheme.BLUE if yours else UiTheme.RED)
+	head.add_theme_color_override("font_color", UiTheme.team_text_colour(0 if yours else 1))
 	box.add_child(head)
 	for p in players:
 		box.add_child(CourtBoard.player_row(p, atlas))

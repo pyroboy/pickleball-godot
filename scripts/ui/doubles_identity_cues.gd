@@ -9,7 +9,7 @@ const TAG_FONT_SIZE := 34
 const TAG_PIXEL := .004
 const TAG_HEAD_HEIGHT := 1.2    # above the body origin (head is ~0.92): a nameplate over the card
 const TAG_CLEAR_MARGIN := 16.0  # screen px the floor spot must be clear by before the tag returns
-const YOUR_RING := UiTheme.TEAM_BLUE
+const YOUR_RING := UiTheme.TEAM_BLUE   # today's ring; drawn through UiTheme.team_colour(0)
 var game
 var rows:Array=[]
 func setup(owner)->void:
@@ -21,7 +21,7 @@ func setup(owner)->void:
 		ring.inner_radius=.2 if human else .235;ring.outer_radius=.29 if human else .255;ring.rings=16;ring.ring_segments=3
 		marker.mesh=ring;marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if human: marker.scale=Vector3(1,.45,1)
-		var material:=StandardMaterial3D.new();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.albedo_color=YOUR_RING if human else Color("e8f4ff")
+		var material:=StandardMaterial3D.new();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.albedo_color=UiTheme.team_colour(0) if human else Color("e8f4ff")
 		marker.material_override=material;marker.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF;add_child(marker)
 		var label:=Label3D.new();label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.no_depth_test=false
 		label.font_size=TAG_FONT_SIZE;label.pixel_size=TAG_PIXEL;label.outline_size=9;label.outline_modulate=Color("102538")
@@ -31,7 +31,14 @@ func setup(owner)->void:
 		label.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF;add_child(label)
 		# Both tag texts are built once: no per-frame string work.
 		rows.append({"actor":actor,"marker":marker,"label":label,"material":material,"names":[base,base+" · SERVE"],"half_w":[_half_width(label,base),_half_width(label,base+" · SERVE")],"serving":-1,"above":false})
+	var settings:Node=get_node_or_null("/root/Settings")
+	if settings!=null and settings.has_signal("settings_changed"):settings.settings_changed.connect(_on_setting_changed)
 	_update_cues()
+## Your ring follows the team colours setting (video.team_colours); the YOU tag carries the meaning.
+func _on_setting_changed(key:String,_value:Variant)->void:
+	if key!=UiTheme.TEAM_COLOURS_KEY:return
+	for row in rows:
+		if not row.actor.is_ai:row.material.albedo_color=UiTheme.team_colour(0)
 func _process(_delta:float)->void:_update_cues()
 func _update_cues()->void:
 	if game==null:return
