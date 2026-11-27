@@ -2887,3 +2887,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. At 0bc05c1 (s5_final's tree plus the result screen's rating prompt caller), serial under the team lock with nothing else running: IDENTICAL within 1.00 mm to the swarm base reference (max 0.000 mm), 0 script errors, points 3 / serves 4 / rally 7.0 s; this load of the match is also the compile check of the caller. Budget: scoped tick 2.85 ms (budget 3, OK); worst tick mean 8.1 / p90 8.7 ms (over 6 ms, as on the base: Stage 4 measured 7.7 / 8.0, package runs 7.3-8.0 / 8.2-8.4, within run-to-run spread; Stage 5 adds no per-tick work). Stop here.
+
+## 2026-11-27 10:04 · s5replay_off · bench
+- Objective: s5-replay-view: all-AI play identical with the best-rally tracking in photo_history.gd (runs every physics tick) and the replay view / result changes; keep if IDENTICAL, fix if not
+- Seeds: 1 × 60 s · wall 12 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. swarm/s5-replay-view after merging integration (best rally kept by photo_history.gd for both recorders, photo mode clean take / 9:16 / share, result WATCH / SAVE, rating call after the rewards): pose_diff against the swarm base reference (scratchpad ref/bench_swarm_base.pose.jsonl, seed 1, 60 s, Easy) IDENTICAL within 1.00 mm (max 0.000 mm), 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. Under autoplay the best rally is never written (photo_history _writes_allowed), so the native block stays where it was. Budget: photo.history 0.00 ms/frame (worst 0.17 ms in a second); scoped tick 2.90 ms (budget 3, OK); worst tick mean 8.3 / p90 8.9 ms (over 6 ms, as on the base: s5_final2 8.1 / 8.7, within run-to-run spread). Serial run under the team lock. Stop: one deterministic seed answers it.
