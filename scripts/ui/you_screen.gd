@@ -21,6 +21,13 @@ extends Control
 ##   {"locker_entry": true}   false hides the Locker entry (when the Locker tab exists)
 ##   {"in_match": false}      true: the Shot book hides Watch / Trial / Practise
 ## Badges (Badges.view of the saved progress) are marked seen once built while visible.
+##
+## Stage 5 boards (section "Boards", right after the rating): a RATED tag and two cards, Friends
+## and World, from CloudSave.backend().load_scores(BOARD_RATING, scope, BOARD_ROWS), read once
+## when You first builds (the backend answers from its cache; nothing waits on the network). Your
+## row says "You" as well as its colour (rule 4). Designed states: offline (no Game Center),
+## signed out, not placed yet, friends empty. The founder announcement (founder.gd), when it is
+## not "", is a gold card at the top of You (section "Founder").
 
 signal closed
 ## kind: "watch" (speed 1.0 or 0.25), "trial" or "practise" (speed 0.0); key: the Shot book key.
@@ -40,6 +47,8 @@ const Locker := preload("res://scripts/progress/locker.gd")
 const ShotBookScreen := preload("res://scripts/ui/shot_book_screen.gd")
 const LockerScreen := preload("res://scripts/ui/locker_screen.gd")
 const RedDot := preload("res://scripts/ui/red_dot.gd")
+const CloudSave := preload("res://scripts/save/cloud_save.gd")
+const Founder := preload("res://scripts/progress/founder.gd")
 
 const DEFAULT_OPTS := {"locker_entry": true, "in_match": false}
 ## The badges a fresh profile is pointed at first (the easiest Bronze targets).
@@ -97,7 +106,15 @@ const WORDS := {
 	"badge_new": "NEW",
 	"badges_looks": "%s.",
 	"boards": "FRIENDS AND WORLD",
-	"boards_empty": "Friends and World boards will rank players by %s. They need Game Center, which comes in a later update.",
+	"board_titles": {"friends": "FRIENDS", "world": "WORLD"},
+	"boards_offline": "Boards open with Game Center.",
+	"boards_offline_note": "Your rating still saves on this phone.",
+	"boards_signed_out": "Sign in to Game Center in the iPhone Settings app to see Friends and World.",
+	"boards_not_placed": "Finish placement to join the boards: %d of %d rated games.",
+	"friends_empty": "No friends on this board yet. Game Center friends who play show up here.",
+	"world_empty": "No scores on the World board yet.",
+	"rank": "#%d",
+	"you": "You",
 	"back": "Back",
 }
 
@@ -111,6 +128,8 @@ const BODY_PX := 28.0
 const BAR_PX := 14.0
 const TREND_HEIGHT := 120.0
 const MISSES_SHOWN := 5
+## Rows per board card (your own row is added under them when it is lower).
+const BOARD_ROWS := 5
 
 var view: Dictionary = {}
 var opts: Dictionary = DEFAULT_OPTS.duplicate()
@@ -129,6 +148,8 @@ var _back: Button
 var _built_scale := -1.0
 var _fit_pending := false
 var _closing := false
+## {"friends": {state, rows}, "world": {state, rows}}, read once (load_boards).
+var boards: Dictionary = {}
 
 
 func setup(progress_view: Dictionary, options := {}) -> void:
@@ -213,14 +234,138 @@ func _build(s: float) -> void:
 	for child in _body.get_children():
 		_body.remove_child(child)
 		child.queue_free()
+	var founder := Founder.announcement()
+	if founder != "": _section("Founder", [_founder_card(founder)])
 	_section("Rating", _rating_section(s))
+	_section("Boards", _boards_section())
 	_section("Level", _level_section())
 	_section("Timing", _timing_section())
 	_section("Records", _records_section())
 	_section("Misses", _misses_section())
 	_section("Badges", _badges_section())
-	_section("Boards", [CourtBoard.heading(WORDS.boards), _empty_card("BoardsEmpty", WORDS.boards_empty % Brand.NAME)])
 	_mark_badges_seen()
+
+
+# --- Boards and the founder card --------------------------------------------------------------
+
+## Both scopes from the cloud backend, once per You (a later rebuild reuses them).
+func load_boards() -> Dictionary:
+	if boards.is_empty():
+		for scope: String in CloudSave.SCOPES:
+			var got: Variant = CloudSave.backend().load_scores(CloudSave.BOARD_RATING, scope, BOARD_ROWS)
+			boards[scope] = got if typeof(got) == TYPE_DICTIONARY else {"state": "offline", "rows": []}
+	return boards
+
+
+## The whole-board state: offline or signed_out from either scope, else "ok".
+func boards_state() -> String:
+	var b := load_boards()
+	for st in ["offline", "signed_out"]:
+		for scope in CloudSave.SCOPES:
+			if str((b.get(scope, {}) as Dictionary).get("state", "offline")) == st: return st
+	return "ok"
+
+
+func _boards_section() -> Array:
+	var head := HBoxContainer.new()
+	head.name = "BoardsHead"
+	var title := CourtBoard.heading(WORDS.boards)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	var rated := CourtBoard.chip(Brand.RATED_TAG, UiTheme.ACCENT, UiTheme.ACCENT)
+	rated.name = "RatedTag"
+	rated.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	head.add_child(rated)
+	var parts: Array = [head]
+	if bool(view.get("unrated", true)):
+		var done := clampi(int(view.get("rated_games", 0)), 0, Pupr.PLACEMENT_GAMES)
+		parts.append(_empty_card("BoardsNotPlaced", WORDS.boards_not_placed % [done, Pupr.PLACEMENT_GAMES]))
+	match boards_state():
+		"offline":
+			parts.append(_empty_card("BoardsOffline", WORDS.boards_offline, [_body_label(WORDS.boards_offline_note, UiTheme.MUTED)]))
+		"signed_out":
+			parts.append(_empty_card("BoardsSignedOut", WORDS.boards_signed_out))
+		_:
+			for scope: String in CloudSave.SCOPES: parts.append(_board_card(scope))
+	return parts
+
+
+## One scope: its title and the rows (rank, name, value); your row in lime with the word "You".
+func _board_card(scope: String) -> PanelContainer:
+	var data: Dictionary = boards.get(scope, {})
+	var rows: Array = data.get("rows", [])
+	var card := PanelContainer.new()
+	card.name = "Board_" + scope
+	card.set_meta("board", scope)
+	var style := UiTheme.panel_style()
+	style.bg_color = UiTheme.SURFACE
+	style.border_color = UiTheme.BORDER
+	style.shadow_size = 0
+	card.add_theme_stylebox_override("panel", style)
+	var box := VBoxContainer.new()
+	card.add_child(box)
+	var title := CourtBoard.heading(WORDS.board_titles[scope])
+	title.add_theme_color_override("font_color", UiTheme.BLUE)
+	box.add_child(title)
+	if rows.is_empty():
+		var empty := _body_label(WORDS.friends_empty if scope == "friends" else WORDS.world_empty, UiTheme.MUTED)
+		empty.name = "Empty"
+		empty.set_meta("empty_state", true)
+		box.add_child(empty)
+		return card
+	for r: Dictionary in rows: box.add_child(_board_row(r))
+	return card
+
+
+func _board_row(r: Dictionary) -> HBoxContainer:
+	var mine := bool(r.get("you", false))
+	var ink: Color = UiTheme.ACCENT if mine else UiTheme.INK
+	var row := HBoxContainer.new()
+	row.name = "Row%d" % int(r.get("rank", 0))
+	row.set_meta("board_row", true)
+	row.set_meta("you", mine)
+	var rank := _body_label(WORDS.rank % int(r.get("rank", 0)), UiTheme.MUTED if not mine else ink)
+	rank.name = "Rank"
+	rank.autowrap_mode = TextServer.AUTOWRAP_OFF
+	row.add_child(rank)
+	var shown := str(r.get("name", "")).strip_edges()
+	var name_l := _body_label(shown if shown != "" else WORDS.you if mine else "?", ink)
+	name_l.name = "Name"
+	name_l.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_l.clip_text = true
+	name_l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(name_l)
+	if mine:
+		var tag := CourtBoard.chip(WORDS.you, UiTheme.ACCENT, UiTheme.ACCENT)
+		tag.name = "YouTag"
+		tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(tag)
+	var value := _body_label(Brand.value_text(float(r.get("value", 0.0))), ink)
+	value.name = "Value"
+	value.autowrap_mode = TextServer.AUTOWRAP_OFF
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	row.add_child(value)
+	return row
+
+
+## The founder announcement: a gold-framed card with gold words.
+func _founder_card(text: String) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.name = "FounderCard"
+	var style := UiTheme.panel_style()
+	style.bg_color = UiTheme.SURFACE
+	style.border_color = UiTheme.GOLD
+	style.border_width_top = 3
+	style.border_width_bottom = 3
+	style.border_width_left = 3
+	style.border_width_right = 3
+	style.shadow_size = 0
+	card.add_theme_stylebox_override("panel", style)
+	var line := _body_label(text, UiTheme.GOLD)
+	line.name = "FounderText"
+	card.add_child(line)
+	return card
 
 
 # --- Hub: Shot book and Locker ----------------------------------------------------------------

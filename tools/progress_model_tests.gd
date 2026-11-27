@@ -6,6 +6,9 @@ extends SceneTree
 ## (files only under user://swarm_test/s4-foundation/, removed afterwards): the rule chain with
 ## RULE_PATHS on tools/fixtures/ (a missing path and a file without apply skipped), record_event,
 ## new_items / mark_seen, the achievement mirror, and a version-1 profile.json saved by Stage 3.
+## Stage 5 (s5-boards): the board submit (a counted, rated, placed game sends rating_after to
+## CloudSave.BOARD_RATING once; Rec games and placement games 1-4 never do), under
+## user://swarm_test/s5-boards-model/.
 ## Run: godot --headless --path . -s tools/progress_model_tests.gd   (exits 1 on failure)
 
 const Pupr := preload("res://scripts/progress/pupr.gd")
@@ -60,6 +63,7 @@ func _init() -> void:
 	_test_apply_event()
 	_test_add_new()
 	_test_service()
+	_test_board_submit()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -555,6 +559,7 @@ func _test_service() -> void:
 	var ev: Array = CloudSave.backend().events
 	_check(ev.any(func(e): return e.kind == "achievement" and e.id == "fixture_achievement" and is_equal_approx(float(e.value), 100.0)),
 		"reward with an achievement id mirrored to Game Center (stand-in)")
+	_check(not ev.any(func(e): return e.kind == "score"), "a Rec game sends no board score")
 	_check(p.shots.has("_runs") and rw.filter(func(x): return x.kind == "fixture_a")[0].id == "a_1", "ctx.summary reached the rule")
 	# record_event: a passed trial reaches the rules, which mark a NEW shot.
 	var res := Service.record_event({"kind": "trial_passed", "shot": "ROLL_DINK"})
@@ -604,4 +609,40 @@ func _test_service() -> void:
 	Service.clear_last()
 	_remove_dir(TEST_ROOT)
 	_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "test folder removed")
+	DirAccess.remove_absolute(TEST_PARENT)
+
+
+func _test_board_submit() -> void:
+	var root := "user://swarm_test/s5-boards-model/"
+	_remove_dir(root + "cloud/")
+	_remove_dir(root)
+	DirAccess.make_dir_recursive_absolute(root)
+	PlayerProfile.root = root
+	PlayerProfile.drop_cache()
+	CloudSave.use_standin(root + "cloud/")
+	Service.clear_last()
+	var saved_paths: Array = Service.RULE_PATHS.duplicate()
+	Service.RULE_PATHS = []
+	var scores := func() -> Array: return (CloudSave.backend().events as Array).filter(func(e): return e.kind == "score")
+	var sent_during_placement := 0
+	var last: Dictionary = {}
+	for i in Pupr.PLACEMENT_GAMES:
+		if i == 2: Service.record_match(_summary(false, true, {"date": "2026-11-27"}))   # a Rec game in between
+		last = Service.record_match(_summary(true, i % 2 == 0, {"date": "2026-11-27"}))
+		if i < Pupr.PLACEMENT_GAMES - 1: sent_during_placement += (scores.call() as Array).size()
+	_check(sent_during_placement == 0, "placement games 1-4 and a Rec game send no board score")
+	var sc: Array = scores.call()
+	_check(sc.size() == 1 and sc[0].id == CloudSave.BOARD_RATING and is_equal_approx(float(sc[0].value), float(last.rating_after))
+		and not bool(last.unrated), "the game that places the rating sends rating_after once (%d)" % sc.size())
+	Service.record_match(_summary(false, true, {"date": "2026-11-28"}))
+	Service.record_match(_summary(true, true, {"date": "2026-11-28", "left_early": true}))
+	_check((scores.call() as Array).size() == 2, "after placement: Rec sends nothing, a rated game (even left early, a counted loss) sends once")
+	Service.RULE_PATHS = saved_paths
+	PlayerProfile.root = "user://"
+	PlayerProfile.drop_cache()
+	CloudSave.clear_standin()
+	Service.clear_last()
+	_remove_dir(root + "cloud/")
+	_remove_dir(root)
+	_check(not DirAccess.dir_exists_absolute(root), "board submit test folder removed")
 	DirAccess.remove_absolute(TEST_PARENT)

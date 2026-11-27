@@ -11,6 +11,11 @@ extends SceneTree
 ## viewport and safe area, touch targets >= 44 pt, body text >= 14 pt, the pixel font on headings
 ## only, taps fire the signals, `_on_close` closes, the scroller reaches the last section with
 ## Back docked, and the rating's name only from rating_brand.gd / rating_badge.gd.
+## Stage 5 boards (s5-boards): the Boards section right after the rating with the RATED tag, in
+## every state (offline with the none backend, signed out from a fake plugin, rows from the
+## stand-in with your row saying "You", Friends empty, not placed) and the founder card at the
+## top, each at the three sizes: inside the viewport and safe area once scrolled to, body text
+## >= 14 pt, nothing wider than the column.
 ## Writes only under user://swarm_test/s4-you-hub/ (PlayerProfile.root), removed after.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/you_screen_test.gd -- --mobile-runtime
 
@@ -27,6 +32,9 @@ const Badges := preload("res://scripts/progress/badges.gd")
 const ShotBook := preload("res://scripts/progress/shot_book.gd")
 const Locker := preload("res://scripts/progress/locker.gd")
 const RedDot := preload("res://scripts/ui/red_dot.gd")
+const CloudSave := preload("res://scripts/save/cloud_save.gd")
+const Founder := preload("res://scripts/progress/founder.gd")
+const Pupr := preload("res://scripts/progress/pupr.gd")
 const TEST_ROOT := "user://swarm_test/s4-you-hub/"
 const TODAY := "2026-11-27"
 ## The two sizes the plan names, plus a taller phone (390x844 pt) for a longer canvas.
@@ -37,6 +45,13 @@ var _fails := 0
 var _checks := 0
 var _frames := 0
 var _done := false
+
+
+## The iOS plugin, signed out of Game Center.
+class SignedOutPlugin extends Object:
+	func is_available() -> bool: return true
+	func is_signed_in() -> bool: return false
+	func load_scores(_b: String, _s: String, _l: int) -> String: return ""
 
 
 class Driver extends Node:
@@ -180,8 +195,7 @@ func _name_checks(tag: String, node: Node) -> void:
 	for l: Label in _visible(node, "Label", []):
 		if not l.text.contains(Brand.NAME): continue
 		var ok := _in_badge(l) or l.has_meta("brand") \
-			or l.text == YouScreen.WORDS.best_rating % Brand.NAME \
-			or l.text == YouScreen.WORDS.boards_empty % Brand.NAME
+			or l.text == YouScreen.WORDS.best_rating % Brand.NAME
 		if not ok: stray.append(l.text)
 	_check(stray.is_empty(), "%s rating name only from rating_brand / rating_badge %s" % [tag, stray])
 
@@ -314,14 +328,15 @@ func _you_case(state: String, size: Vector2i) -> void:
 	_name_checks(tag, you)
 	var sections: Array = []
 	for sec in you._body.get_children(): sections.append(str(sec.name))
-	_check(sections == ["Rating", "Level", "Timing", "Records", "Misses", "Badges", "Boards"], "%s sections %s" % [tag, sections])
+	_check(sections == ["Rating", "Boards", "Level", "Timing", "Records", "Misses", "Badges"], "%s sections %s" % [tag, sections])
 	_badge_checks(tag, you, state)
 	_check(_find(you, "RatingBadge") != null, "%s rating badge shown" % tag)
 	var tagline: Label = _find(you, "Tagline")
 	_check(tagline != null and tagline.text == Brand.TAGLINE, "%s tagline '%s'" % [tag, tagline.text if tagline else ""])
 	_check(_find(you, "Confidence") != null and _find(you, "ConfidenceBar") != null, "%s confidence words and bar" % tag)
 	_check(_find(you, "LevelBar") != null and _find(you, "XpLine") != null, "%s Level bar and XP to next" % tag)
-	_check(_find(you, "BoardsEmpty") != null, "%s boards empty state" % tag)
+	_check(_find(you, "BoardsOffline") != null and _find(you, "RatedTag") != null, "%s boards offline state with the RATED tag" % tag)
+	_check((_find(you, "BoardsNotPlaced") != null) == bool(you.view.unrated), "%s not-placed card exactly while unrated" % tag)
 	var reds: Array = []
 	for l: Label in _visible(you, "Label", []):
 		if l.get_theme_color("font_color") == UiTheme.RED: reds.append(l.text)
@@ -368,7 +383,10 @@ func _you_case(state: String, size: Vector2i) -> void:
 	await _wait(3)
 	var last: Control = you._body.get_child(you._body.get_child_count() - 1)
 	var needs: bool = you._body.get_combined_minimum_size().y > scroll.size.y + 0.5
-	_check(scroll.get_global_rect().grow(1.0).encloses(last.get_global_rect()),
+	# The last section (Badges, taller than the scroller) ends inside it: its bottom shows.
+	var sr: Rect2 = scroll.get_global_rect().grow(1.0)
+	var lr := last.get_global_rect()
+	_check(lr.end.y <= sr.end.y and lr.end.y >= sr.position.y and (lr.size.y > sr.size.y or sr.encloses(lr)),
 		"%s scroller reaches the last section (scroll needed %s, body %.0f in %.0f)" % [tag, needs, you._body.size.y, scroll.size.y])
 	_check(back.get_global_rect().is_equal_approx(back_rect), "%s Back stays docked while scrolled" % tag)
 	# Close: Back tap at one size, _on_close at the other.
@@ -501,6 +519,117 @@ func _hub_case(size: Vector2i) -> void:
 	await _wait(2)
 
 
+# --- Boards -----------------------------------------------------------------------------------
+
+func _board_rows() -> Dictionary:
+	var world: Array = []
+	for i in 6:
+		world.append({"rank": i + 1, "name": "Player number %d with a very long Game Center alias" % (i + 1) if i == 1 else "P%d" % (i + 1),
+			"value": 6.8 - i * 0.3, "you": false})
+	world.append({"rank": 128, "name": "Arjo", "value": 3.47, "you": true})
+	var friends: Array = [{"rank": 1, "name": "Pia", "value": 4.12, "you": false}, {"rank": 2, "name": "Arjo", "value": 3.47, "you": true}]
+	return {"friends": friends, "world": world}
+
+
+## Sets the backend for one board state: "ok", "friends_empty", "signed_out" (fake plugin),
+## "offline" (the none backend). Returns the plugin object to free, or null.
+func _board_backend(state: String) -> Object:
+	CloudSave.clear_standin()
+	match state:
+		"ok", "friends_empty":
+			var folder := TEST_ROOT + "cloud/"
+			DirAccess.make_dir_recursive_absolute(folder)
+			var rows := _board_rows()
+			if state == "friends_empty": rows.friends = []
+			var f := FileAccess.open(folder + CloudSave.STANDIN_BOARDS_FILE, FileAccess.WRITE)
+			f.store_string(JSON.stringify({CloudSave.BOARD_RATING: rows}))
+			f.close()
+			CloudSave.use_standin(folder)
+		"signed_out":
+			var fake := SignedOutPlugin.new()
+			CloudSave._backend = CloudSave.PluginBackend.new(fake)
+			return fake
+	return null
+
+
+## One board state (or the founder card) on the saved profile at the current size.
+func _boards_case(state: String, size: Vector2i) -> void:
+	var tag := "boards %s %dx%d" % [state, size.x, size.y]
+	var fake: Object = _board_backend("offline" if state in ["founder", "not_placed"] else state)
+	if state == "founder": Founder.test_end_date = "2099-01-01"
+	var you = await _open_you()
+	var view := root.get_visible_rect()
+	var safe := Layout.safe_rect(root)
+	var sections: Array = []
+	for sec in you._body.get_children(): sections.append(str(sec.name))
+	var want_first := "Founder" if state == "founder" else "Rating"
+	_check(sections.size() >= 2 and sections[0] == want_first and sections[sections.find("Rating") + 1] == "Boards",
+		"%s sections start %s" % [tag, sections.slice(0, 3)])
+	var boards: Control = _find(you, "Boards")
+	var rated: Control = _find(boards, "RatedTag")
+	_check(rated != null and rated.visible and (rated.get_child(0) as Label).text == Brand.RATED_TAG, "%s RATED tag shown" % tag)
+	var want: Dictionary = {"ok": "Board_world", "friends_empty": "Board_world", "signed_out": "BoardsSignedOut",
+		"offline": "BoardsOffline", "founder": "BoardsOffline", "not_placed": "BoardsNotPlaced"}
+	_check(_find(boards, want[state]) != null, "%s shows %s" % [tag, want[state]])
+	match state:
+		"ok", "friends_empty":
+			var rows := _visible(boards, "HBoxContainer", []).filter(func(r: Node) -> bool: return r.has_meta("board_row"))
+			var mine := rows.filter(func(r: Node) -> bool: return bool(r.get_meta("you")))
+			_check(mine.size() == (1 if state == "friends_empty" else 2), "%s your row on each board shown (%d)" % [tag, mine.size()])
+			for r in mine:
+				var you_tag: Control = r.find_child("YouTag", true, false)
+				_check(you_tag != null and (you_tag.get_child(0) as Label).text == YouScreen.WORDS.you, "%s your row says '%s'" % [tag, YouScreen.WORDS.you])
+				var value: Label = r.find_child("Value", true, false)
+				_check(value.text == Brand.value_text(3.47) and value.get_theme_color("font_color") == UiTheme.ACCENT, "%s your row value %s in lime" % [tag, value.text])
+			var world_rows: Array = rows.filter(func(r: Node) -> bool: return r.get_parent().get_parent().name == "Board_world")
+			_check(world_rows.size() == YouScreen.BOARD_ROWS + 1 and bool(world_rows[-1].get_meta("you")), "%s world: top %d plus your row" % [tag, YouScreen.BOARD_ROWS])
+			var fe: Control = _find(_find(boards, "Board_friends"), "Empty")
+			_check((fe != null) == (state == "friends_empty"), "%s friends empty state %s" % [tag, "shown" if fe else "absent"])
+			if fe != null: _check((fe as Label).text == YouScreen.WORDS.friends_empty, "%s friends empty reads its words" % tag)
+		"signed_out":
+			var l: Label = _find(boards, "BoardsSignedOut").get_child(0)
+			_check(l.text == YouScreen.WORDS.boards_signed_out, "%s '%s'" % [tag, l.text])
+		"offline", "founder":
+			var texts := _visible(_find(boards, "BoardsOffline"), "Label", []).map(func(x: Label) -> String: return x.text)
+			_check(texts == [YouScreen.WORDS.boards_offline, YouScreen.WORDS.boards_offline_note], "%s offline words %s" % [tag, texts])
+		"not_placed":
+			var l: Label = _find(boards, "BoardsNotPlaced").get_child(0)
+			_check(l.text == YouScreen.WORDS.boards_not_placed % [2, Pupr.PLACEMENT_GAMES], "%s '%s'" % [tag, l.text])
+	if state == "founder":
+		var card: Control = _find(you, "FounderCard")
+		var ft: Label = _find(you, "FounderText")
+		_check(card != null and ft.text == Founder.announcement() and ft.get_theme_color("font_color") == UiTheme.GOLD, "%s gold founder card '%s'" % [tag, ft.text if ft else ""])
+		if card != null:
+			var r := card.get_global_rect()
+			_check(view.grow(0.5).encloses(r) and safe.grow(0.5).encloses(r), "%s founder card inside viewport and safe area at the top %s" % [tag, r])
+	else:
+		_check(_find(you, "FounderCard") == null, "%s no founder card while the date is unset" % tag)
+	# Scrolled to: the boards section sits inside the viewport and the safe area.
+	var scroll: ScrollContainer = you._scroll
+	scroll.ensure_control_visible(boards)
+	await _wait(3)
+	var br := boards.get_global_rect()
+	var sr := scroll.get_global_rect()
+	var fits := br.size.y <= sr.size.y + 0.5
+	_check((not fits or sr.grow(1.0).encloses(br)) and view.grow(0.5).encloses(Rect2(br.position.x, sr.position.y, br.size.x, sr.size.y))
+		and safe.grow(0.5).encloses(Rect2(br.position.x, sr.position.y, br.size.x, sr.size.y)),
+		"%s boards section inside viewport and safe area when scrolled to %s" % [tag, br])
+	var col_rect: Rect2 = you._column.get_global_rect()
+	var overflow: Array = []
+	for c: Control in _visible(boards, "Control", []):
+		var r := c.get_global_rect()
+		if r.position.x < col_rect.position.x - 0.5 or r.end.x > col_rect.end.x + 0.5: overflow.append(str(c.name))
+	_check(overflow.is_empty(), "%s boards no wider than the column %s" % [tag, overflow.slice(0, 6)])
+	_action_checks(tag, _visible(you, "Button", []), view, safe)
+	_text_checks(tag, you, view)
+	_name_checks(tag, you)
+	you._on_close()
+	await _wait(2)
+	Founder.test_end_date = ""
+	CloudSave.clear_standin()
+	if fake != null: fake.free()
+
+
 ## A red dot on `entry` exactly when `n` > 0, saying it in words (NEW or the count), inside the
 ## entry, clear of its caption, white sans text >= 14 pt.
 func _dot_checks(tag: String, entry: Button, n: int, view: Rect2) -> void:
@@ -602,6 +731,13 @@ func _run() -> void:
 		root.size = size
 		await _wait(3)
 		await _hub_case(size)
+	_check(not FileAccess.get_file_as_string("res://scripts/ui/you_screen.gd").contains("func _process"), "boards: still no _process")
+	for state in ["not_placed", "offline", "signed_out", "ok", "friends_empty", "founder"]:
+		_save_state("placement3" if state == "not_placed" else "settled")
+		for size in SIZES:
+			root.size = size
+			await _wait(3)
+			await _boards_case(state, size)
 	_rm_tree(TEST_ROOT)
 	PlayerProfile.root = real_root
 	PlayerProfile.drop_cache()
