@@ -2887,3 +2887,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. At 0bc05c1 (s5_final's tree plus the result screen's rating prompt caller), serial under the team lock with nothing else running: IDENTICAL within 1.00 mm to the swarm base reference (max 0.000 mm), 0 script errors, points 3 / serves 4 / rally 7.0 s; this load of the match is also the compile check of the caller. Budget: scoped tick 2.85 ms (budget 3, OK); worst tick mean 8.1 / p90 8.7 ms (over 6 ms, as on the base: Stage 4 measured 7.7 / 8.0, package runs 7.3-8.0 / 8.2-8.4, within run-to-run spread; Stage 5 adds no per-tick work). Stop here.
+
+## 2026-11-27 10:07 · s5fm_off · bench
+- Objective: s5-first-match: all-AI play identical with the lessons and first-launch steps added (match-load compile check of controls_lesson.gd, preloaded by game.gd)
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. 0 script errors (match-load compile check of controls_lesson.gd, preloaded by game.gd; rules_lesson.gd is loaded only when LEARN THE RULES is pressed). pose_diff against the swarm base reference (scratchpad ref/bench_swarm_base.pose.jsonl, seed 1, 60 s, Easy): IDENTICAL within 1.00 mm (max 0.000 mm); points 3 / serves 4 / rally 7.0 s as the base. The lessons exist only with the controls_lesson meta, which the bench never sets; the rest are menus. Budget: scoped tick 2.86 ms (budget 3, OK); worst tick mean 8.2 / p90 8.8 ms (over 6 ms, as on the base: s5_final2 measured 8.1 / 8.7, within run-to-run spread; nothing added per tick). Serial under the team lock. Stop: one deterministic seed answers it.
