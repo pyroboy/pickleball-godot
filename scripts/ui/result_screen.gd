@@ -257,12 +257,12 @@ func _head_card() -> Control:
 	box.add_child(score_label)
 	var partner := str(info.get("partner", ""))
 	if partner != "":
-		var with_line := CourtBoard.body_label(WORDS.with % partner, UiTheme.BLUE)
+		var with_line := CourtBoard.body_label(WORDS.with % partner, UiTheme.team_text_colour(0))
 		with_line.name = "Partner"
 		box.add_child(with_line)
 	var against := names_text(info.get("opponents", []))
 	if against != "":
-		var vs_line := CourtBoard.body_label(WORDS.against % against, UiTheme.RED)
+		var vs_line := CourtBoard.body_label(WORDS.against % against, UiTheme.team_text_colour(1))
 		vs_line.name = "Opponents"
 		box.add_child(vs_line)
 	var cup_line := cup_text(info.get("cup", {}))

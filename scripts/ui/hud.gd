@@ -47,6 +47,14 @@ const GUIDE := {
 	"hint_spin_keys_wide": "WASD / arrows  Move    SPACE  Hit    Q  Spin    E  Drop    ESC  Pause",
 	# Stage 3: the tag by the score while the Rated court rules are in effect (game.rated_match).
 	"rated_tag": "RATED",
+	# Stage 5 gameplay.left_handed: the pads swap sides, so the phone words that name a side
+	# swap too (applied in order to the phone guide and the portrait hints; off = today's words).
+	"left_handed_swaps": [
+		["left stick", "right stick"],
+		["right button", "left button"],
+		["right thumb", "left thumb"],
+		["upper-left of HIT", "upper-right of HIT"],
+	],
 }
 
 var score: Label
@@ -630,7 +638,9 @@ func _build_toolbar() -> void :
 	if settings != null and settings.has_signal("settings_changed"):
 		settings.settings_changed.connect(func(key: String, _value: Variant) -> void:
 			if key in ["video.photo_button", "video.rally_record"]: _place_photo_button()
-			elif key == "gameplay.left_handed": _place_photo_button.call_deferred()   # after the pads re-lay out
+			elif key == "gameplay.left_handed":
+				_place_photo_button.call_deferred()   # after the pads re-lay out
+				set_aim_state(_aim_mode)              # the hint names the stick's side
 			elif key == UiTheme.TEAM_COLOURS_KEY: _apply_team_text_colours())
 	_place_photo_button.call_deferred()
 	_debug_toolbar = GridContainer.new()
@@ -685,12 +695,22 @@ func _build_toolbar() -> void :
 func _guide_text(phone: bool) -> String:
 	var scoring: String = GUIDE.singles_scoring_phone if phone else GUIDE.singles_scoring_desktop
 	if HumanShotChoice.ENABLED:
-		return scoring + "\n\n" + (GUIDE.controls_phone if phone else GUIDE.controls_desktop)
-	if phone: return scoring + "\n\n" + GUIDE.controls_phone_classic
+		return scoring + "\n\n" + (_handed_words(GUIDE.controls_phone) if phone else GUIDE.controls_desktop)
+	if phone: return scoring + "\n\n" + _handed_words(GUIDE.controls_phone_classic)
 	var controls: String = GUIDE.controls_desktop_classic
 	if _spin_enabled:
 		controls = controls.replace(GUIDE.classic_spin_keys[0], GUIDE.classic_spin_keys[1]).replace(GUIDE.classic_drop_section[0], GUIDE.classic_drop_section[1])
 	return scoring + "\n\n" + controls
+
+## Phone words that name a pad's side, mirrored when gameplay.left_handed is on.
+func _handed_words(text: String) -> String:
+	if not _left_handed_words(): return text
+	for pair in GUIDE.left_handed_swaps: text = text.replace(pair[0], pair[1])
+	return text
+
+func _left_handed_words() -> bool:
+	var settings: Node = get_node_or_null("/root/Settings")
+	return settings != null and settings.has_method("get_value") and bool(settings.get_value("gameplay.left_handed", false))
 
 func _toggle_guide() -> void :
 	_guide_instructions.text = _guide_text(_portrait)
@@ -1233,6 +1253,7 @@ func set_aim_state(mode: String) -> void :
 			"PREPARE": _controls_hint.text = "MOVE · left stick moves · drag HIT to aim"
 			"SERVE": _controls_hint.text = "SERVE · hold and drag HIT to aim"
 			_: _controls_hint.text = "MOVE · left stick   HIT · hold & release"
+		_controls_hint.text = _handed_words(_controls_hint.text)
 	var focus_game = get_parent()
 	if mode == "AIM" and focus_game and "aim_focus" in focus_game and focus_game.aim_focus and focus_game.aim_focus.active:
 		var preview_hint: String = focus_game.aim_focus.preview_hint

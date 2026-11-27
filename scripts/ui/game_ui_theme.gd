@@ -65,6 +65,14 @@ static func team_text_colour(team: int, mode: int = -1) -> Color:
 	if mode == TEAM_COLOURS_SAFE: return TEAM_TEXT_SAFE[1 if team == 1 else 0]
 	return RED if team == 1 else BLUE
 
+## The LED scoreboard's team boxes today (scripts/ui/digital_scoreboard.gd, rim, name and flash):
+## brighter than the fills. Safe mode uses the safe word tints (bright on the dark face too).
+const TEAM_BOARD_TODAY: = [Color("4eb8ff"), Color("ff6278")]
+
+static func team_board_colour(team: int, mode: int = -1) -> Color:
+	if mode < 0: mode = team_colours_mode()
+	return (TEAM_TEXT_SAFE if mode == TEAM_COLOURS_SAFE else TEAM_BOARD_TODAY)[1 if team == 1 else 0]
+
 ## The players' card accent (partner and second opponent).
 static func team_accent(team: int, mode: int = -1) -> Color:
 	if mode < 0: mode = team_colours_mode()

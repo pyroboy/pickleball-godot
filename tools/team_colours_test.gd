@@ -26,6 +26,12 @@ const CALLERS := {
 	"res://scripts/ui/hud.gd": ["headline_color: Color = UiTheme.team_colour(0)", "_serve_label.add_theme_color_override(\"font_color\", UiTheme.team_text_colour(", "UiTheme.team_text_colour(0)", "UiTheme.team_text_colour(1)"],
 	"res://scripts/graphics/pixel_card_rig.gd": ["apply_accent(UiTheme.team_accent("],
 	"res://scripts/ui/doubles_identity_cues.gd": ["UiTheme.team_colour(0) if human"],
+	# Review fixes: the LED board (the score surface in both layouts) and the team lines of the
+	# result screens and the cup screen.
+	"res://scripts/ui/digital_scoreboard.gd": ["UiTheme.team_board_colour(0)", "UiTheme.team_board_colour(1)", "settings_changed"],
+	"res://scripts/ui/result_screen.gd": ["WORDS.with % partner, UiTheme.team_text_colour(0)", "WORDS.against % against, UiTheme.team_text_colour(1)"],
+	"res://scripts/ui/result_card.gd": ["ours, UiTheme.team_text_colour(0)", "theirs, UiTheme.team_text_colour(1)"],
+	"res://scripts/ui/tournament_screen.gd": ["_card(\"NextOpponents\", UiTheme.team_text_colour(1))", "_pair_text(nm.get(\"team_a\", [])), UiTheme.team_text_colour(0))"],
 }
 ## Today's direct uses that must be gone from those files.
 const OLD := {
@@ -34,6 +40,10 @@ const OLD := {
 	"res://scripts/ui/hud.gd": ["headline_color: Color = UiTheme.TEAM_BLUE", "UiTheme.BLUE if server == 0 else UiTheme.RED", "_label(\"YOU · BLUE\", 14, UiTheme.BLUE"],
 	"res://scripts/graphics/pixel_card_rig.gd": ["apply_accent(ACCENT_DISPLAY[team])"],
 	"res://scripts/ui/doubles_identity_cues.gd": ["albedo_color=YOUR_RING if human"],
+	"res://scripts/ui/digital_scoreboard.gd": ["var color := BLUE if team == 0 else RED"],
+	"res://scripts/ui/result_screen.gd": ["WORDS.with % partner, UiTheme.BLUE", "WORDS.against % against, UiTheme.RED"],
+	"res://scripts/ui/result_card.gd": ["ours, UiTheme.BLUE", "theirs, UiTheme.RED"],
+	"res://scripts/ui/tournament_screen.gd": ["_card(\"NextOpponents\", UiTheme.RED)", "_pair_text(nm.get(\"team_a\", [])), UiTheme.BLUE)"],
 }
 
 var _fails := 0
@@ -100,6 +110,7 @@ func _initialize() -> void:
 		_check(UiTheme.team_colour(0, mode) == UiTheme.TEAM_BLUE and UiTheme.team_colour(1, mode) == UiTheme.TEAM_RED, "%s: fills are TEAM_BLUE / TEAM_RED" % tag)
 		_check(UiTheme.team_text_colour(0, mode) == UiTheme.BLUE and UiTheme.team_text_colour(1, mode) == UiTheme.RED, "%s: words are BLUE / RED" % tag)
 		# The rig needs the Settings autoload to compile, so its ACCENT_DISPLAY is matched by text.
+		_check(UiTheme.team_board_colour(0, mode) == Color("4eb8ff") and UiTheme.team_board_colour(1, mode) == Color("ff6278"), "%s: LED board boxes are today's 4eb8ff / ff6278 exactly" % tag)
 		_check(UiTheme.team_accent(0, mode) == Color(0.13, 0.78, 0.72) and UiTheme.team_accent(1, mode) == Color(0.97, 0.5, 0.06), "%s: accents are today's teal / orange exactly" % tag)
 	_check(FileAccess.get_file_as_string("res://scripts/graphics/pixel_card_rig.gd").contains("const ACCENT_DISPLAY: = [Color(0.13, 0.78, 0.72), Color(0.97, 0.5, 0.06)]"), "pixel_card_rig ACCENT_DISPLAY is still today's teal / orange")
 	# Safe set.
@@ -107,6 +118,7 @@ func _initialize() -> void:
 	_check(UiTheme.team_colour(0, safe) != UiTheme.TEAM_BLUE and UiTheme.team_colour(1, safe) != UiTheme.TEAM_RED, "setting 1 changes the fills")
 	_apart("safe fills", UiTheme.team_colour(0, safe), UiTheme.team_colour(1, safe))
 	_apart("safe words", UiTheme.team_text_colour(0, safe), UiTheme.team_text_colour(1, safe))
+	_apart("safe LED board", UiTheme.team_board_colour(0, safe), UiTheme.team_board_colour(1, safe))
 	_apart("safe accents", UiTheme.team_accent(0, safe), UiTheme.team_accent(1, safe))
 	for team in [0, 1]:
 		for c in [UiTheme.team_colour(team, safe), UiTheme.team_accent(team, safe)]:
@@ -114,6 +126,7 @@ func _initialize() -> void:
 			_apart("team %d vs lime ACCENT" % team, c, UiTheme.ACCENT)
 		# Words on the dark panel stay readable (lightness well above the panel's).
 		_check(oklab(UiTheme.team_text_colour(team, safe)).x - oklab(UiTheme.PANEL).x >= 0.45, "safe words team %d light on the dark panel" % team)
+	print("NOTE  today LED board %s / %s: %s" % [UiTheme.team_board_colour(0, 0).to_html(false), UiTheme.team_board_colour(1, 0).to_html(false), _pair_line(UiTheme.team_board_colour(0, 0), UiTheme.team_board_colour(1, 0))])
 	# Today's pairs, for the record.
 	print("NOTE  today fills %s / %s: %s" % [UiTheme.TEAM_BLUE.to_html(false), UiTheme.TEAM_RED.to_html(false), _pair_line(UiTheme.TEAM_BLUE, UiTheme.TEAM_RED)])
 	print("NOTE  today words %s / %s: %s" % [UiTheme.BLUE.to_html(false), UiTheme.RED.to_html(false), _pair_line(UiTheme.BLUE, UiTheme.RED)])

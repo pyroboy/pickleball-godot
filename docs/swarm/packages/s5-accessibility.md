@@ -54,6 +54,8 @@ Both defaults are today's game exactly (golden numbers + IDENTICAL bench).
 - scripts/ui/mobile_controls.gd, scripts/ui/hud.gd, scripts/ui/game_ui_theme.gd,
   scripts/scoreboard_ui.gd, scripts/ui/matchup_card.gd, scripts/ui/doubles_identity_cues.gd,
   scripts/graphics/pixel_card_rig.gd
+- Review fixes: scripts/ui/digital_scoreboard.gd, scripts/ui/controls_lesson.gd,
+  scripts/ui/result_screen.gd, scripts/ui/result_card.gd, scripts/ui/tournament_screen.gd
 - tools/left_handed_test.gd, tools/team_colours_test.gd (new)
 - docs/BENCH_LOG.md (two verdicts), docs/swarm/packages/s5-accessibility.md
 
@@ -99,9 +101,11 @@ Both defaults are today's game exactly (golden numbers + IDENTICAL bench).
   path is covered by tools/left_handed_test.gd instead.
 - Readability of the safe colours on the real screen and in sunlight; how the vermillion banner and
   the orange accents look next to the art.
-- Colours outside my files that carry team colour: pause_menu.gd banner (TEAM_BLUE used as a plain
-  panel colour, not a team), red_dot.gd (not a team), court board / open play / result / cup screens
-  (not in my list; none scanned beyond the brief's callers).
+- Colours left on today's constants on purpose (not team meanings, or never shown): pause_menu.gd
+  banner (TEAM_BLUE as a plain panel colour), red_dot.gd (a notice dot), hud_chrome.gd (the old score
+  wings and pill dots: hidden in both layouts since the LED board became the score surface),
+  court_board.gd player rows (the baked outfit portraits and the AI tag, which is a word).
+  See "Review fixes" for the screens now routed.
 
 ## Decisions
 
@@ -139,6 +143,58 @@ Both defaults are today's game exactly (golden numbers + IDENTICAL bench).
   and the court side do. New art is the fix, not a recolour.
 - At 375x667 the canvas stays 720 wide (stretch), so "check 375x667" lays out the same canvas numbers
   as 720x1280; only the pt conversion differs.
+
+## Review fixes
+
+Both findings were real; both are fixed.
+
+1. **LED scoreboard ignored video.team_colours** (scripts/ui/digital_scoreboard.gd:99). The board is
+   the score surface in both layouts and drew its own 4eb8ff / ff6278. New
+   `UiTheme.team_board_colour(team, mode = -1)`: today exactly 4eb8ff / ff6278 (`TEAM_BOARD_TODAY`),
+   safe = the safe word tints 74c0f8 / f08a50 (bright on the dark face like today's pair). The board
+   reads it into `_team_colours` at `_ready` and on `settings_changed` for the key (then one redraw),
+   never per draw; rim, name and flash face all use it; `team_box_colour(team)` lets tests read it.
+   The boxes carry their words (YOU / OPP and the names). Also routed (same gap, every line has its
+   words): result_screen.gd "With ..." / "Against ..." lines, result_card.gd (Open Play result)
+   YourTeam / TheirTeam lines, tournament_screen.gd NEXT OPPONENTS card edge + heading and the "Your
+   team" line, all through `UiTheme.team_text_colour` (today = BLUE / RED exactly). These screens are
+   built when shown, so they pick up the setting the next time they open.
+2. **Controls words named the wrong thumb when left-handed** (hud.gd GUIDE, controls_lesson.gd WORDS).
+   hud.gd: `GUIDE.left_handed_swaps` (left stick -> right stick, right button -> left button, right
+   thumb -> left thumb, upper-left of HIT -> upper-right of HIT) applied by `_handed_words()` to the
+   phone guide (tap / hold and classic) and the portrait hint line; the hint is re-set when the
+   setting changes. controls_lesson.gd: `move_left_handed` / `move_hint_left_handed` words ("Drag the
+   right stick to move", "Right thumb, any direction") picked by `prompt_words(key)`; the lesson
+   refreshes on the setting's change. Off = today's words exactly (test checks string equality).
+
+Tests grown: team_colours_test 69 -> 94 checks (board today exact, safe board pair >= 0.12 apart under
+protan 0.231 / deutan 0.220 / tritan 0.299; NOTE today's board 0.309 / 0.216 / 0.199 / 0.359; source
+scan now covers digital_scoreboard, result_screen, result_card, tournament_screen). left_handed_test
+263 -> 317 checks (guide, classic guide, MOVE / PREPARE / AIM hints and lesson words off and on at
+both sizes and after switching back; LED board boxes switch to the safe pair and back to 4eb8ff /
+ff6278).
+
+Checks after the fixes (worktree, `G=.../Godot`): smoke baseline only; team_colours_test 94/0;
+left_handed_test 317/0; digital_scoreboard_tests 7/0; rule 22/0; fault 62/0 (1 known gap); flight
+22/0; phone_shot_panel 24/0; human_shot_choice 9 checks 1 failed (baseline only); pause_menu 153/0;
+controls_lesson 137/0; hud_guide 81/0; rated_tag 19/0; photo_clean_view 51/0; wall_drill exit 0;
+result_screen 122/0; tournament_screen 223/0; open_play_screens 434/0; court_board_s4 471/0. Bench
+`s5acc_rf_off` (switches off): 0 script errors, pose_diff vs the swarm reference IDENTICAL within
+1.00 mm, points 3 / serves 4 / rally 7.0 s; scoped tick 2.66 ms (budget 3, OK), worst tick mean 8.0 /
+p90 8.3 ms (over 6 ms as on the base, not raised). No switch-on bench: the fixes are words and
+colours only and read nothing gameplay uses. The windowed check was not re-run for these fixes (the
+package's one windowed run was before them; the match-loading tests and bench cover the compile).
+
+Review-fix decisions:
+- Safe LED board colours reuse the safe word tints, not the fills: today's board pair is brighter
+  than the fills (rim and name on a near-black face), and the tints keep that.
+- Words are mirrored by a swap list, not rewritten side-neutral: off must show today's words exactly.
+
+Review-fix plan corrections:
+- The package's file list was short: the controls lesson (controls_lesson.gd) names the stick's side,
+  and the LED board (digital_scoreboard.gd), the result screens (result_screen.gd, result_card.gd)
+  and the cup screen (tournament_screen.gd) colour team words. No other Stage 5 package touches these
+  files, so they were changed here; the stage plan should list them under the accessibility item.
 
 ## Hand-off
 

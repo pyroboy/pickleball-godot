@@ -115,10 +115,10 @@ func _ready() -> void:
 		_box.add_child(tag)
 	var partner := str(info.get("partner", ""))
 	var ours: String = WORDS.pair % [WORDS.you, partner] if partner != "" else WORDS.you
-	_box.add_child(_pixel("YourTeam", ours, UiTheme.BLUE, TEAM_PX))
+	_box.add_child(_pixel("YourTeam", ours, UiTheme.team_text_colour(0), TEAM_PX))
 	_box.add_child(_body("Vs", WORDS.vs, UiTheme.MUTED))
 	var theirs := ResultScreen.names_text(info.get("opponents", []))
-	if theirs != "": _box.add_child(_pixel("TheirTeam", theirs, UiTheme.RED, TEAM_PX))
+	if theirs != "": _box.add_child(_pixel("TheirTeam", theirs, UiTheme.team_text_colour(1), TEAM_PX))
 	var medal := medal_text(info.get("cup", {}))
 	if medal != "": _box.add_child(_body("Medal", medal, UiTheme.GOLD))
 	if shows_rating(info):

@@ -17,6 +17,7 @@ extends SceneTree
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/left_handed_test.gd -- --mobile-runtime
 
 const KEY := "gameplay.left_handed"
+const ControlsLesson = preload("res://scripts/ui/controls_lesson.gd")
 const PHONE_PT_WIDTH := 375.0
 const EPS := 0.01
 
@@ -216,6 +217,7 @@ func _tick(delta: float) -> void:
 				if _size_index >= _sizes.size(): _end(); return
 				root.size = _sizes[_size_index]; _wait = 0.4; return
 			_layout_check(_off, "off")
+			_words_check(false)
 			_set_left(true); _wait = 0.3; _step = 2
 		2:
 			var c = _controls()
@@ -223,6 +225,7 @@ func _tick(delta: float) -> void:
 			var on := _measure()
 			_mirror_check(_off, on)
 			_layout_check(on, "on")
+			_words_check(true)
 			_step = 3
 		3:
 			# Gestures (left-handed): HIT on the left, drag +x -> +x flick; the stick on the right moves right.
@@ -249,6 +252,7 @@ func _tick(delta: float) -> void:
 			_check(not c.left_handed and _close(c._charge_center, _off.charge), "%s switching back restores today's layout" % _tag())
 			var back := _measure()
 			for k in ["photo", "rec", "save"]: _check(_close(back[k], _off[k]), "%s back: %s %s == %s" % [_tag(), k, back[k], _off[k]])
+			_words_check(false)
 			_size_index += 1
 			if _size_index >= _sizes.size():
 				_accents_before = _accents()
@@ -260,6 +264,7 @@ func _tick(delta: float) -> void:
 			_check(UiTheme.team_colours_mode() == 1, "team colours setting 1 reads 1 in the match")
 			var hud = _game.hud
 			_check(hud._blue_label.get_theme_color("font_color") == UiTheme.TEAM_TEXT_SAFE[0] and hud._red_label.get_theme_color("font_color") == UiTheme.TEAM_TEXT_SAFE[1], "team words switch to the safe pair")
+			_check(hud._board.team_box_colour(0) == UiTheme.TEAM_TEXT_SAFE[0] and hud._board.team_box_colour(1) == UiTheme.TEAM_TEXT_SAFE[1], "LED scoreboard team boxes switch to the safe pair")
 			_check(_ring_colour() == UiTheme.TEAM_FILL_SAFE[0], "your ring switches to the safe blue (%s)" % _ring_colour())
 			var after := _accents()
 			var changed := false
@@ -269,12 +274,43 @@ func _tick(delta: float) -> void:
 		6:
 			var hud = _game.hud
 			_check(hud._blue_label.get_theme_color("font_color") == UiTheme.BLUE and hud._red_label.get_theme_color("font_color") == UiTheme.RED, "setting 0: team words back to today's BLUE / RED")
+			_check(hud._board.team_box_colour(0) == Color("4eb8ff") and hud._board.team_box_colour(1) == Color("ff6278"), "setting 0: LED scoreboard boxes back to today's 4eb8ff / ff6278")
 			_check(_ring_colour() == UiTheme.TEAM_BLUE, "setting 0: your ring back to TEAM_BLUE")
 			var back := _accents()
 			var same := true
 			for k in back: if back[k] != _accents_before.get(k): same = false
 			_check(same and not back.is_empty(), "setting 0: card accents back to today's (%d accented)" % back.size())
 			_end()
+
+## The words that name a pad's side follow the setting: the phone guide (tap / hold and classic),
+## the portrait hint line and the controls lesson's move step. Off = today's words exactly.
+const TODAY_GUIDE_SIDE_WORDS := ["Drag the left stick to move", "The left stick still moves you"]
+func _words_check(on: bool) -> void:
+	var hud = _game.hud
+	var tag := "%s %s" % [_tag(), "on" if on else "off"]
+	var guide: String = hud._guide_text(true)
+	var tap_hold: String = hud._handed_words(hud.GUIDE.controls_phone)
+	var classic: String = hud._handed_words(hud.GUIDE.controls_phone_classic)
+	if not on:
+		_check(tap_hold == hud.GUIDE.controls_phone and classic == hud.GUIDE.controls_phone_classic, "%s: phone guide words are today's exactly" % tag)
+		for w in TODAY_GUIDE_SIDE_WORDS: _check(guide.contains(w) or not hud.HumanShotChoice.ENABLED, "%s: guide says '%s'" % [tag, w])
+	else:
+		for text in [tap_hold, classic, guide]:
+			_check(not text.contains("left stick") and not text.contains("right thumb") and not text.contains("right button") and not text.contains("upper-left"), "%s: guide names no right-hand side" % tag)
+		_check(tap_hold.contains("Drag the right stick to move") and tap_hold.contains("The right stick still moves you"), "%s: guide puts the stick on the right" % tag)
+		_check(classic.contains("Hold the left button") and classic.contains("HIT with your left thumb") and classic.contains("upper-right of HIT"), "%s: classic guide puts HIT on the left" % tag)
+	for mode in ["MOVE", "PREPARE", "AIM"]:
+		hud.set_aim_state(mode)
+		var hint: String = hud._controls_hint.text
+		if hud._portrait and hint.contains("stick"):
+			_check(hint.contains("right stick" if on else "left stick") and not hint.contains("left stick" if on else "right stick"), "%s: %s hint '%s' names the stick's side" % [tag, mode, hint])
+	hud.set_aim_state("MOVE")
+	var lesson = ControlsLesson.new()
+	root.add_child(lesson)   # not set up: only its words are read
+	var words: Array = lesson.prompt_words("move")
+	_check(words == ([ControlsLesson.WORDS.move_left_handed, ControlsLesson.WORDS.move_hint_left_handed] if on else [ControlsLesson.WORDS.move, ControlsLesson.WORDS.move_hint]), "%s: lesson move words %s" % [tag, words])
+	_check(lesson.prompt_words("tap") == [ControlsLesson.WORDS.tap, ControlsLesson.WORDS.tap_hint], "%s: other lesson steps unchanged" % tag)
+	lesson.free()
 
 func _end() -> void:
 	var s := _settings()
