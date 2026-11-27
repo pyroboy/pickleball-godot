@@ -2853,3 +2853,9 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. 0 script errors (match-load compile check of the changed hud.gd, digital_scoreboard.gd, controls_lesson.gd, game_ui_theme.gd). pose_diff against the swarm reference (scratchpad ref/bench_swarm_base.pose.jsonl): IDENTICAL within 1.00 mm; points 3 (ball_in_net 2, body_hit 1) / serves 4 / rally 7.0 s as the base. No switch-on run: the fixes change only words and team colours (no gameplay read), and s5acc_on already showed the left-handed switch moves nothing in all-AI play. Budget: scoped tick 2.66 ms (budget 3, OK); worst tick mean 8.0 / p90 8.3 ms (over 6 ms, as on the base: not raised); draw.mobile_controls 0.31 ms. Serial run under the team lock. Stop: one deterministic seed answers it.
+## 2026-11-27 08:59 · s5boards_off · bench
+- Objective: s5-boards: all-AI play identical (progress_service submits a board score after a rated game ends; cloud_save boards; You screen only)
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. 0 script errors (also the match-load compile check). pose_diff against the swarm base reference (scratchpad ref/bench_swarm_base.pose.jsonl, seed 1, 60 s, Easy): IDENTICAL within 1.00 mm, max 0.000 mm; points 3 / serves 4 / rally 7.0 s as the base. The only match-loaded change (progress_service.gd sends a board score after a rated, placed game ends; the bench writes nothing and the none backend is a no-op) cannot reach all-AI play. Budget: scoped tick 2.63 ms (budget 3, OK); worst tick mean 7.3 / p90 8.2 ms (over 6 ms, as on the base: not raised). Serial run under the team lock. Stop: one deterministic seed answers it.

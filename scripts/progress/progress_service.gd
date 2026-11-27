@@ -12,6 +12,9 @@ extends RefCounted
 ## Dictionary` returning {"progress", "rewards"}; ctx = {summary, outcome, event, date}. A
 ## missing file or method is skipped. Rewards carrying "achievement" are mirrored to Game Center
 ## through CloudSave (the "none" backend is a no-op; nothing here opens a network connection).
+## Stage 5 boards: a counted rated game whose rating is placed (placement finished, so not
+## unrated) sends rating_after to CloudSave.BOARD_RATING once (submit_to_boards). Rec games,
+## practice, lessons and trials never reach it.
 
 const PlayerProfile := preload("res://scripts/player_profile.gd")
 const ProgressBook := preload("res://scripts/progress/progress_book.gd")
@@ -51,6 +54,7 @@ static func record_match(summary: Dictionary) -> Dictionary:
 	outcome.rewards = sort_rewards(rewards)
 	last_saved = PlayerProfile.save_progress(after)
 	_mirror(outcome.rewards)
+	submit_to_boards(outcome)
 	PlayerProfile.append_play({"event": "progress", "rated": bool(outcome.rated), "counted": bool(outcome.counted),
 		"games": int(after.rating.games), "rating": snappedf(float(outcome.rating_after), 0.001),
 		"provisional": bool(outcome.provisional), "placement_game": int(outcome.placement_game),
@@ -150,6 +154,14 @@ static func _run_rules(progress: Dictionary, ctx: Dictionary) -> Dictionary:
 			for r in add:
 				if typeof(r) == TYPE_DICTIONARY: rewards.append(r)
 	return {"progress": p, "rewards": rewards}
+
+
+## The rating board's rule: rated, counted and placed. Returns whether a score was sent.
+static func submit_to_boards(outcome: Dictionary) -> bool:
+	if not bool(outcome.get("counted", false)) or not bool(outcome.get("rated", false)): return false
+	if bool(outcome.get("unrated", true)): return false
+	CloudSave.backend().submit_score(CloudSave.BOARD_RATING, float(outcome.get("rating_after", 0.0)))
+	return true
 
 
 ## Rewards with an "achievement" id go to Game Center (a no-op without the iOS plugin).
