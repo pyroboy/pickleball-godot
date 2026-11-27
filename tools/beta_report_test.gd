@@ -134,6 +134,32 @@ func _report_checks() -> void:
 	_write(FIXTURE + "reports/notes.txt", "mine")
 	BetaReport.build_report()
 	_check(FileAccess.file_exists(FIXTURE + "reports/notes.txt"), "leaves files it did not make")
+	_record_checks()
+
+## Stage 5: the opt-in play record joins the zip only while the player keeps one, and the
+## consent line says so.
+func _record_checks() -> void:
+	var Analytics = load("res://scripts/save/analytics.gd")
+	# By now more than ten reports were made within a second or two: the newest must survive
+	# pruning (report-..._10.zip sorts after _2 in natural order).
+	_write(Analytics.path(), "{\"event\":\"session\"}\n")   # left over, record not on
+	_check(BetaReport.consent_text() == BetaReport.WORDS.consent, "record off: consent line as before")
+	var off := BetaReport.build_report()
+	_check(off.ok and not ("analytics.jsonl" in _zip_entries(off.path)), "record off: analytics.jsonl stays out of the zip")
+	Analytics.set_opt_in(true)
+	_write(Analytics.path(), "")
+	Analytics.note({"event": "session"})
+	_check(BetaReport.consent_text() == BetaReport.WORDS.consent + " " + BetaReport.WORDS.consent_record, "record on: consent line adds '%s'" % BetaReport.WORDS.consent_record)
+	var on := BetaReport.build_report()
+	_check(on.ok and "analytics.jsonl" in _zip_entries(on.path) and "analytics.jsonl" in on.files, "record on: analytics.jsonl in the zip")
+	_check(_zip_text(on.path, "analytics.jsonl").contains("\"event\":\"session\""), "record content intact in the zip")
+	Analytics.set_opt_in(false)
+	var gone := BetaReport.build_report()
+	_check(gone.ok and not ("analytics.jsonl" in _zip_entries(gone.path)), "record turned off: deleted and out of the zip")
+	# Back to the screen checks' state: no consent saved.
+	DirAccess.remove_absolute(PlayerProfile.profile_json_path())
+	DirAccess.remove_absolute(PlayerProfile.profile_json_path() + ".bak")
+	PlayerProfile.drop_cache()
 
 func _buttons(node: Node, out: Array) -> Array:
 	for c in node.get_children():

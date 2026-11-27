@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## Send report (beta builds, Stage 1 item 4): one tap packs the tester's perf log, the log's
 ## errors, the 3 newest rallies, device.txt, the play log and the profile (profile.cfg, profile.json
-## and its .bak / .bad copies when present) into one zip in
+## and its .bak / .bad copies when present), and the play record (analytics.jsonl) when the player
+## keeps one (Settings > About), into one zip in
 ## <root>reports/, then says how to share it from the Files app.
 ## Follows the SettingsPanel close contract: _on_close() calls the "on_close" meta, then frees.
 ## The title opens it: _overlay = load(path).new(); process_mode = ALWAYS; set_meta("on_close", cb).
@@ -11,11 +12,13 @@ const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const PlayerProfile = preload("res://scripts/player_profile.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+const Analytics = preload("res://scripts/save/analytics.gd")
 
 ## Every word this screen shows.
 const WORDS := {
 	"heading": "Send report",
 	"consent": "This report holds your device model and your last rallies.",
+	"consent_record": "It also holds your play record, because you keep one.",
 	"make": "MAKE REPORT",
 	"back": "Back",
 	"saved": "Saved %s (%s).",
@@ -68,7 +71,7 @@ func _build() -> void:
 	_heading.add_theme_color_override("font_color", UiTheme.INK)
 	_content.add_child(_heading)
 	_consent = _body_label(UiTheme.INK)
-	_consent.text = WORDS.consent
+	_consent.text = consent_text()
 	_content.add_child(_consent)
 	_result = _body_label(UiTheme.MUTED)
 	_result.visible = false
@@ -87,6 +90,10 @@ func _build() -> void:
 	_back_button.pressed.connect(_on_close)
 	_content.add_child(_back_button)
 	_make_button.grab_focus.call_deferred()
+
+## The consent line; one more sentence while the player keeps a play record.
+static func consent_text() -> String:
+	return WORDS.consent + (" " + WORDS.consent_record if Analytics.enabled() else "")
 
 func _body_label(color: Color) -> Label:
 	var label := Label.new()
@@ -184,6 +191,9 @@ static func build_report() -> Dictionary:
 	var save := PlayerProfile.profile_json_path()
 	for p: String in [PlayerProfile.play_log_path(), PlayerProfile.profile_path(), save, save + ".bak", save + ".bad"]:
 		if FileAccess.file_exists(p): failed = _add_file(zip, p.get_file(), p, files, failed)
+	# The opt-in play record, only while the player keeps one.
+	if Analytics.enabled() and FileAccess.file_exists(Analytics.path()):
+		failed = _add_file(zip, Analytics.FILE_NAME, Analytics.path(), files, failed)
 	zip.close()
 	if failed != "":
 		DirAccess.remove_absolute(path)
@@ -202,7 +212,15 @@ static func _new_report_path(dir_path: String) -> String:
 	var stem := "report-%04d%02d%02d-%02d%02d%02d" % [d.year, d.month, d.day, d.hour, d.minute, d.second]
 	var path := "%s/%s.zip" % [dir_path, stem]
 	var n := 2
-	# Two reports in one second: report-..._2.zip sorts after report-....zip.
+	# Two reports in one second: report-..._2.zip sorts after report-....zip. The number goes past
+	# every one already used this second, so a pruned lower number is never reused (it would sort
+	# before the survivors and be pruned at once).
+	var used_names: PackedStringArray = DirAccess.get_files_at(dir_path) if DirAccess.dir_exists_absolute(dir_path) else PackedStringArray()
+	for name in used_names:
+		if name.begins_with(stem + "_") and name.ends_with(".zip"):
+			var used := name.trim_prefix(stem + "_").trim_suffix(".zip")
+			if used.is_valid_int(): n = maxi(n, int(used) + 1)
+	if n > 2: path = "%s/%s_%d.zip" % [dir_path, stem, n]
 	while FileAccess.file_exists(path):
 		path = "%s/%s_%d.zip" % [dir_path, stem, n]
 		n += 1
@@ -212,7 +230,9 @@ static func _prune_reports(dir_path: String) -> void:
 	var names: Array = []
 	for name in DirAccess.get_files_at(dir_path):
 		if name.begins_with("report-") and name.ends_with(".zip"): names.append(name)
-	names.sort()
+	# Natural order: report-..._10.zip sorts after report-..._2.zip (plain sort put it first and
+	# pruned the newest report when more than ten were made in one second).
+	names.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
 	for i in range(0, names.size() - KEEP_REPORTS):
 		DirAccess.remove_absolute("%s/%s" % [dir_path, names[i]])
 

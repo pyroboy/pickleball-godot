@@ -34,7 +34,36 @@ const S4_WORDS := {
 	"shot_locks_label": "Lock shots until unlocked (test)",
 	"switch_note": "Lock shots: a shot the Shot book has not unlocked yet plays as its plain shot in your own play. Off, every shot plays as today and the book only records.",
 }
+## Stage 5 words: left-handed controls, team colours and the About section (version, the play
+## record, support and privacy lines; those two come from scripts/launch_info.gd).
+const S5_WORDS := {
+	"left_label": "Left-handed controls",
+	"left_note": "Move stick on the right, HIT on the left",
+	"team_label": "Team colours",
+	"team_options": ["Classic", "Colour-blind safe"],
+	"about": "About",
+	"version": "Pixel Pickleball %s",
+	"record_label": "Keep a play record",
+	"record_note": "Stays on this phone. Sent only if you press Send report.",
+	"lines": "%d lines",
+	"one_line": "1 line",
+	"confirm_note": "Tap CONFIRM to delete %s.",
+	"see": "SEE",
+	"delete": "DELETE",
+	"confirm": "CONFIRM",
+}
+const BuildInfo = preload("res://scripts/build_info.gd")
+const LaunchInfo = preload("res://scripts/launch_info.gd")
+const Analytics = preload("res://scripts/save/analytics.gd")
+const AnalyticsView = preload("res://scripts/ui/analytics_view.gd")
 var _vbox: VBoxContainer
+## The About section's play-record controls.
+var _record_toggle: CheckButton
+var _record_count: Label
+var _record_see: Button
+var _record_delete: Button
+var _delete_armed := false
+var _record_view: CanvasLayer
 ## Every setting row by key: {"row": the row node, "control": its input}. Used to show a
 ## session override (the Rated court) as a disabled row with a note.
 var _rows: Dictionary = {}
@@ -191,6 +220,7 @@ func _build_video_tab() -> ScrollContainer:
 		["Off", "Low", "High"])
 	_option_row(v, "Frame rate", "video.fps_mode", ["60 fps", "Adaptive: 60 when it can", "30 fps (cooler)"])
 	_option_row(v, "Resolution of the 3D view", "video.resolution", preload("res://scripts/graphics/pixel_post.gd").RESOLUTION_NAMES)
+	_option_row(v, S5_WORDS.team_label, "video.team_colours", S5_WORDS.team_options)
 	return scroll
 
 func _build_focus_visuals(parent: VBoxContainer) -> void:
@@ -271,6 +301,8 @@ func _build_gameplay_tab() -> ScrollContainer:
 	_slider_row(v, "Extra AI reaction delay (s)", "gameplay.reaction_delay", 0.0, 0.5, 0.02)
 	_checkbox_row(v, "Reaction Hit Button (Easy mode)", "gameplay.reaction_button")
 	_checkbox_row(v, "Vibrate when release is ready", "gameplay.timing_vibration")
+	_checkbox_row(v, S5_WORDS.left_label, "gameplay.left_handed")
+	v.add_child(_muted_note("S5LeftHandedNote", S5_WORDS.left_note))
 	_option_row(v, S2_WORDS.aim_label, "gameplay.aim_speed", S2_WORDS.aim_options)
 	var s2_note := Label.new()
 	s2_note.name = "S2Note"
@@ -296,8 +328,109 @@ func _build_gameplay_tab() -> ScrollContainer:
 	note.add_theme_font_size_override("font_size", 16)
 	note.add_theme_color_override("font_color", UiTheme.MUTED)
 	v.add_child(note)
+	_build_about(v)
 	return scroll
 
+func _muted_note(node_name: String, text: String) -> Label:
+	var note := Label.new()
+	note.name = node_name
+	note.text = text
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 16)
+	note.add_theme_color_override("font_color", UiTheme.MUTED)
+	return note
+
+## About (end of the Gameplay tab): version, the opt-in play record (bound to Analytics, not a
+## Settings key), and the support and privacy lines, each hidden while LaunchInfo leaves it "".
+## Plain text only: no link, no browser, no network.
+func _build_about(parent: VBoxContainer) -> void:
+	var group := VBoxContainer.new()
+	group.name = "About"
+	group.add_theme_constant_override("separation", 12)
+	parent.add_child(group)
+	var title := Label.new()
+	title.name = "AboutTitle"
+	title.text = S5_WORDS.about
+	UiTheme.use_pixel(title, 18)
+	title.add_theme_color_override("font_color", UiTheme.ACCENT)
+	group.add_child(title)
+	var version := _muted_note("AboutVersion", S5_WORDS.version % BuildInfo.label())
+	version.add_theme_color_override("font_color", UiTheme.INK)
+	group.add_child(version)
+	var row := HBoxContainer.new()
+	row.name = "AboutRecordRow"
+	group.add_child(row)
+	var lbl := Label.new()
+	lbl.text = S5_WORDS.record_label
+	lbl.add_theme_font_size_override("font_size", 20)
+	lbl.add_theme_color_override("font_color", Color(0.95, 0.97, 1.0, 1.0))
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_apply_bold(lbl, 600)
+	row.add_child(lbl)
+	_record_toggle = CheckButton.new()
+	_record_toggle.name = "AboutRecordToggle"
+	_record_toggle.button_pressed = Analytics.enabled()
+	_record_toggle.add_theme_font_size_override("font_size", 24)
+	_record_toggle.toggled.connect(_on_record_toggled)
+	row.add_child(_record_toggle)
+	group.add_child(_muted_note("AboutRecordNote", S5_WORDS.record_note))
+	_record_count = _muted_note("AboutRecordCount", "")
+	group.add_child(_record_count)
+	var buttons := HBoxContainer.new()
+	buttons.name = "AboutRecordButtons"
+	buttons.add_theme_constant_override("separation", 12)
+	group.add_child(buttons)
+	_record_see = Button.new()
+	_record_see.name = "AboutRecordSee"
+	_record_see.text = S5_WORDS.see
+	_record_see.add_theme_font_size_override("font_size", 18)
+	_record_see.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_record_see.pressed.connect(_on_record_see)
+	buttons.add_child(_record_see)
+	_record_delete = Button.new()
+	_record_delete.name = "AboutRecordDelete"
+	_record_delete.text = S5_WORDS.delete
+	_record_delete.add_theme_font_size_override("font_size", 18)
+	_record_delete.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	UiTheme.make_quiet(_record_delete)
+	_record_delete.pressed.connect(_on_record_delete)
+	buttons.add_child(_record_delete)
+	for pair in [["AboutSupport", LaunchInfo.support_line()], ["AboutPrivacy", LaunchInfo.privacy_line()]]:
+		var line := _muted_note(pair[0], pair[1])
+		line.visible = pair[1] != ""
+		group.add_child(line)
+	_refresh_record()
+
+func _refresh_record() -> void:
+	var n: int = Analytics.line_count()
+	var count_words: String = S5_WORDS.one_line if n == 1 else S5_WORDS.lines % n
+	_record_count.text = S5_WORDS.confirm_note % count_words if _delete_armed else count_words
+	_record_delete.text = S5_WORDS.confirm if _delete_armed else S5_WORDS.delete
+	_record_delete.disabled = n == 0
+	_record_toggle.set_pressed_no_signal(Analytics.enabled())
+
+func _on_record_toggled(on: bool) -> void:
+	Analytics.set_opt_in(on)
+	_delete_armed = false
+	_refresh_record()
+
+func _on_record_see() -> void:
+	if is_instance_valid(_record_view): return
+	_delete_armed = false
+	_refresh_record()
+	_record_view = AnalyticsView.new()
+	_record_view.set_meta("on_close", func() -> void: _record_view = null)
+	add_child(_record_view)
+
+## First tap arms it (the caption turns to CONFIRM); the second deletes the file.
+func _on_record_delete() -> void:
+	if not _delete_armed:
+		_delete_armed = true
+	else:
+		_delete_armed = false
+		Analytics.delete_all()
+	_refresh_record()
 
 
 func _build_audio_tab() -> ScrollContainer:

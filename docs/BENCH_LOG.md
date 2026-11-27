@@ -2819,3 +2819,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. The swarm base reference (logs/bench_swarm_base.pose.jsonl and base2) is no longer on disk, so pose_diff ran against the stage finals s1_final, s2_final and s3_final (each logged IDENTICAL to swarm_base): IDENTICAL within 1.00 mm against all three, max 0.000 mm. swarm/integration at ba834e3 with all eleven Stage 4 packages merged and every new switch at its default (gameplay.shot_locks off, interface.court_home off, court rule Split, Rec court) plays exactly as the base. Budget: scoped tick 2.65 ms (budget 3, OK); worst tick mean 7.7 / p90 8.0 ms (over 6 ms, as on the base: not raised). Serial run under the team lock. Stop here: one deterministic seed answers it; no bisect needed.
+
+## 2026-11-27 09:01 · s5found_off · bench
+- Objective: s5-foundation switch off: new Settings keys (gameplay.left_handed, video.team_colours), About rows and the append_play analytics hook leave an all-AI match unchanged; IDENTICAL keeps the package, any diff means find what moved
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s as the base: the two new keys default to today, the About rows are menu-only, and the analytics hook in append_play never runs under autoplay. Budget: scoped tick 2.69 ms (budget 3, OK), worst tick mean 7.5 / p90 8.4 ms (over 6 ms, as on the base). Serial run under the team lock. Stop here: one deterministic seed answers it.
+
+## 2026-11-27 09:02 · s5found_on · bench
+- Objective: s5-foundation switch on: with gameplay.left_handed=true pinned (read by no code in this package; s5-accessibility reads it), does anything move? expect IDENTICAL; a diff means a reader exists that this package did not know of
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass. With --set=gameplay.left_handed=true pinned, pose_diff against swarm_base IDENTICAL within 1.00 mm, 0 script errors, points 3 / serves 4 / rally 7.0 s: nothing moved (no hits, misses, faults or rally length changed), as expected, since no code in this package reads the key; the pin path works (tools/settings_keys_test.gd checks it reads true). Its real switch-on bench belongs to s5-accessibility, which reads it (touch layout only; the all-AI bench has no touch input). Budget: scoped tick 2.74 ms (budget 3, OK), worst tick mean 7.7 / p90 8.4 ms (over 6 ms, as on the base). Stop here.

@@ -51,6 +51,7 @@ func _initialize() -> void:
 	_play_log_tests()
 	_build_info_tests()
 	await _recorder_tests()
+	_analytics_hook_tests()
 	_wipe()
 	print("%d/%d checks passed" % [_checks - _fails, _checks])
 	quit(1 if _fails > 0 else 0)
@@ -138,6 +139,22 @@ func _build_info_tests() -> void:
 			seen += 1; ok = ok and int(line.get_slice("=", 1).strip_edges().trim_prefix("\"").trim_suffix("\"")) == BuildInfo.BUILD
 	_check(seen >= 2 and ok, "BuildInfo matches every preset in export_presets.cfg (%d values)" % seen)
 	_check(BuildInfo.label() == "%s (%d)" % [BuildInfo.VERSION, BuildInfo.BUILD], "BuildInfo.label()")
+
+## Stage 5: append_play offers each line to the opt-in play record (scripts/save/analytics.gd),
+## which keeps a copy only while it is on; the play log is the same either way.
+func _analytics_hook_tests() -> void:
+	var Analytics = load("res://scripts/save/analytics.gd")
+	_clear_log()
+	PlayerProfile.append_play({"event": "session"})
+	_check(not FileAccess.file_exists(Analytics.path()), "record off: append_play writes no analytics.jsonl")
+	Analytics.set_opt_in(true)
+	PlayerProfile.append_play({"event": "match", "mode": "doubles", "result": "win", "score": [11, 2], "match_id": 5})
+	var kept: Array = Analytics.lines()
+	_check(kept.size() == 1 and kept[0].event == "match" and not kept[0].has("score") and not kept[0].has("match_id"), "record on: append_play mirrors the line, whitelisted fields only")
+	var log: Array = PlayerProfile.read_play_log()
+	_check(log.size() == 2 and log[1].has("score") and log[1].has("match_id") and int(log[1].v) == PlayerProfile.PLAY_LOG_VERSION, "the play log line is unchanged (score, match_id, v)")
+	Analytics.set_opt_in(false)
+	_check(not FileAccess.file_exists(Analytics.path()), "record off again: file deleted")
 
 func _make_game() -> FakeGame:
 	var g := FakeGame.new()

@@ -14,6 +14,9 @@ const S3_BOOL_KEYS := ["gameplay.ai_skill_per_player", "gameplay.touch_stamp_fix
 const S3_OVERRIDE_KEY := "gameplay.aim_speed"
 ## Stage 4 (s4-foundation): the shot locks switch, default off.
 const S4_BOOL_KEY := "gameplay.shot_locks"
+## Stage 5 (s5-foundation): left-handed controls (bool, gameplay so benches pin it) and team colours (2 choices).
+const S5_BOOL_KEY := "gameplay.left_handed"
+const S5_INT_KEY := "video.team_colours"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
 const TEST_ROOT := "user://swarm_test/s2-settings-probe/"
 const CHILD_ARG := "--settings-keys-child"
@@ -62,6 +65,7 @@ func _tick(delta: float) -> void:
 		0:
 			_value_checks()
 			_s3_value_checks()
+			_s5_value_checks()
 			_child_run()
 			_step = 1
 		1:
@@ -162,7 +166,7 @@ func _value_checks() -> void:
 func _child_run() -> void:
 	var out: Array = []
 	var args := ["--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "tools/settings_keys_test.gd", "--",
-		"--mobile-runtime", "--pin-settings", "--set=gameplay.aim_speed=1", "--set=gameplay.match_format=9", "--set=perf.env_bake_cache=false", "--set=gameplay.shot_locks=true", CHILD_ARG]
+		"--mobile-runtime", "--pin-settings", "--set=gameplay.aim_speed=1", "--set=gameplay.match_format=9", "--set=perf.env_bake_cache=false", "--set=gameplay.shot_locks=true", "--set=gameplay.left_handed=true", CHILD_ARG]
 	var code: int = OS.execute(OS.get_executable_path(), args, out, true)
 	for line in "".join(out).split("\n"):
 		if line.contains("[child]"): print("  " + line.strip_edges())
@@ -179,6 +183,7 @@ func _child_tick() -> void:
 			_check(s.get_value("gameplay.match_format") == 0, "--set=gameplay.match_format=9 (out of range) reads 0")
 			_check(s.get_value("gameplay.aim_focus_seconds") == s.DEFAULTS["gameplay.aim_focus_seconds"], "unpinned gameplay key reads its default, not the saved file")
 			_check(s.get_value(S4_BOOL_KEY) == true, "--set=%s=true pins it on (got %s)" % [S4_BOOL_KEY, str(s.get_value(S4_BOOL_KEY))])
+			_check(s.get_value(S5_BOOL_KEY) == true, "--set=%s=true pins it on (got %s)" % [S5_BOOL_KEY, str(s.get_value(S5_BOOL_KEY))])
 			_perf_child_checks(s)
 			# Only when the pin is confirmed: a set_value here must stay in memory.
 			if s._pinned():
@@ -306,6 +311,40 @@ func _s3_value_checks() -> void:
 	s.clear_session_override("gameplay.match_format")
 	_check(seen.size() == 3, "clearing a key with no override emits nothing")
 	s.settings_changed.disconnect(cb)
+
+## Stage 5 keys: defaults, INT_CHOICES, bad values (in the in-memory config only, then erased).
+func _s5_value_checks() -> void:
+	var s := _settings()
+	var config: ConfigFile = s.get("_config")
+	_check(s.DEFAULTS.has(S5_BOOL_KEY) and typeof(s.DEFAULTS[S5_BOOL_KEY]) == TYPE_BOOL and s.DEFAULTS[S5_BOOL_KEY] == false, "%s in DEFAULTS as false" % S5_BOOL_KEY)
+	_check(s.DEFAULTS.has(S5_INT_KEY) and typeof(s.DEFAULTS[S5_INT_KEY]) == TYPE_INT and s.DEFAULTS[S5_INT_KEY] == 0, "%s in DEFAULTS as 0" % S5_INT_KEY)
+	_check(int(s.INT_CHOICES.get(S5_INT_KEY, 0)) == 2, "%s in INT_CHOICES with 2 choices" % S5_INT_KEY)
+	_check(not s.INT_CHOICES.has(S5_BOOL_KEY), "%s is not an INT_CHOICES key" % S5_BOOL_KEY)
+	var pinned_run: bool = s._pinned()
+	var had: bool = config.has_section_key("gameplay", "left_handed")
+	var saved: Variant = config.get_value("gameplay", "left_handed") if had else null
+	if had: config.erase_section_key("gameplay", "left_handed")
+	_check(s.get_value(S5_BOOL_KEY) == false, "%s reads false by default" % S5_BOOL_KEY)
+	for bad in [1, "yes", 0.5]:
+		config.set_value("gameplay", "left_handed", bad)
+		_check(s.get_value(S5_BOOL_KEY) == false, "%s = %s (not a bool) reads false" % [S5_BOOL_KEY, var_to_str(bad)])
+	config.set_value("gameplay", "left_handed", true)
+	_check(s.get_value(S5_BOOL_KEY) == (false if pinned_run else true), "%s saved true reads %s (pinned run: %s)" % [S5_BOOL_KEY, str(not pinned_run), str(pinned_run)])
+	config.erase_section_key("gameplay", "left_handed")
+	if had: config.set_value("gameplay", "left_handed", saved)
+	had = config.has_section_key("video", "team_colours")
+	saved = config.get_value("video", "team_colours") if had else null
+	if had: config.erase_section_key("video", "team_colours")
+	var v: Variant = s.get_value(S5_INT_KEY)
+	_check(typeof(v) == TYPE_INT and v == 0, "%s reads 0 by default (got %s)" % [S5_INT_KEY, str(v)])
+	for bad in [2, -1, "x", 1.5, true]:
+		config.set_value("video", "team_colours", bad)
+		_check(s.get_value(S5_INT_KEY) == 0, "%s = %s reads 0" % [S5_INT_KEY, var_to_str(bad)])
+	for good in [0, 1]:
+		config.set_value("video", "team_colours", good)
+		_check(s.get_value(S5_INT_KEY) == good, "%s = %d reads %d" % [S5_INT_KEY, good, good])
+	config.erase_section_key("video", "team_colours")
+	if had: config.set_value("video", "team_colours", saved)
 
 func _beta_check(tag: String) -> void:
 	var beta: ScrollContainer = _panel._tabs.get_node("Beta debug")

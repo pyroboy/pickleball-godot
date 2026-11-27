@@ -82,12 +82,15 @@ const DEFAULTS: Dictionary = {
 	"interface.court_home": false,  # on = the open play court board is the home screen (read by the home screen); off = today's menu
 	# Stage 4: read by the shot-style packages; nothing in s4-foundation reads it.
 	"gameplay.shot_locks": false,   # on = a shot the Shot book still has locked is withheld from your own play (it plays as its plain parent shot); off = every shot plays as today, the book only records
+	# Stage 5 (s5-foundation adds the keys and rows; s5-accessibility reads them).
+	"gameplay.left_handed": false,   # on = move stick on the right, HIT pad on the left (read by ui/mobile_controls.gd); gameplay section so benches and --pin-settings pin it
+	"video.team_colours": 0,         # 0 Classic (today), 1 Colour-blind safe (read by UiTheme.team_colour)
 	"beta_debug.reach_rings": false,
 	"beta_debug.preparation_blocks": false, 
 }
 
 ## Choice settings stored as an index: anything that is not an int in 0..count-1 reads as 0.
-const INT_CHOICES: Dictionary = {"gameplay.aim_speed": 3, "gameplay.match_format": 3, "gameplay.assist_level": 4}
+const INT_CHOICES: Dictionary = {"gameplay.aim_speed": 3, "gameplay.match_format": 3, "gameplay.assist_level": 4, "video.team_colours": 2}
 const MOBILE_DEFAULTS: = {"video.shadow_quality": 0, "video.particle_density": 1, "video.shake": 0.5, "video.fps_mode": 1}
 const FOCUS_VISUAL_KEYS: Array[String] = ["video.focus_dim", "video.focus_blur", "video.focus_preview", "video.focus_arc_style"]
 
@@ -387,7 +390,7 @@ func _sanitize_focus_value(key: String, value: Variant) -> Variant:
 		return value if typeof(value) == TYPE_INT and value in [0, 1] else DEFAULTS[key]
 	# Treat malformed saved values like missing preferences, without rewriting
 	# unrelated keys or migrating any authored data.
-	if key == "video.focus_preview" or key == "gameplay.movement_guide" or key == "gameplay.shot_locks":
+	if key == "video.focus_preview" or key == "gameplay.movement_guide" or key == "gameplay.shot_locks" or key == "gameplay.left_handed":
 		return value if typeof(value) == TYPE_BOOL else DEFAULTS[key]
 	if key == "video.focus_dim" or key == "video.focus_blur":
 		if typeof(value) != TYPE_FLOAT and typeof(value) != TYPE_INT:
