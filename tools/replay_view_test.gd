@@ -15,13 +15,17 @@ extends SceneTree
 ##   clean take, the result layer hidden; DONE unpauses and shows the result again;
 ## - nothing written to user://rallies or user://rallies_best.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/replay_view_test.gd -- --mobile-runtime
+## The script recorder (photo_history.gd without the C++ PickleReplay): add --script-recorder
+## after --mobile-runtime (PerfToggles.native_math off for this run).
 
-const PhotoHistory = preload("res://scripts/fx/photo_history.gd")
-const PhotoMode = preload("res://scripts/ui/photo_mode.gd")
-const ShareSheet = preload("res://scripts/platform/share_sheet.gd")
-const ResultScreen = preload("res://scripts/ui/result_screen.gd")
-const OpenPlayMatch = preload("res://scripts/open_play/open_play_match.gd")
-const Layout = preload("res://scripts/ui/mobile_layout.gd")
+# Loaded at run time, not preloaded: these scripts name autoloads (Settings, PerfMonitor) that
+# a -s script cannot see when it compiles.
+var PhotoHistory: GDScript
+var PhotoMode: GDScript
+var ShareSheet: GDScript
+var ResultScreen: GDScript
+var OpenPlayMatch: GDScript
+var Layout: GDScript
 const TEST_PARENT := "user://swarm_test/"
 const TEST_ROOT := "user://swarm_test/replay_view_test/"
 const RALLY_WAIT_SECONDS := 150.0
@@ -50,6 +54,16 @@ class Driver extends Node:
 	func _process(delta: float) -> void: bench._tick(delta)
 
 func _initialize() -> void:
+	PhotoHistory = load("res://scripts/fx/photo_history.gd")
+	PhotoMode = load("res://scripts/ui/photo_mode.gd")
+	ShareSheet = load("res://scripts/platform/share_sheet.gd")
+	ResultScreen = load("res://scripts/ui/result_screen.gd")
+	OpenPlayMatch = load("res://scripts/open_play/open_play_match.gd")
+	Layout = load("res://scripts/ui/mobile_layout.gd")
+	if "--script-recorder" in OS.get_cmdline_user_args():
+		var toggles: GDScript = load("res://scripts/debug/perf_toggles.gd")
+		toggles.set("native_math", false)
+		print("  script recorder: PerfToggles.native_math off")
 	_remove_tree(TEST_ROOT.trim_suffix("/"))
 	PhotoHistory.rally_dir = TEST_ROOT + "rallies"
 	PhotoHistory.best_dir = TEST_ROOT + "best/"

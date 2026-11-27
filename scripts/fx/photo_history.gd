@@ -161,7 +161,9 @@ func _track_rally(record: Array) -> void:
 				_rally_live = false
 				_last_rally = _rally
 				_rally = []
-				if _last_rally.size() >= RALLY_MIN_TICKS: rally_ready.emit(float(_last_rally.size()) / float(Engine.physics_ticks_per_second))
+				if _last_rally.size() >= RALLY_MIN_TICKS:
+					_consider_best_script(_last_rally)
+					rally_ready.emit(float(_last_rally.size()) / float(Engine.physics_ticks_per_second))
 	_last_state = state
 
 ## _track_rally for the C++ recorder: the same rally rules, the records kept on its side.
@@ -464,10 +466,14 @@ func _consider_best_native(ticks: int) -> void:
 	_last_in_best = true
 	_best_task = WorkerThreadPool.add_task(Callable(_native, "save_finished").bind(_best_file(), Engine.physics_ticks_per_second))
 
+## The script recorder's rally: written on a worker (the records are never changed after the
+## rally ends; a new rally starts a new array), so the match does not wait for the compression.
 func _consider_best_script(records: Array) -> void:
 	if records.size() <= _best_ticks or not _writes_allowed(best_dir): return
+	_settle_best_task()
 	DirAccess.make_dir_recursive_absolute(best_dir)
-	if _write_records(_best_file(), records): _best_ticks = records.size()
+	_best_ticks = records.size()
+	_best_task = WorkerThreadPool.add_task(_write_records.bind(_best_file(), records))
 
 func _on_match_reset(_score_before: Array = []) -> void:
 	_settle_best_task()

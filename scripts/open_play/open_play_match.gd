@@ -315,6 +315,9 @@ func _release_pause() -> void:
 	var controller := get_node_or_null("/root/PauseController")
 	if controller != null and controller.has_method("release_overlay"): controller.release_overlay(self)
 	else: get_tree().paused = false
+	# The low-power loop ends with the pause (another overlay may still hold it).
+	var settings := get_node_or_null("/root/Settings")
+	if settings != null and settings.has_method("set_pause_idle") and not get_tree().paused: settings.set_pause_idle(false)
 
 
 # --- The Court 1 Cup ----------------------------------------------------------------------------
