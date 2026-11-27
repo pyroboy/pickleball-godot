@@ -6,8 +6,10 @@ extends CanvasLayer
 ## ball, the AI, timing or score, never calls anything with side effects, and never pauses.
 ##
 ## Steps (any order; the prompt is the next undone one):
-##   TWO_BOUNCE - you hit a ball that had bounced, as the return or the third shot (the 2nd or 3rd
-##                contact of the rally). A TWO_BOUNCE_RULE fault by you shows the rule line.
+##   TWO_BOUNCE - you hit a ball that had bounced, as the return or the third shot. The serve
+##                emits no actor_hit_paddle (game_serve.gd / ball.serve() launch it without
+##                _record_paddle_contact), so the return is contact 1 and the third shot contact 2.
+##                A TWO_BOUNCE_RULE fault by you shows the rule line.
 ##   KITCHEN    - you volley (ball.was_volley at your contact) with your feet behind the kitchen
 ##                line (|z| > PickleballConstants.NON_VOLLEY_ZONE). A KITCHEN_VOLLEY fault by you
 ##                shows the rule line.
@@ -22,6 +24,11 @@ extends CanvasLayer
 ##
 ## Done or skipped: profile "rules_done" = {"two_bounce", "kitchen", "score"} (bools; the online
 ## gate later) and one play-log line {"event": "rules_lesson", "result", "steps", "seconds"}, once.
+## Contacts that arrive once the point is over are ignored: a hit that commits a rule fault emits
+## hit_by_paddle first, the scorer ends the point (point_finished) synchronously, and only then
+## does the ball emit actor_hit_paddle for that same hit, with ball.is_in_play already false.
+## Once the coach is hidden (Skip, KEEP PLAYING, MAIN MENU, or the match ended first) the lesson
+## stops listening: nothing finishes, saves or logs out of sight, also after a rematch.
 ## Paused means stopped: default process mode; _process only counts a short message down.
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
@@ -57,6 +64,7 @@ const WORDS := {
 const STEPS := ["two_bounce", "kitchen", "score"]
 const TWO_BOUNCE_FAULT := "TWO_BOUNCE_RULE"    # rally_scorer.gd FAULT_TWO_BOUNCE_RULE
 const KITCHEN_FAULT := "KITCHEN_VOLLEY"        # rally_scorer.gd FAULT_KITCHEN_VOLLEY
+const TWO_BOUNCE_CONTACTS := [1, 2]   # the return and the third shot (the serve is not a contact)
 const TICK_SECONDS := 1.2
 const NOTE_SECONDS := 3.5                      # a fault line or a wrong answer stays this long
 const LAYER := 55                              # as the controls lesson: above the HUD, below banners and pause
@@ -81,7 +89,7 @@ var right_answer := -1             # index into answers
 
 var _human_id := -1
 var _human_team := 0
-var _rally_contacts := 0           # paddle contacts since the last point (the serve is the first)
+var _rally_contacts := 0           # paddle contacts since the last point (the serve emits none: the return is 1)
 var _note := ""                    # a tick, a fault line or the right call, shown for _note_left
 var _note_ink := UiTheme.ACCENT
 var _note_left := 0.0
@@ -119,7 +127,7 @@ func setup(owner_game: Node) -> void:
 	_refresh()
 
 func _connect_ball() -> void:
-	if game == null or not is_instance_valid(game): return
+	if coach_hidden or game == null or not is_instance_valid(game): return
 	var ball = game.get("ball")
 	if ball == null:
 		call_deferred("_connect_ball")
@@ -304,14 +312,16 @@ func _show_note(text: String, ink: Color, seconds: float) -> void:
 
 ## A contact: counts the rally's shots and reads the ball and your feet (no calls with effects).
 func _on_paddle_hit(actor_id: int, _team_id: int, _court_side: int) -> void:
+	if finished or coach_hidden or game == null or not is_instance_valid(game): return
+	var ball = game.get("ball")
+	# A faulting hit reaches here after its own point_finished: the ball is no longer in play.
+	if ball == null or not bool(ball.get("is_in_play")): return
 	_rally_contacts += 1
-	if finished: return
 	var pt := Time.get_ticks_usec()
 	_ensure_human()
 	if actor_id == _human_id and _human_id >= 0:
-		var ball = game.get("ball")
-		var volley: bool = ball != null and bool(ball.get("was_volley"))
-		if not volley and _rally_contacts in [2, 3]: complete("two_bounce")
+		var volley: bool = bool(ball.get("was_volley"))
+		if not volley and _rally_contacts in TWO_BOUNCE_CONTACTS: complete("two_bounce")
 		var h := _human()
 		if volley and h != null and absf((h as Node3D).global_position.z) > PickleballConstants.NON_VOLLEY_ZONE:
 			complete("kitchen")
@@ -319,7 +329,7 @@ func _on_paddle_hit(actor_id: int, _team_id: int, _court_side: int) -> void:
 
 func _on_point_finished(ending: Dictionary) -> void:
 	_rally_contacts = 0
-	if finished: return
+	if finished or coach_hidden: return
 	_ensure_human()
 	if asking:   # the score moves: the question comes back with the new numbers
 		asking = false
@@ -360,7 +370,7 @@ func build_answers() -> Array:
 	return out
 
 func _ask_score() -> void:
-	if finished or done.score or game == null or not is_instance_valid(game): return
+	if finished or coach_hidden or done.score or game == null or not is_instance_valid(game): return
 	if bool(game.get("match_over")): return
 	if _note_left > 0.0:
 		_ask_pending = true
@@ -373,7 +383,7 @@ func _ask_score() -> void:
 
 ## An answer tap (index into answers): right completes SCORE; wrong shows the right call.
 func answer(i: int) -> void:
-	if finished or not asking or i < 0 or i >= answers.size(): return
+	if finished or coach_hidden or not asking or i < 0 or i >= answers.size(): return
 	asking = false
 	var right_call: String = str(answers[right_answer])
 	if i == right_answer:
@@ -384,7 +394,7 @@ func answer(i: int) -> void:
 
 ## Marks a step done (once), shows its tick briefly, and opens the done card after the third.
 func complete(step: String, tick: String = "") -> void:
-	if finished or not done.has(step) or done[step]: return
+	if finished or coach_hidden or not done.has(step) or done[step]: return
 	done[step] = true
 	if step == "score": asking = false
 	_note = tick if tick != "" else str(WORDS.get("tick_" + step, ""))
@@ -422,6 +432,18 @@ func hide_coach() -> void:
 	asking = false
 	visible = false
 	set_process(false)
+	_disconnect()
+
+## Stops listening to the match (the coach is gone for good in this match and any rematch).
+func _disconnect() -> void:
+	if game == null or not is_instance_valid(game): return
+	if game.has_signal("point_finished") and game.point_finished.is_connected(_on_point_finished):
+		game.point_finished.disconnect(_on_point_finished)
+	if game.has_signal("match_finished") and game.match_finished.is_connected(_on_match_finished):
+		game.match_finished.disconnect(_on_match_finished)
+	var ball = game.get("ball")
+	if ball != null and ball.has_signal("actor_hit_paddle") and ball.actor_hit_paddle.is_connected(_on_paddle_hit):
+		ball.actor_hit_paddle.disconnect(_on_paddle_hit)
 
 ## Saves rules_done and logs the lesson line, once.
 func _finish(result: String) -> void:
@@ -433,7 +455,7 @@ func _finish(result: String) -> void:
 	PlayerProfile.append_play({"event": "rules_lesson", "result": result, "steps": steps,
 		"seconds": snappedf(float(Time.get_ticks_msec() - _started_msec) / 1000.0, 0.1)})
 
-## A match that ends first hides the coach and logs nothing.
+## A match that ends first hides the coach, stops listening and logs nothing.
 func _on_match_finished(_winner: int, _score: Array) -> void:
 	if not finished: hide_coach()
 

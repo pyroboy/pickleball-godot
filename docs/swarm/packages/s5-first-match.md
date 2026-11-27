@@ -53,8 +53,8 @@ rating prompt edit: no conflicts), then the work was checked, corrected and fini
   of the stick / HIT zones and the right-hand pills (mirrored pads too), SKIP until done, default
   process mode (pause stops it), text changes on events only (`_process` only counts a short note
   down), `proc.rules_lesson` timed with `PerfMonitor.record`, all words in `WORDS`. Steps (RULES n/3):
-  - TWO-BOUNCE: done when you hit a ball that had bounced (`not ball.was_volley`) as the 2nd or 3rd
-    paddle contact of the rally (the return or the third shot). Your TWO_BOUNCE_RULE fault shows
+  - TWO-BOUNCE: done when you hit a ball that had bounced (`not ball.was_volley`) as the 1st or 2nd
+    `actor_hit_paddle` of the rally (the return or the third shot: the serve emits none). Your TWO_BOUNCE_RULE fault shows
     the rule line for 3.5 s.
   - KITCHEN: done when you volley (`ball.was_volley`) with `abs(player_left.z)` >
     `PickleballConstants.NON_VOLLEY_ZONE`. Your KITCHEN_VOLLEY fault shows the rule line.
@@ -99,7 +99,7 @@ All headless with the Godot 4.6.3 toolchain binary, in this worktree, after the 
   inherit process mode; pause stops `_process`, unpause resumes; layout at 720x1280 and 375x667,
   also left-handed: inside viewport and safe area, clear of stick/HIT zones, score board, toolbar,
   serve/shot/speed pill regions, targets >= 44 pt, captions fit, text >= 14 pt, buttons stop taps,
-  no button centre can start a pad touch; TWO-BOUNCE only on a bounced 2nd/3rd contact by you;
+  no button centre can start a pad touch; TWO-BOUNCE only on your bounced return or third shot (count driven by emissions);
   KITCHEN only on your volley from behind the line (both kitchens checked); fault lines for your
   own faults only; SCORE wrong then right, three different answers, server first, the buttons show
   them; done card, rules_done all true, one "done" line with 3 steps and seconds; no question after
@@ -146,6 +146,43 @@ All headless with the Godot 4.6.3 toolchain binary, in this worktree, after the 
   same `PauseController.return_to_title()` as the controls lesson.
 - The windowed run only showed the title with the first-launch question; it did not walk the steps.
 - Landscape layouts (the game is portrait).
+
+## Review fixes
+
+All three review findings checked against the code and real; all fixed in `scripts/ui/rules_lesson.gd`,
+with `tools/rules_lesson_test.gd` reworked so it catches each one (run against the old lesson code
+it fails 17 checks; against the fixed code 318 checks, 0 failed).
+
+1. TWO-BOUNCE counted the wrong contacts (blocking). Confirmed: `ball.serve()` and
+   `scripts/game_serve.gd` launch the serve without `_record_paddle_contact` / `hit_by_actor`, so the
+   serve emits no `actor_hit_paddle`; the return is contact 1 and the third shot contact 2. The
+   window is now `TWO_BOUNCE_CONTACTS := [1, 2]`. The test no longer sets `_rally_contacts` by hand:
+   the count comes only from emissions after a point, and a check reads `game_serve.gd` and
+   `ball.gd`'s `serve()` to prove the serve path records no contact (the window rests on it). New
+   cases: your bounced return when the AI served completes it; your bounced 4th shot does not.
+2. A hidden lesson kept running after the match ended (should-fix). Confirmed: only `finished` was
+   checked. Now `_on_paddle_hit`, `_on_point_finished`, `_ask_score`, `answer`, `complete` and the
+   deferred `_connect_ball` return when `coach_hidden`, and `hide_coach()` disconnects from
+   `point_finished`, `match_finished` and `ball.actor_hit_paddle`. Test: a lesson hidden by
+   `match_finished` stops listening and, fed a point, a volley from behind the line and direct
+   `complete()` calls, finishes, asks, saves and logs nothing; the KEEP PLAYING-hidden one is
+   disconnected too.
+3. A faulting hit reached the lesson after its own point (should-fix). Confirmed in code:
+   `_record_paddle_contact` emits `hit_by_paddle`, the scorer ends the point synchronously
+   (`point_finished`, then `_on_point_scored` sets `ball.is_in_play = false`; `_on_rally_pending`
+   also clears it), and only then `actor_hit_paddle`. `_on_paddle_hit` now ignores contacts while
+   `ball.is_in_play` is false and counts nothing for them. Chosen over `game.game_state` because
+   `is_in_play` is cleared on both paths (scored and pending landing check). Test: after your
+   TWO_BOUNCE_RULE fault, the volley from behind the line arriving with the ball out of play
+   completes neither step and leaves the count at 0.
+
+Checks rerun after the fixes: smoke baseline (one line, "2 resources still in use"), also
+`-- --mobile-runtime --beta`; rules_lesson_test 318/0, controls_lesson_test 147/0, name_look_test
+160/0, title_screen_test 429/0, court_home_test 299/0, pause_menu_test 153/0, rule_tests 22/0,
+fault_tests 62/0 (1 known gap), flight_tests 22/0. No bench: `rules_lesson.gd` is loaded only when
+LEARN THE RULES is pressed (`controls_lesson.gd` `load()` at press time), which needs the
+controls_lesson meta the bench never sets, so no file a default match loads changed. No windowed
+run for this fix round (listener logic only, covered headless).
 
 ## Decisions
 

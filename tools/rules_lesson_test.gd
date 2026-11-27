@@ -8,8 +8,13 @@ extends SceneTree
 ## regions, targets >= 44 pt, text >= 14 pt, and no tap on the card can start a pad touch;
 ## each step is fed the game's own signals (ball.actor_hit_paddle) and state (ball.was_volley,
 ## the human's z, restored at once) with test payloads, and point endings through the lesson's
-## connected point_finished handler: TWO-BOUNCE only on the 2nd / 3rd contact of a bounced ball,
-## KITCHEN only on a volley from behind the line, the fault lines for your own faults only, and
+## connected point_finished handler. The contact count comes from those emissions only (never set
+## by hand), as a real match makes them: the serve emits no actor_hit_paddle (checked in
+## game_serve.gd / ball.gd), so the return is contact 1 and the third shot contact 2. TWO-BOUNCE
+## only on a bounced return or third shot of yours (not the 4th shot), KITCHEN only on a volley
+## from behind the line, a hit that arrives after its own fault ended the point (ball no longer in
+## play) counts for nothing, the fault lines for your own faults only, a lesson hidden by the
+## match ending stops listening (nothing saved or logged after a rematch), and
 ## SCORE: a wrong answer shows the right call and asks again after the next point, the right one
 ## completes it; the done card, "rules_done" and one "rules_lesson" line; Skip logs once; with
 ## "knows_rules" the LEARN THE RULES button is quiet and KEEP PLAYING is the lime one.
@@ -34,6 +39,7 @@ var _checks := 0
 var _mark := 0
 var _rules: Node
 var _rules2: Node
+var _rules3: Node
 
 class Driver extends Node:
 	var bench
@@ -79,16 +85,32 @@ func _rules_lines() -> Array:
 
 ## A paddle contact by `actor` with the ball's volley flag and (for the human) its z set for the
 ## moment of the signal only; both are put back at once (no physics runs in between).
-func _contact(actor: int, volley: bool, z: float = INF) -> void:
+## `in_play` false is a hit whose fault already ended the point (ball.gd emits actor_hit_paddle
+## after hit_by_paddle, and the scorer ends the point in between).
+func _contact(actor: int, volley: bool, z: float = INF, in_play: bool = true) -> void:
 	var ball = _game.ball
 	var keep_volley: bool = ball.was_volley
+	var keep_play: bool = ball.is_in_play
 	var human: Node3D = _game.player_left
 	var keep_pos: Vector3 = human.global_position
 	ball.was_volley = volley
+	ball.is_in_play = in_play
 	if z != INF: human.global_position = Vector3(keep_pos.x, keep_pos.y, z)
 	ball.actor_hit_paddle.emit(actor, 0, 0)
 	ball.was_volley = keep_volley
+	ball.is_in_play = keep_play
 	if z != INF: human.global_position = keep_pos
+
+## The lesson's contact window rests on this: the serve path never records a paddle contact.
+func _serve_records_no_contact() -> bool:
+	var serve_src := FileAccess.get_file_as_string("res://scripts/game_serve.gd")
+	var ball_src := FileAccess.get_file_as_string("res://scripts/ball.gd")
+	var serve_fn := ball_src.substr(ball_src.find("\nfunc serve("))
+	serve_fn = serve_fn.substr(0, serve_fn.find("\nfunc ", 1))
+	return serve_src != "" and serve_fn.begins_with("\nfunc serve(") \
+		and not serve_src.contains("hit_by_actor") and not serve_src.contains("hit_by_player") \
+		and not serve_src.contains("_record_paddle_contact") and not serve_fn.contains("_record_paddle_contact") \
+		and not serve_fn.contains("actor_hit_paddle")
 
 func _ending(reason: String, winner: int, actor: int) -> Dictionary:
 	return {"reason": reason, "winner": winner, "actor": actor, "ending": "RULE_FAULT", "shots": 2}
@@ -211,36 +233,37 @@ func _tick(delta: float) -> void:
 			_layout_check("rules left-handed 720x1280", _rules)
 			_settings().clear_session_override("gameplay.left_handed"); _wait = 0.3; _step = 9
 		9:
-			# TWO-BOUNCE: the serve (contact 1), a 4th contact, a volley, someone else: none count.
+			# TWO-BOUNCE. The count is driven by emissions only; the serve emits none.
 			var me := _human_id()
-			_rules._rally_contacts = 0
-			_contact(me, false)
-			_check(not _rules.done.two_bounce, "the serve (1st contact) is not the two-bounce step")
-			_rules._rally_contacts = 3
-			_contact(me, false)
-			_check(not _rules.done.two_bounce, "a 4th contact does not count")
-			_rules._rally_contacts = 1
+			var nvz0: float = PickleballConstants.NON_VOLLEY_ZONE
+			_check(_serve_records_no_contact(), "the serve path records no paddle contact (return = contact 1)")
+			_check(_rules._rally_contacts == 0, "a fresh lesson has counted no contacts")
+			# Rally 1 (you serve, no emission): the AI returns, you volley the third shot inside
+			# the kitchen line, the AI hits, your bounced 4th shot: none of yours count.
 			_contact(me + 100, false)
-			_check(not _rules.done.two_bounce and _rules._rally_contacts == 2, "another player's return does not count (contacts counted: %d)" % _rules._rally_contacts)
-			_rules._rally_contacts = 1
+			_check(_rules._rally_contacts == 1, "the return is contact 1 (%d)" % _rules._rally_contacts)
 			_contact(me, true, 1.0)
-			_check(not _rules.done.two_bounce, "a volleyed return does not count")
-			# Fault lines: yours only.
+			_check(not _rules.done.two_bounce and not _rules.done.kitchen, "a volleyed third shot inside the kitchen counts for neither")
+			_contact(me + 100, false)
+			_contact(me, false)
+			_check(_rules._rally_contacts == 4 and not _rules.done.two_bounce, "a bounced 4th shot does not count (contacts %d)" % _rules._rally_contacts)
 			_rules._on_point_finished(_ending("TWO_BOUNCE_RULE", 0, me + 100))
 			_check(_rules._prompt.text != _rules.WORDS.two_bounce_fault, "the other side's fault: no rule line")
+			_check(_rules._rally_contacts == 0, "a point resets the contact count")
+			# Your volleyed return from behind the line: the TWO_BOUNCE_RULE fault ends the point
+			# before the ball emits actor_hit_paddle for that hit. It counts for nothing.
 			_rules._on_point_finished(_ending("TWO_BOUNCE_RULE", 1, me))
 			_check(_rules._prompt.text == _rules.WORDS.two_bounce_fault, "your two-bounce fault shows the rule line")
-			_check(_rules._rally_contacts == 0, "a point resets the contact count")
-			_rules._rally_contacts = 2
+			_contact(me, true, nvz0 + 1.0, false)
+			_check(not _rules.done.kitchen and not _rules.done.two_bounce, "the faulted volley after its point ended completes nothing")
+			_check(_rules._rally_contacts == 0, "the faulted hit leaves the count at 0 for the next rally (%d)" % _rules._rally_contacts)
+			# Next rally (you serve): the AI's bounced return, your bounced third shot completes it.
+			_contact(me + 100, false)
 			_contact(me, false)
-			_check(_rules.done.two_bounce, "a bounced third shot completes TWO-BOUNCE")
+			_check(_rules.done.two_bounce, "a bounced third shot (contact 2) completes TWO-BOUNCE")
 			_check(_rules._prompt.text == _rules.WORDS.tick_two_bounce, "TWO-BOUNCE shows its tick")
 			_check(not _rules.asking, "no question while a note shows")
-			_rules._rally_contacts = 0
-			_contact(me, false)
-			_rules._rally_contacts = 1
-			_contact(me, false)
-			_check(_rules.done.two_bounce and not _rules.done.kitchen, "a bounced return does not complete KITCHEN")
+			_check(not _rules.done.kitchen, "a bounced shot does not complete KITCHEN")
 			_wait = _rules.TICK_SECONDS + 0.3; _step = 10
 		10:
 			# The two points above put the score question up once the tick ended.
@@ -307,14 +330,36 @@ func _tick(delta: float) -> void:
 			_rules2.setup(_game)
 			_wait = 0.2; _step = 15
 		15:
-			_layout_check("second rules lesson 375x667" if root.size.x == 375 else "second rules lesson 720x1280", _rules2)
-			_rules2._skip.pressed.emit()
-			_rules2.skip()
+			var me := _human_id()
+			var nvz: float = PickleballConstants.NON_VOLLEY_ZONE
+			_check(not _game.ball.actor_hit_paddle.is_connected(_rules._on_paddle_hit) and not _game.point_finished.is_connected(_rules._on_point_finished), "a hidden lesson stops listening")
+			# The AI serves (no emission): your bounced return is contact 1 and completes it.
+			_contact(me, false)
+			_check(_rules2.done.two_bounce, "a bounced return (contact 1, AI served) completes TWO-BOUNCE")
+			# The match ends first: hidden, and a rematch's play finishes, saves and logs nothing.
+			_rules2._on_match_finished(1, [])
+			_check(_rules2.coach_hidden and not _rules2.visible, "the match ending hides the lesson")
+			_check(not _game.ball.actor_hit_paddle.is_connected(_rules2._on_paddle_hit) and not _game.point_finished.is_connected(_rules2._on_point_finished), "a lesson hidden by the match end stops listening")
+			_rules2._on_point_finished(_ending("OUT", 0, -1))
+			_contact(me, true, nvz + 1.0)
+			_rules2.complete("kitchen")
+			_rules2.complete("score")
+			_check(not _rules2.finished and not _rules2.done.kitchen and not _rules2.done.score and not _rules2.asking, "after the match end nothing completes or asks")
+			_check(_rules_lines().is_empty() and PlayerProfile.get_value("rules_done", null) == null, "after the match end nothing is saved or logged")
+			_rules3 = RulesScript.new()
+			_rules3.name = "RulesLesson3"
+			_game.add_child(_rules3)
+			_rules3.setup(_game)
+			_wait = 0.2; _step = 16
+		16:
+			_layout_check("third rules lesson 375x667" if root.size.x == 375 else "third rules lesson 720x1280", _rules3)
+			_rules3._skip.pressed.emit()
+			_rules3.skip()
 			var lines := _rules_lines()
 			_check(lines.size() == 1 and str(lines[0].get("result")) == "skipped" and int(lines[0].get("steps", -1)) == 0, "Skip logs one line: %s" % [lines])
 			var rd: Variant = PlayerProfile.get_value("rules_done", {})
 			_check(rd is Dictionary and rd.get("two_bounce") == false and rd.get("kitchen") == false and rd.get("score") == false, "Skip saves rules_done all false %s" % [rd])
-			_check(not _rules2.visible, "Skip hides the card")
+			_check(not _rules3.visible, "Skip hides the card")
 			# "I already play pickleball": LEARN THE RULES is quiet, KEEP PLAYING lime.
 			PlayerProfile.set_value("knows_rules", true)
 			var c2 = ControlsScript.new()
