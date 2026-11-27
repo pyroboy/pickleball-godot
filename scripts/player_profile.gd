@@ -11,6 +11,8 @@ extends RefCounted
 ## record survives. A file from a newer build is read but never saved over.
 ## Callers: const PlayerProfile = preload("res://scripts/player_profile.gd")
 ## Under RuntimePolicy.autoplay (the bench) every write is a no-op.
+## Each play-log line is also offered to the opt-in local play record (scripts/save/analytics.gd),
+## which keeps a short copy only when the player turned it on; the play log is unchanged.
 
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
@@ -257,6 +259,13 @@ static func append_play(entry: Dictionary) -> void:
 	f.seek_end()
 	f.store_line(JSON.stringify(line))
 	f.close()
+	_analytics().note(line)   # the opt-in local play record; writes only when the player turned it on
+
+## scripts/save/analytics.gd, loaded on first use (it preloads this file, so no preload here).
+static var _analytics_script: GDScript = null
+static func _analytics() -> GDScript:
+	if _analytics_script == null: _analytics_script = load("res://scripts/save/analytics.gd")
+	return _analytics_script
 
 ## Every readable line as a Dictionary; bad lines are skipped.
 static func read_play_log() -> Array:
