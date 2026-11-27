@@ -42,7 +42,9 @@ Overlays: settings · pause · Send report (beta) · reward pop-ups · offline a
 ```
 
 No tab bar until three tabs exist; then Play · You · Locker. Before that, You opens from the
-player card in the top bar.
+player card in the top bar. The tab bar is home navigation, so it shows only on the court board
+as home (`interface.court_home`); with the Beta 1 menu as home, You opens from the player card and
+the Locker from You.
 
 ## Screens
 
@@ -57,7 +59,7 @@ player card in the top bar.
 | 7 | You | PUPR with trend and confidence, Level, timing share, records, misses by cause, badges, Friends and World PUPR boards | — | `You`, `Trophies`, `Board`, merged |
 | 8 | Shot book | Basics always open; open shots with their badge tier; locked shots with trial-or-matches progress; "???" with a hint | Open a shot | `Shots` |
 | 9 | Shot detail | Your character playing the shot at 1× or ¼×; used, PERFECT, landed; badge tiers (looks only) | Trial, or Practise | `ShotDetail`, `Drill` |
-| 10 | Tournament | A bracket of pairs from the same cast: quarters, semis, final; medals; the next opponents with their styles | Play the next round | `Cup` |
+| 10 | Tournament | A bracket of four pairs (semis, final) from the open play cast and one cup guest; medals; the next opponents with their styles | Play the next round | `Cup` |
 | 11 | Locker | Three slots: character, paddle, colours; what each Level opens | Equip | `Locker`, smaller |
 | 12 | Name and look | Name field, six looks | Continue | `Welcome`, without styles |
 
@@ -269,6 +271,30 @@ Built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 3). What the code showed
 - The tournament, with the open play cast; the challenge court rule (King of the Court).
 - One daily challenge and the first-win bonus.
 - The Locker with three slots; Level opens looks. The tab bar appears: Play · You · Locker.
+
+Built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 4). What the code showed:
+
+- Shots unlock in matches as well as by trial only if the match records the style the situation
+  picked even when the lock played the plain parent shot; it does (`withheld_style`), so a locked
+  style shot still counts toward its 10 landed. Locking itself is behind `gameplay.shot_locks`
+  (off): every shot plays as today and the book only records, until testers have tried it.
+- Trials and practise run in the existing practice drills. Exchange drills stalled on this tree (a
+  feed set outside a physics tick was refused by the contact referee and replayed forever); feeds
+  now wait for the next physics tick. This changes practice drills only; matches never feed.
+- Watch 1x / 1/4x exists only for shots a drill can set up (the dink and fast-hands families);
+  the other shots say where to see them.
+- The tournament is four pairs, semifinals and final, not quarters: pairs that can meet share no
+  player, so quarters need 16 people and semis 8, and the cast is seven (six regulars and you).
+  One cup guest (`data/open_play/cup.json`, a placeholder) makes the eighth.
+- The court's rule number lives in `lineup.court_rule` (0 split, 1 challenge court);
+  `lineup.rule` stays the display text.
+- The Locker's colours slot is your colour on the screens (player card, YOU row, result card),
+  never a recolour on court: that needs new card art and could hide the team colour (rule 10).
+- Rule 8 is read as every screen within three taps of the screen with PLAY. Starting a trial is
+  the action on the third screen, and the first START CUP is a one-time setup tap (4 taps to the
+  first cup's matchup with the menu as home, 3 with the court board as home).
+- Badges mirror to Game Center through the Stage 3 interface; without the plugin they reach the
+  no-op backend only.
 
 ### Stage 5: Launch
 

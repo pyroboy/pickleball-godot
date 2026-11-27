@@ -142,3 +142,75 @@ One line per choice made where the plan was silent, with its reason.
 - s3-home: your own row is added to WHO IS HERE; TODAY counts every mode's finished games. Reason: you are on the court too; the day is the player's, quits do not count.
 - s3-home: the board re-reads AI level and match format after its own Settings closes. Reason: found in review; the board contradicted the game it started.
 - Stage 3 verifier: the plan's Rec "nothing counts", best rally Watch / Save and Stage 1 "Beta 1 shows no rating" lines are corrected in `docs/GAME_INTERFACE_UPDATE.md`, with a "Built" block under Stage 3; code-level corrections stay in the package notes. Reason: only those proved the plan's own text wrong.
+
+## Stage 4
+
+- s4-foundation: serves are not counted in the per-shot `shots` counts. Reason: a serve emits no `actor_hit_paddle`; the serve is rally hit 1.
+- s4-foundation: the classify depth is your seat's z when a node is passed, else the ball's z at contact. Reason: `track` gets an actor id; the ball is at the paddle when the signal fires.
+- s4-foundation: the other team's half comes from `court_side`, as `Ball.record_bounce_side`. Reason: the ball's own rule for the receiver's side.
+- s4-foundation: a shot still in the air when the point ends is landed when your team won it and it was not your error; a ball that bounced in and was not returned settles landed on the second bounce. Reason: the other side faulted or could not return a good ball.
+- s4-foundation: rule files always run after apply_match and read `ctx.outcome.counted`. Reason: a rule decides, not the caller.
+- s4-foundation: `ProgressBook.view(progress, today := "")` keeps the one-argument call; `ProgressService.view()` fills the date. Reason: the book reads no clock; existing callers stay.
+- s4-foundation: daily challenges are never met by a game left early. Reason: it was not finished.
+- s4-foundation: the first-win toast shows the bonus XP, not the doubled total. Reason: it names what the bonus gave.
+- s4-foundation: medal tiers bronze 1, silver 2, gold 3. Reason: one scale with badge tiers.
+- s4-foundation: `gameplay.shot_locks` reads false for any non-bool saved value, with a one-line note under the Beta debug switch. Reason: the safe default is today's play; the other test switches have a note.
+- s4-shot-book: trial drills only where the drill's own setup produces the shot (dinks -> DINK, line volleys -> HANDS, TWOEY_DRIVE / PASSING -> DRIVE, returns -> RETURN); resets, lobs, overheads, POACH have none. Reason: a trial must be passable.
+- s4-shot-book: hidden shots have no trial and open on the first landed in a match. Reason: they are found, not trained.
+- s4-shot-book: a shot that unlocks and reaches a tier at once gets one reward (the new shot). Reason: rule 7, no toast on top of a full-screen pop-up.
+- s4-shot-book: tiers never go down; a locked shot has tier 0. Reason: a badge once shown stays.
+- s4-shot-book: shot counts follow ProgressBook's counting rule; a summary without `mode` counts. Reason: practice and lessons move nothing; a caller that only passes shots is not ignored.
+- s4-shot-book: detail lines for shots without a drill or demo say where to get them ("This shot unlocks in matches.", "Watch it in your matches."), and TRIAL has "Land 5 in the trial to open it." above it. Reason: the brief's lines were wrong for those shots; the target is known before starting.
+- s4-shot-book: tier chip edges bronze (darkened kit gold), silver (muted), gold, always with the tier word. Reason: the theme has no bronze or silver; the word carries the meaning.
+- s4-shot-book: opening a row clears its NEW mark on screen at once; the host saves it on `detail_opened`; the book forwards the detail's signals. Reason: the screen must not lie; the host connects once.
+- s4-badges: Game Center ids use the tier word (`pp_badge_regular_silver`). Reason: reads clearly in App Store Connect.
+- s4-badges: Collector counts shots unlocked "by" trial or matches. Reason: basics are open with `by` "".
+- s4-badges: `seen.badges` lists badges with a tier not yet looked at; You clears it. Reason: red marks clear when seen.
+- s4-badges: Good Partner counts distinct partner ids on won, finished, counted games (`counts.partner_wins`). Reason: wins only, and a second apply must not count twice.
+- s4-badges: `cup.best` read as word or place, plus the medal counts. Reason: robust to the cup model's form.
+- s4-badges: a multi-tier jump gives one reward per tier, only Gold big; the first date a tier was reached is kept. Reason: one reward per tier, rule 7.
+- s4-badges: Milestone's line says "rating", never the name. Reason: the name lives only in rating_brand.gd.
+- s4-cup-model: the challenge court keeps counting `_streak` the same way. Reason: no RNG consumed; switching back behaves as split always has.
+- s4-cup-model: `set_rule` takes effect when the game on court ends and clears the reign. Reason: a reign belongs to one rule's run.
+- s4-cup-model: under challenge the losers join the rack end before the next two come on together (no draw). Reason: plain King of the Court; with 6-7 players the losers always sit out a game.
+- s4-cup-model: `draw_next()` keeps the pairs under challenge; you are always team_a. Reason: a redraw would break "winners stay together".
+- s4-cup-model: your rating in the cup is the court's 3.0; seeding by mean team rating, ties keep draw order, semis 1 v 4 and 2 v 3. Reason: the same maths as the court; stable and deterministic.
+- s4-cup-model: the cup plays open play's short game; losing a semi draws the rest at once; `record_result` draws the round's other match. Reason: "no waiting"; a full bracket even if a screen never calls `play_unseen`.
+- s4-cup-model: only a started cup saves; `from_dict` refuses a saved cup whose ids are not in today's cast. Reason: a renamed guest must not load a broken cup.
+- s4-cup-model: guest Nico (speedster, Power Attacker, level 1), a placeholder. Reason: all six looks are taken; naming is the developer's call.
+- s4-ui-kit: toast layer 98, PAUSABLE, one at a time, a second call joins the queue, none when nothing is small. Reason: above the court layer, below pause; nothing redraws while paused; rule 7.
+- s4-ui-kit: the pop-up has no fade tween and names its kind in words; the second action emits then closes; `queue` takes optional per-kind actions. Reason: a pausable tween over a paused tree would leave it invisible; gold must not carry the meaning alone; a queue must offer "See shot".
+- s4-ui-kit: red dot white sans 14 pt on the deepened kit red, shrinking rather than overhanging; on a Container target it sits under a Node2D anchor. Reason: coral is too light for white text; containers must not stretch or slot it.
+- s4-ui-kit: tab bar 112 units with a band for the NEW dot, laid out by hand; tapping the selected tab still emits. Reason: the dot keeps 14 pt; exactly equal widths; the owner may scroll to top.
+- s4-locker: the colours slot is your own colour on the screens only (player card, YOU row, result card), six colours away from both team colour sets and the ball. Reason: recolouring a player needs new baked art and could hide the team colour (rule 10).
+- s4-locker: sky (UiTheme.BLUE) counts as on when nothing is saved; each Level-1 character's own paddle opens at Level 1; no "back to random" item. Reason: screen and colour() agree; a new player's look is complete; random stays the default until the first equip.
+- s4-locker: picks per slot, one EQUIP applies all. Reason: fewer taps, and the preview shows the whole look first.
+- s4-locker: locker.gd reads data/paddles.json itself and reaches Settings as `/root/Settings`. Reason: preloading paddle_skin.gd or naming the autoload does not compile in tool scripts.
+- s4-locker: NEW is a gold status word cleared when the screen shows, not a red badge. Reason: new looks are a small reward, not an action (rules 7 and 9).
+- s4-you-hub: Shot book and Locker entries sit under the rating badge. Reason: below the whole section they fall under the fold on a 667 pt phone.
+- s4-you-hub: You loads the saved raw progress for badges and the book. Reason: callers pass the view, which lacks them; `setup(view)` stays.
+- s4-you-hub: badge NEW words stay on the build that cleared them; marks clear only when You is visible. Reason: seen once when shown; a hidden tab is not seen.
+- s4-you-hub: first targets on a fresh profile are Regular, Winner, Rally Keeper, with the rest listed under. Reason: the Bronzes a new player reaches first by playing.
+- s4-you-hub: dots re-placed after each fit and on the next frame; one `shot_action(kind, key, speed)` signal. Reason: the board's sizing moved them; one signal shape.
+- s4-cup-screens: a new cup is saved as soon as it is drawn. Reason: no redraw by backing out.
+- s4-cup-screens: the tournament screen explains the cup until your first match; START CUP for no cup. Reason: in the match a cup always exists; a designed state for every owner.
+- s4-cup-screens: Back on a cup matchup returns to the tournament screen; a cup game leaves the board's YOUR GAME card off. Reason: it came from there; cup results live on the cup screen.
+- s4-cup-screens: the King reign is recorded after every game you win on top; ProgressBook keeps the maximum. Reason: a record reward only when an earlier best is beaten.
+- s4-cup-screens: rewards show one fade after the last result step; "See shot" only where the Shot book can open; toasts and pop-ups are the result's children. Reason: the last line is readable first; a button that does what Nice does misleads; leaving the result removes them.
+- s4-cup-screens: the result card frame takes the Locker colour; WON / LOST keep lime / coral. Reason: the result is still said in words and colour.
+- s4-court-board: rule switch above Rec / Rated, both outside the scroller; Split with no saved key writes nothing. Reason: the switches sit just above PLAY; today's profile stays untouched.
+- s4-court-board: your best reign is the max of the saved best and this session's. Reason: a reign won now shows before its event is saved.
+- s4-court-board: the Tournament entry is a quiet button in the scroller under TODAY. Reason: the dock keeps one main action.
+- s4-court-board: tabs only emit; looks dot on the player card when there is no tab bar. Reason: where tabs lead is the owner's call; without a Locker tab new looks are reached through You.
+- s4-trials-locks: a bad meta falls back to practise; a shot without a drill shows a line and LEAVE. Reason: the screen always works.
+- s4-trials-locks: trial DINK runs the drill's default, watch the cooperative demo; after a pass the drill goes on as practise. Reason: as the practice picker; no dead end.
+- s4-trials-locks: the reward pop-up holds the drill while it shows. Reason: a pop-up over a live ball costs a miss.
+- s4-trials-locks: in a volley drill, "MISSED VOLLEY" on your ball that bounced in the other court counts as landed. Reason: that miss was the other side's.
+- s4-trials-locks: `return_to_shot` is set in `_exit_tree`; the withheld note goes to perf.jsonl only with the switch on; private-game toasts on layer 111. Reason: one place covers every way out; the bench needs the count; the MATCH COMPLETE panel is layer 110 and runs ALWAYS.
+- s4-home-wiring: the tab bar lives on the home board only, so with `interface.court_home` off the Beta 1 menu is exactly today's. Reason: tabs are home navigation (plan corrected).
+- s4-home-wiring: You and the Locker from a tab cover the board, tab bar included; Back returns. Reason: both screens own a full-screen backdrop and docked Back.
+- s4-home-wiring: rule 8 read as "every screen within three taps of the screen with PLAY"; the first START CUP is a one-time setup tap. Reason: a trial is a match, not a menu screen; creating a cup on open would write the save without a tap (plan corrected).
+- s4-home-wiring: mode "trial" loads like singles and drops stale entry metas. Reason: game.gd forces singles; a stale meta starts the wrong flow.
+- Stage 4 verifier: the defaults bench is compared with the three stage finals because the swarm base reference is gone from disk. Reason: each final was logged IDENTICAL to swarm_base, and all three agree at 0.000 mm.
+- Stage 4 verifier: the pop-up's eyebrow reads LEVEL UP for ProgressBook's `level_up` kind and SHOT BADGE for a gold shot tier. Reason: found by s4-cup-screens; it read REWARD.
+- Stage 4 verifier: the practice drill feed fix (s4-trials-locks) stays unswitched. Reason: it only makes stalled exchange drills feed; matches never feed and the defaults bench is IDENTICAL.

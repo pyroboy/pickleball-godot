@@ -231,6 +231,8 @@ func _popup_case(size: Vector2i) -> void:
 	_check((pop._title as Label).get_theme_font_size("font_size") > (pop._eyebrow as Label).get_theme_font_size("font_size"), "%s title bigger than the eyebrow" % tag)
 	_check((pop._tier as Label).visible and (pop._tier as Label).text.contains("Gold"), "%s tier word '%s'" % [tag, (pop._tier as Label).text])
 	_check((pop._eyebrow as Label).text == RewardPopup.WORDS.kinds.badge, "%s says what it is: '%s'" % [tag, (pop._eyebrow as Label).text])
+	_check(RewardPopup.kind_word("level_up") == "LEVEL UP", "%s ProgressBook's level_up kind reads LEVEL UP" % tag)
+	_check(RewardPopup.kind_word("shot_tier") != RewardPopup.WORDS.kind_fallback, "%s a gold shot tier names its kind" % tag)
 	_check((pop._line as Label).text == gold.line, "%s the reward's line" % tag)
 	var col: Rect2 = pop._column.get_global_rect()
 	_check(view.grow(0.5).encloses(col) and safe.grow(0.5).encloses(col), "%s column inside the safe area" % tag)

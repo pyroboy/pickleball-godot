@@ -265,3 +265,106 @@ Verified on `swarm/integration` at `fe52560` plus this verifier's commit, with a
   and records still save).
 - Measured, not settled: the regulars' ratings by level are placeholders (2.5 / 3.0 / 3.5); the all-AI bench
   cannot measure ratings across AI levels within the bench limits.
+
+## Stage 4
+
+Verified on `swarm/integration` at `ba834e3` plus this verifier's commit, with all eleven packages merged
+(`s4-foundation`, `s4-shot-book`, `s4-badges`, `s4-cup-model`, `s4-ui-kit`, `s4-locker`, `s4-you-hub`,
+`s4-cup-screens`, `s4-court-board`, `s4-trials-locks`, `s4-home-wiring`). Package notes:
+`docs/swarm/packages/s4-*.md`. Every new switch is off by default and the defaults bench is IDENTICAL.
+
+### What was built, by plan item
+
+1. **Shot book, shot detail and trials (shots unlock by trial or in matches).** Model
+   `scripts/progress/shot_book.gd`: 41 entries (8 basics always open, 27 open-able, 6 hidden "???" with a hint),
+   unlock by 10 landed in matches (hidden: 1) or a passed trial (5 landed), tiers at 10 / 50 / 150 landed
+   (looks only), aliases and ignored keys, NEW marks in `progress.seen.shots`. Per-shot counts come from
+   `scripts/progress/shot_tracker.gd` inside MatchStats (used, PERFECT, landed; serves not counted).
+   Screens `scripts/ui/shot_book_screen.gd` (BASICS, YOUR SHOTS, LOCKED, ???, designed empty states) and
+   `scripts/ui/shot_detail_screen.gd` (counts, how it opens, Watch 1x / 1/4x where a drill can show it, tiers,
+   TRIAL / PRACTISE docked). Trials: `scripts/progress/shot_trial.gd` (coach card, counter, LEAVE, forced
+   style, `trial_passed` once, new-shot pop-up, 1/4x through `TimeScale` released on pause) in the practice
+   drills, started from the title (`title_screen.gd _start_shot`, tree meta `shot_trial`) and returning to the
+   shot's detail (`return_to_shot`). Locks: `gameplay.shot_locks` (off) withholds a locked style from your own
+   strokes only (`shot_motion_context.gd`, `human_contact_controller.gd lock_options`), and the situation's
+   style still counts toward its unlock (`withheld_style`). Tests: `shot_book_tests` (125),
+   `shot_book_screen_test` (1083), `shot_trial_test` (86), `shot_locks_tests` (72), `stage4_home_test` (343).
+2. **About 15 badges, mirrored to Game Center.** `scripts/progress/badges.gd`: 15 badges x Bronze / Silver /
+   Gold, words in one const, 45 Game Center ids; `ProgressService` runs it after every counted game and sends
+   each reward's `achievement` to `CloudSave.backend().report_achievement(id, 100.0)` (no-op / local stand-in
+   until the plugin). Shown on You (`you_screen.gd`: earned first with tier chips, "Still to earn" with next
+   targets, empty state with three first targets, marks cleared when seen). Tests: `badges_tests` (150),
+   `progress_model_tests` (121, achievement reaches the stand-in), `you_screen_test` (1040).
+3. **The tournament with the open play cast; the challenge court rule (King of the Court).** Model
+   `scripts/open_play/tournament.gd` (Court 1 Cup: four pairs, semis and final, you + a drawn partner, five
+   regulars and one placeholder guest from `data/open_play/cup.json`; seeded, saved as `cup_active`, medals).
+   Challenge court in `open_play_court.gd` (`RULE_CHALLENGE`; split unchanged, held by a byte-identical golden).
+   Screens: `scripts/ui/tournament_screen.gd` (what the cup is, next opponents with styles, bracket, medal),
+   cup matchup round line, in-match cup flow in `open_play_match.gd`, the board's Tournament entry, rule switch
+   (saved `open_play_rule`, default Split), reign card and best reign (saved `king.best_reign`), reached from
+   the title's board too. Tests: `tournament_tests` (28), `open_play_tests` (67), `tournament_screen_test`
+   (223), `court_board_s4_test` (471), `open_play_screens_test` (434, plays a cup to its silver medal and two
+   challenge-court reigns), `stage4_home_test`.
+4. **One daily challenge and the first-win bonus.** `scripts/progress/daily.gd` (8 challenges, picked by a hash
+   of the date, +100 Level XP once a day, `done_total`), first win of the day doubles that game's Level XP
+   (`progress_book.gd`); shown on the board's TODAY card and the result's Level step, rewarded as toasts.
+   Tests: `daily_tests` (47), `progress_model_tests`, `court_board_s4_test`, `result_screen_test` (122).
+5. **The Locker with three slots; Level opens looks; the tab bar Play · You · Locker.**
+   `scripts/progress/locker.gd` (character, paddle, colour; `OPENS_AT` Levels 1-12; equip mirrors to
+   `video.player_profile` / `video.paddle`; colour is your colour on the screens) and
+   `scripts/ui/locker_screen.gd` (preview, three two-column grids, locked items show "Level n", one EQUIP).
+   Reached from You (menu home) and from the Locker tab. Shared kit: `reward_toast.gd`, `reward_popup.gd`,
+   `red_dot.gd`, `tab_bar.gd`. The tab bar shows on the court board as home (`interface.court_home`, off);
+   with the menu as home, You opens from the player card. Rewards (rule 7) show on the result after open play
+   and cup games, after a private game's MATCH COMPLETE and after a trial. Tests: `locker_tests` (95),
+   `locker_screen_test` (436), `reward_ui_test` (238), `stage4_home_test` (343, tap counts for rule 8),
+   `title_screen_test` (381).
+
+### Checks (stage verifier, on the merged tree)
+
+| Check | Result |
+|---|---|
+| Smoke `--headless --quit-after 600` | baseline only: `ERROR: 2 resources still in use at exit` |
+| Smoke with `-- --mobile-runtime --beta` | baseline only |
+| Every `tools/*_tests.gd` (26) and `tools/*_test.gd` (23), each with its header's Run line | all exit 0, 0 failed, except the baseline `human_shot_choice_tests` (9 checks, 1 FAIL "tap/hold boundary at 0.18 s of a 0.45 s charge"); `autopose_handles_tests` 54/0 with its baseline `studio_viewport.gd:646` script error; `beta_report_test`'s "SCRIPT ERROR" hit is a PASS label. New in Stage 4: badges 150, daily 47, locker 95, shot_book 125, shot_locks 72, tournament 28, court_board_s4 471, locker_screen 436, reward_ui 238, shot_book_screen 1083, shot_trial 86, stage4_home 343, tournament_screen 223. Grown: progress_model 121, match_stats 47, open_play 67, settings_keys 176, court_home 298, open_play_screens 434, result_screen 122, title_screen 381, you_screen 1040. The rest as in Stage 3 (ai_skill 62, shot_style 2834, pause_menu 153, controls_lesson 137, fault 62 with 1 known gap, flight 22, rule 22, ...) |
+| Screen tests with `--fixed-fps 60 -- --mobile-runtime` (every new screen) | all exit 0, 0 failed; each checks 720x1280 and 375x667 (most also 390x844): every action inside the viewport and safe area, targets >= 44 pt (smallest 45.8 pt), body text >= 14 pt (smallest 14.1 pt), pixel font on headings and buttons only |
+| `title_screen_test`, `beta_report_test` with `-- --mobile-runtime --beta` | both exit 0, 381 and 70 checks, 0 failed |
+| Windowed run (`PIXEL_PROFILE_ROOT=user://swarm_test/windowed/ tools/run_mac.sh`, 25 s, `tools/game_errors.sh`, under the lock) | no errors; the one known benign warning (title menu ball camera interpolated outside physics). `proc.title_screen` 0.00 ms avg, Title 0.9 ms per frame |
+| Defaults bench `s4_final` (seed 1, 60 s, Easy, serial, under the lock) + `pose_diff` | the swarm base reference is no longer on disk (`bench_swarm_base.pose.jsonl` and `base2`); compared with s1_final, s2_final and s3_final (each logged IDENTICAL to swarm_base): IDENTICAL within 1.00 mm against all three, max 0.000 mm, 1800 of 1800 ticks; points 3, serves 4, rally 7.0 s, 0 script errors. Scoped tick 2.65 ms (budget 3, OK); worst tick mean 7.7 / p90 8.0 ms (over 6 ms, as on the base). No bisect needed |
+| Switch-on benches (packages) | `s4locks_hs_off` / `s4locks_hs_on` (scripted human seat, 180 s): off 5 hits, 1 miss, 0 faults, 3.9 shots/rally, 0-8; on 20 hits, 1 miss, 0 faults, 8.6 shots/rally, 0-8, 19 of 20 human strokes withheld. Switch-off runs `s4found_off`, `s4found_fix_off`, `s4cup_off`, `s4youhub_off`, `s4cb_off`, `s4locks_off`, `s4locks_rf_off`, `s4hw_off`: IDENTICAL. Scoped tick 2.65-2.83 ms where the Mac was quiet; no budget rise |
+| Hard limits across `git diff swarm/stage-3..HEAD` (105 files) | no network calls (no HTTP / socket / WebSocket / shell_open / OS.execute / URL in scripts or data); no `print` in game scripts; nothing under BodyPivot; no new `_process` / `_physics_process` in any new screen or model (the drill feed waits inside practice_launcher's existing physics hook); toasts PAUSABLE and node-bound tweens, the pop-up has no tween; the trial's coach layer is PROCESS_MODE_ALWAYS so its pop-up works over its own drill hold, with nothing ticking on it; the private-game toast is PAUSABLE under the ALWAYS MATCH COMPLETE panel; no purchase code (Stage 5); no file outside the repository in the diff. Tests write under `user://swarm_test/` |
+
+Fix by this verifier: `scripts/ui/reward_popup.gd`'s eyebrow read "REWARD" for ProgressBook's `level_up`
+kind (found by s4-cup-screens) and for a gold shot tier; now LEVEL UP and SHOT BADGE, with two checks in
+`tools/reward_ui_test.gd` (238 checks, 0 failed).
+
+### Not checked
+
+- Anything on a phone: real safe areas (headless the full screen is safe), the tab bar against the home
+  indicator, touch scrolling of the 41-row Shot book and the longer You page, the 1/4x watch feel, whether taps
+  on toasts, pop-ups and the trial coach card reach the touch controls under them, practice drills looping on
+  the device.
+- Game Center: no plugin exists; achievements reach only the no-op backend / local stand-in.
+- A person: landing five trial shots, finding the Shot book, reading the bracket, the feel of locked shots;
+  every screen test plays the seats as AI or drives taps by code.
+- Trials other than ROLL_DINK (DINK drill) end to end; HANDS / DRIVE / RETURN trials were not played. Watch 1/4x
+  and Practise from the title (same path as Trial, which was run).
+- Whether shot locks make the human stronger or weaker: one human-seat seed per side; the rally diverged.
+- An equipped look and paddle shown in a real match (the existing settings path is unchanged; equip mirrors to it).
+- Verifier run side effect: one test line of this verifier's runner first lacked `--headless` (a header with
+  text before "Run:") and opened the title in a window for about 100 s without the lock before it was killed;
+  one `session` line at 2026-11-27T08:33:51 sits in this Mac's real play_log.jsonl (from that run or the
+  windowed check), as from earlier agents' smokes. No profile or settings file was written.
+
+### NOT DONE
+
+- Nothing in Stage 4 is silently missing. What only a person can do is in `HANDOFF.md`: the 45 Game Center
+  achievements and the plugin route, naming the cup guest and the cup, the pace numbers, the colours slot,
+  the shot locks default, the TestFlight build, the phone check, watching people play, the Stage 4 gate.
+- Not built, plan corrected: the tournament is four pairs (semis, final) with one cup guest, not quarters
+  (seven people cannot fill them); the tab bar only on the court board as home; Watch only for shots a drill
+  can set up.
+- Still not built (carried from Stage 3): the result's best rally Watch / Save (`photo_history.gd` keeps only
+  the last rally); a person decides now or in Stage 5's replay view.
+- Unswitched by design: the practice drill feed fix (exchange drills stalled; feeds now wait for the physics
+  tick). It changes practice drills only; matches never feed, and the defaults bench is IDENTICAL.

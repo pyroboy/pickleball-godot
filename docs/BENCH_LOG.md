@@ -2812,3 +2812,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: Pass. 0 script errors loading the match after merging s4-home-wiring; points 1 / serves 2 / rally 4.2 s, the same as s4w1_load and s4w2_load. Stop: one deterministic seed answers a compile check.
+
+## 2026-11-27 08:32 · s4_final · bench
+- Objective: Stage 4 on integration: does the game with every new switch off play exactly as the base?
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. The swarm base reference (logs/bench_swarm_base.pose.jsonl and base2) is no longer on disk, so pose_diff ran against the stage finals s1_final, s2_final and s3_final (each logged IDENTICAL to swarm_base): IDENTICAL within 1.00 mm against all three, max 0.000 mm. swarm/integration at ba834e3 with all eleven Stage 4 packages merged and every new switch at its default (gameplay.shot_locks off, interface.court_home off, court rule Split, Rec court) plays exactly as the base. Budget: scoped tick 2.65 ms (budget 3, OK); worst tick mean 7.7 / p90 8.0 ms (over 6 ms, as on the base: not raised). Serial run under the team lock. Stop here: one deterministic seed answers it; no bisect needed.

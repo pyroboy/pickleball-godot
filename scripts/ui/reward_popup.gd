@@ -30,7 +30,9 @@ const SCRIPT_PATH := "res://scripts/ui/reward_popup.gd"
 const WORDS := {
 	"kinds": {
 		"level": "LEVEL UP",
+		"level_up": "LEVEL UP",
 		"badge": "NEW BADGE",
+		"shot_tier": "SHOT BADGE",
 		"shot": "NEW SHOT",
 		"look": "NEW LOOK",
 	},
