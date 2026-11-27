@@ -15,6 +15,8 @@ const MenuBallScene := preload("res://scripts/ui/menu_ball_scene.gd")
 const PostureLib := preload("res://scripts/posture_library.gd")
 const HeroActs := preload("res://scripts/ui/hero_acts.gd")
 
+signal hero_look(id: String)   # the hero's card look, once its rig has picked it (the Profile portrait)
+
 const READY_POSE_ID := -1   # -1: the player's own standing build. 20 (posture_library.gd READY) leans
                             # the head ~15 cm toward the camera; standing keeps it over the hips
 const HERO_SPOT := Vector3(0.9, 1.0, 2.9)   # near court, between the kitchen line and the baseline;
@@ -154,6 +156,7 @@ func _process(_delta: float) -> void:
 	var r := rig()
 	if r == null or r.get("_motion") == null: return
 	r._motion.post_hook = acts.apply
+	hero_look.emit(str(r.get_meta("sprite_profile", "")))
 	set_process(false)
 
 func _pose_ready() -> void:

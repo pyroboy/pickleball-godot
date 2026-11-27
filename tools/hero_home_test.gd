@@ -76,6 +76,10 @@ func _run() -> void:
 	_check(HeroHome.goal_text({"games": 0}) == HeroHome.WORDS.goal_first, "goal: fresh profile -> first game")
 	var played: String = HeroHome.goal_text({"games": 3, "level": 1, "xp": 20, "xp_needed": 100})
 	_check(not played.is_empty() and played != HeroHome.WORDS.goal_first, "goal: played profile names a next step (%s)" % played)
+	var PC = load("res://scripts/ui/home_profile_card.gd")
+	_check(PC.rating_text({"rated_games": 0, "placement_left": 5, "unrated": true}) == "Unrated", "card: no rated game -> Unrated")
+	_check(PC.rating_text({"rated_games": 2, "placement_left": 3, "unrated": true}) == "Placement 2 of 5", "card: two placements done -> Placement 2 of 5")
+	_check(PC.rating_text({"rated_games": 7, "placement_left": 0, "unrated": false, "rating_text": "3.18"}) == "AI PUPR 3.18", "card: placed -> AI PUPR 3.18")
 	var gv: Dictionary = HeroHome.goal_view({"games": 3, "level": 1, "xp": 20, "xp_needed": 100})
 	_check(absf(float(gv.xp) - 0.2) < 0.001 and not str(gv.sub).is_empty(), "goal: XP share and sub line (%s)" % gv.sub)
 	_remove_dir(TEST_ROOT)
@@ -108,6 +112,17 @@ func _layout_checks(size: Vector2i) -> void:
 	for n in ["Goal", "GoalSub", "Court", "Version"]:
 		var l: Label = hero.get_node(n)
 		_check(float(l.get_theme_font_size("font_size")) / pt >= 14.0, "%s: %s text at least 14 pt" % [tag, n])
+	var pcard: Button = hero.get("top_bar")
+	_check(pcard.name == "ProfileCard", tag + ": V2 Profile card top left")
+	var portrait: Control = pcard.get_node_or_null("Portrait")
+	_check(portrait != null and portrait.size.x >= 44.0 * pt and absf(portrait.size.x - portrait.size.y) < 1.0, tag + ": square portrait at least 44 pt")
+	var rig_look := ""
+	if hero.get("court").rig() != null: rig_look = str(hero.get("court").rig().get_meta("sprite_profile", ""))
+	_check(rig_look == "" or pcard.get("look") == rig_look, "%s: portrait is the hero's look (%s / %s)" % [tag, pcard.get("look"), rig_look])
+	for n in ["Name", "Level", "Rating"]:
+		var l: Label = pcard.get_node(n)
+		_check(pcard.get_global_rect().grow(1.0).encloses(l.get_global_rect()) and float(l.get_theme_font_size("font_size")) / pt >= 14.0, "%s: card %s inside the card, at least 14 pt" % [tag, n])
+	_check((pcard.get_node("Rating") as Label).text == "Unrated", tag + ": fresh profile reads Unrated")
 	for n in ["Locker", "Practice", "CourtBoard", "Settings", "Play"]:
 		_check((hero.get_node(n) as Button).icon != null, "%s: %s has its pixel icon" % [tag, n])
 	_check((hero.get_node("GoalIcon") as TextureRect).texture != null and (hero.get_node("CourtIcon") as TextureRect).texture != null, tag + ": goal card and court label have icons")
@@ -286,9 +301,8 @@ func _route_checks(size: Vector2i) -> void:
 	var tag := "%dx%d" % [size.x, size.y]
 	var hero := _hero()
 	if hero == null: return
-	for pair in [["TopBar", "You"], ["Locker", "Locker"], ["Settings", ""], ["CourtBoard", "CourtBoard"]]:
-		if pair[0] == "TopBar": hero.profile_pressed.emit()
-		else: (hero.get_node(pair[0]) as Button).pressed.emit()
+	for pair in [["ProfileCard", "You"], ["Locker", "Locker"], ["Settings", ""], ["CourtBoard", "CourtBoard"]]:
+		(hero.get_node(pair[0]) as Button).pressed.emit()
 		await _frames(2)
 		var o = _title.get("_overlay")
 		var opened: bool = is_instance_valid(o) and (pair[1] == "" or o.name == pair[1])

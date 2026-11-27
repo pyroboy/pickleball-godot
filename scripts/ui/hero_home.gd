@@ -21,6 +21,7 @@ signal practice_choice(kind: String)   # "rally", "lesson", "shots"
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const TopBar = preload("res://scripts/ui/top_bar.gd")
+const ProfileCard = preload("res://scripts/ui/home_profile_card.gd")
 const HomeCourt = preload("res://scripts/ui/home_court_scene.gd")
 const Locker = preload("res://scripts/progress/locker.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
@@ -70,7 +71,7 @@ const TILE_BEVEL := Color("355a6d")
 const DOCK_PAD := 24.0
 const SCRIM := Color(0.03, 0.05, 0.07, 0.86)   # the dark bands behind the top row and the dock
 
-var top_bar: Control
+var top_bar: Control              # the Profile card (home_profile_card.gd)
 var court: SubViewportContainer   # the court and the hero (home_court_scene.gd)
 var stage: Control                # where the hero stands (an empty marker the camera frames)
 var _scrim: Control              # the dark bands, drawn over the court and under the controls
@@ -111,11 +112,10 @@ func _ready() -> void:
 	stage.name = "HeroStage"
 	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(stage)
-	top_bar = TopBar.new()
-	top_bar.name = "TopBar"
-	top_bar.setup(TopBar.view_now(), {"show_settings": false, "looks_dot": true})
-	top_bar.you_pressed.connect(func() -> void: profile_pressed.emit())
+	top_bar = ProfileCard.new()
+	top_bar.pressed.connect(func() -> void: profile_pressed.emit())
 	add_child(top_bar)
+	court.hero_look.connect(top_bar.set_look)   # the portrait shows the look the hero wears
 	_settings = _button("Settings", WORDS.settings, func() -> void: settings_pressed.emit())
 	_make_tile(_settings, "settings", false)
 	_court_icon = _icon_rect("CourtIcon", "court", UiTheme.MUTED)
@@ -168,7 +168,7 @@ func _ready() -> void:
 
 ## The tappable buttons (the title disables them while a match loads).
 func buttons() -> Array[Button]:
-	var out: Array[Button] = [_settings, _locker, _practice, _board, _play]
+	var out: Array[Button] = [top_bar, _settings, _locker, _practice, _board, _play]
 	out.append_array(_sheet_buttons)
 	return out
 
@@ -394,6 +394,7 @@ func _fit() -> void:
 	var bar_h: float = top_bar.bar_height(s)
 	top_bar.position = Vector2(left, top)
 	top_bar.size = Vector2(maxf(0.0, _settings.position.x - 16.0 * s - left), bar_h)
+	top_bar.fit(s)
 	_version.add_theme_font_size_override("font_size", roundi(BODY_PX * s))
 	_version.position = Vector2(right - 320.0 * s, _court.position.y + _court.size.y)
 	_set_label_size(_version, Vector2(320.0 * s, 40.0 * s))
