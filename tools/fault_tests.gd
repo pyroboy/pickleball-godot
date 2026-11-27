@@ -99,7 +99,9 @@ func _run() -> void:
 	_check(_is(_scorer.check_service_ball_landed(Vector3(-1.5, 0, -1.0)), "SHORT_SERVE", 1), "serve into the kitchen is short")
 	_check(_is(_scorer.check_service_ball_landed(Vector3(-1.5, 0, -nvz + 0.01)), "SHORT_SERVE", 1), "serve just inside the kitchen is short")
 	# The painted kitchen line (2.5 cm either side of 2.134 m) is part of the kitchen, so a serve
-	# touching it should be short. Today only the nominal line position is compared.
+	# touching it should be short. Today (switch gameplay.serve_kitchen_line_short off) only the
+	# nominal line position is compared; pinned off here so the user's settings never decide it.
+	_scorer.serve_line_short_override = false
 	_gap(_is(_scorer.check_service_ball_landed(Vector3(-1.5, 0, -nvz - 0.02)), "SHORT_SERVE", 1), "serve on the far half of the painted kitchen line is short")
 	_check(_is(_scorer.check_service_ball_landed(Vector3(1.5, 0, -4.5)), "WRONG_SERVICE_COURT", 1), "serve into the wrong box is a fault")
 	_ball.bounced.emit(Vector3(-1.5, 0, -1.0))
@@ -107,6 +109,34 @@ func _run() -> void:
 	_rally(1, 1, false, false, 1)
 	_check(_scorer.check_service_ball_landed(Vector3(1.5, 0, 4.5)).get("valid", false), "red's serve from the right lands good in blue's box")
 	_check(_is(_scorer.check_service_ball_landed(Vector3(-1.5, 0, 4.5)), "WRONG_SERVICE_COURT", 0), "red's serve into the wrong box is a fault")
+
+	# Switch on (pinned through the override, never Settings): the whole painted kitchen line is
+	# kitchen. Both serving ends, both diagonals.
+	_scorer.serve_line_short_override = true
+	var lw_half: float = C.LINE_WIDTH * 0.5
+	var on_line: float = nvz + lw_half * 0.8      # far half of the painted line
+	var line_edge: float = nvz + lw_half          # the line's far edge itself
+	var beyond: float = nvz + lw_half + 0.005     # just past the paint
+	for serving_team in [0, 1]:
+		for from_right in [true, false]:
+			_ended.clear()
+			_scorer.cancel_rally()
+			_scorer.start_rally(serving_team, from_right)
+			# Blue (team 0) serves to -z, red to +z; the target box's x sign follows end and side.
+			var zs: float = -1.0 if serving_team == 0 else 1.0
+			var xs: float = (-1.0 if from_right else 1.0) * (1.0 if serving_team == 0 else -1.0)
+			var tag: String = "%s from the %s" % ["blue" if serving_team == 0 else "red", "right" if from_right else "left"]
+			var recv: int = 1 - serving_team
+			_check(_is(_scorer.check_service_ball_landed(Vector3(1.5 * xs, 0, zs * on_line)), "SHORT_SERVE", recv), "switch on, %s: far half of the kitchen line is short" % tag)
+			_check(_is(_scorer.check_service_ball_landed(Vector3(1.5 * xs, 0, zs * line_edge)), "SHORT_SERVE", recv), "switch on, %s: the line's far edge is short" % tag)
+			_check(_scorer.check_service_ball_landed(Vector3(1.5 * xs, 0, zs * beyond)).get("valid", false), "switch on, %s: just beyond the painted line is good" % tag)
+			_check(_scorer.check_service_ball_landed(Vector3(1.5 * xs, 0, zs * 4.5)).get("valid", false), "switch on, %s: deep in the box is good" % tag)
+			_check(_is(_scorer.check_service_ball_landed(Vector3(-1.5 * xs, 0, zs * 4.5)), "WRONG_SERVICE_COURT", recv), "switch on, %s: wrong box is still a fault" % tag)
+	# Back to off: the far half of the line is good again (today's rule).
+	_scorer.serve_line_short_override = false
+	_rally(0, 1, false, false, 0)
+	_check(_scorer.check_service_ball_landed(Vector3(-1.5, 0, -on_line)).get("valid", false), "switch off: far half of the kitchen line stays good (today's rule)")
+	_scorer.serve_line_short_override = null
 
 	# Server position (team 0, +z side, serving from the right: x > 0, behind the baseline).
 	_check(_scorer.check_server_position(Vector3(1.5, 0, half_l + 0.2), 0, 1).get("valid", false), "server behind the baseline on the right is legal")

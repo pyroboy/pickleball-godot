@@ -43,7 +43,17 @@ static func commit(base: PostureDefinition, raw: Dictionary) -> Dictionary:
 	}
 	context["profile"] = "LEGACY" if raw.is_empty() else select_profile(base, context)
 	# The named shot for this stroke (shot_style.gd): its Wind-up / Finish, name and spin.
-	context["style"] = "" if raw.is_empty() else preload("res://scripts/shot_style.gd").pick(base, context, int(context.trait))
+	var style: String = "" if raw.is_empty() else preload("res://scripts/shot_style.gd").pick(base, context, int(context.trait))
+	# Stage 4 (s4-trials-locks): only your own raws carry these keys; AI raws never do, so an AI
+	# context is unchanged. force_style: a trial, practise or watch plays its shot. withheld_styles:
+	# with gameplay.shot_locks on, a picked style the Shot book still has locked plays as the plain
+	# parent stroke (no style keys, no style spin): equal to or plainer than today, never stronger.
+	if raw.has("force_style") and preload("res://scripts/shot_style.gd").exists(str(raw.force_style)):
+		style = str(raw.force_style)
+	elif style != "" and raw.has("withheld_styles") and raw.withheld_styles is Array and (raw.withheld_styles as Array).has(style):
+		context["withheld_style"] = style
+		style = ""
+	context["style"] = style
 	context.make_read_only()
 	return context
 

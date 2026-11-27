@@ -1,0 +1,265 @@
+# Swarm decisions
+
+One line per choice made where the plan was silent, with its reason.
+
+- Setup: package worktrees live in `../pickleball-godot-swarm-wt/<name>` on branches `swarm/<name>`; the integration worktree is `../pickleball-godot-swarm`. Reason: keeps every write out of the main checkout.
+- Setup: `docs/BENCH_LOG.md` uses git's union merge (`.gitattributes`). Reason: every package appends to it, and appends should never conflict.
+- Setup: inside a stage, an integrator agent merges the packages one at a time and reruns the checks after each merge; the lead verifies the stage and tags it. Reason: the lead stays free to check results instead of resolving merges by hand.
+- Setup: each package writes its report, decisions and hand-off lines to `docs/swarm/packages/<stage>-<name>.md`; the stage verifier folds them into the three summary files. Reason: one writer per file.
+
+## Stage 1
+
+- s1-foundation: the `--beta` user arg also turns on `beta_build`. Reason: custom features exist only in an export; Mac and headless runs need a way in.
+- s1-foundation: `PlayerProfile.start_session()` is idempotent and also called when a match loads. Reason: the founder record exists even if the menu never called it.
+- s1-foundation: no writes to the real `user://` from a tool script or under `--autoplay`; tests set `PlayerProfile.root`. Reason: tests and benches must not write the developer's own play log.
+- s1-foundation: `match_finished` fires once per false->true change of `match_over` (seen flag reset per accepted point). Reason: practice snapshots restore state and must not double-fire.
+- s1-foundation: `minutes` is wall time from the match's first serve, pauses included. Reason: it answers "how long did the match take".
+- s1-foundation: the entry's mode is read at its first serve; a drill opened mid-match does not change it. Reason: one entry per match.
+- s1-foundation: the serve emit of `human_shot_chosen` fires only on a released charged human serve. Reason: it is the only moment a person served.
+- s1-foundation: quit and backgrounded entries carry result `none` and the score at that moment. Reason: no winner exists yet.
+- s1-foundation: an unknown first-launch answer is stored as `other`. Reason: the file only ever holds listed answers.
+- s1-foundation: `read_play_log` parses with a `JSON` instance. Reason: a bad line is skipped without an engine error line.
+- s1-foundation: a practice entry closes on `practice_stopped` as `finished`, score `[0, 0]`, and sets `last_match_end_msec`. Reason: leaving a drill normally is not a quit, drills keep no score, and the next match's gap counts from the drill's end.
+- s1-foundation: `match_reset` is emitted at the start of `_reset_match` with the score being thrown away. Reason: emitting after the reset gave 0-0.
+- s1-guide-text: ship-list = the code as it is (tap / hold / swipe, drag to aim, automatic spin, serve wheel, CANCEL, timing ring; no spin buttons). Reason: `HumanShotChoice.ENABLED` is true and the spin buttons are neither drawn nor hit-tested.
+- s1-guide-text: Q / E kept as one line "spin and drop in practice drills". Reason: tap / hold overrides them in matches; they still work in drills.
+- s1-guide-text: the old texts are kept as `*_classic`, used when `ENABLED` is false. Reason: the switch-off path shows what that scheme really does.
+- s1-guide-text: the desktop "SPIN · FLAT [Q]" pill and the font size are unchanged. Reason: drills still use Q / E state; 28 units is already 14.6 pt.
+- s1-kitchen-line-serve: the line's far edge itself counts as short. Reason: matches the out-of-bounds epsilon where the edge counts as line.
+- s1-kitchen-line-serve: the switch-off gap check is pinned off with an override, and `serve_line_short()` is false outside the tree. Reason: a user's setting must not change a test; today's rule is the safe default.
+- s1-kitchen-line-serve: the switch-on bench stopped at one seed. Reason: serves land about 2.3 m past the line; more seeds cannot show a line serve.
+- s1-photo-clean-view: the test serves for the human seat and saves its rally to its own test folder, never `user://rallies`. Reason: with no input no rally is recorded, and the real rally folder must stay untouched.
+- s1-photo-clean-view: photo panel buttons under 44 pt are reported, not failed; the panel layout was fixed (safe rect from `mobile_layout.gd`, re-place on minimum-size change). Reason: not a new screen, but the entry bug hid the HIDE button itself.
+- s1-title-beta1: boxed, centred buttons with the theme's focus ring replace the ">" marker; three button font sizes (45 / 36 / 27). Reason: `make_primary` / `make_quiet` are boxed, and "Controls lesson" does not fit a half row at 36.
+- s1-title-beta1: BETA pill under the art, gold; Send report quiet gold; Pose Studio quiet muted. Reason: the art spans the column; gold ties the report to the beta.
+- s1-title-beta1: loading and failure messages also sit in `WORDS`. Reason: all title words in one block.
+- s1-title-beta1: the first-launch overlay does not open when the profile cannot be saved. Reason: the answer would be lost, and the overlay would block `start_match` in tests.
+- s1-title-beta1: Skip and Back on the question record "skipped"; Back on the lesson offer counts as "I know the controls"; Start the lesson also sets `lesson_offer_seen`. Reason: the offer shows once whatever is chosen.
+- s1-title-beta1: the lesson mode loads a singles court (`local_doubles` false). Reason: one human, one AI is the clearest first match.
+- s1-controls-lesson: MOVE counts only frames with the move input held; a jump over 0.75 m does not count. Reason: point resets and assists move the player too.
+- s1-controls-lesson: one aimed contact can finish AIM and TAP or HOLD together. Reason: repeating it teaches nothing.
+- s1-controls-lesson: the 1.5 s contact window runs on lesson game time. Reason: it is about the ball's flight; pause and slow motion stop or slow it.
+- s1-controls-lesson: SERVE is prompted first whenever the human may serve. Reason: it is the only moment it can be done.
+- s1-controls-lesson: a match that ends before five steps logs nothing and leaves `lesson_done` false. Reason: the lesson was neither done nor skipped, so it can be offered again.
+- s1-controls-lesson: coach card in the left column under the score pill, layer 55, Skip quiet. Reason: the controls are at the bottom; above the HUD, below banners and pause; Skip must not pull the eye.
+- s1-controls-lesson and s1-beta-report: PerfMonitor is found at `/root/PerfMonitor`, not by its autoload name. Reason: tool scripts compile the screens before autoload names exist.
+- s1-beta-report: rallies go under `rallies/` in the zip; `errors.txt` and `device.txt` are always present; rotated perf copies are all included; each error keeps its first `at:` line. Reason: a readable zip, useful even from an empty phone, and the hot match is often in an earlier launch.
+- s1-beta-report: preset "iPhone Beta" is `runnable=false`. Reason: Godot allows one runnable preset per platform; one-click deploy stays the developer's build.
+- s1-beta-report: sizes from the narrowest iPhone (375 pt): 15 pt buttons, 16 pt body, 52 pt targets. Reason: every phone then passes 14 pt and 44 pt.
+- Stage 1 verifier: the stage's new `.uid` files (five scripts, five tests) are committed. Reason: the repository tracks Godot uid files and other checkouts would regenerate different ids.
+- Stage 1 verifier: the dead `_hint` / `_toggle_controls` branch in `pause_controller.gd` is left in place. Reason: harmless (`get` returns null) and the file has no Stage 1 owner; a refactor not needed.
+
+## Stage 2
+
+- s2-real-speed: Short window serve holds exactly `START_FOCUS_SCALE` for its 0.3 s. Reason: the 4 s easing curve would only reach 0.597 in 0.3 s anyway.
+- s2-real-speed: Real speed lets the 0 s rally window expire on the next frame (exhausted, HUD "REAL TIME"). Reason: same bookkeeping as an exhausted Casual window, and the existing label is the honest text.
+- s2-real-speed: `rally_window_seconds()` reads the mode live once per flight; `tick()` uses the cached mode. Reason: matches the setting a caller sees, and no settings read per frame.
+- s2-real-speed and s2-settings-probe: any unknown aim speed or format value (fraction, string, out of range) reads 0. Reason: today's behaviour is the safe default.
+- s2-settings-probe: `--pin-settings` pins the gameplay section and perf switches only; video and audio still read the saved file. Reason: they do not change play.
+- s2-settings-probe: saving is a no-op under `--autoplay` and `--pin-settings`. Reason: a bench or tool run must never write `settings.cfg`.
+- s2-settings-probe: human miss = a point lost by double bounce on a ball the coordinator gave the human seat; own net / out counted apart as errors; unreachable balls are winners. Reason: the coordinator owner is the game's own answer to "whose ball".
+- s2-settings-probe: slow-motion seconds = rendered frames while active / 60. Reason: what a 60 fps phone shows; Mac wall time printed beside it.
+- s2-settings-probe: the 14 pt floor applies to the whole settings panel. Reason: the rule is per screen; mixed 13 / 14 pt rows would look broken.
+- s2-match-core: rally scoring tracks each team's court arrangement (`starter_right`), flipped only on the serving team's point. Reason: the receiving pair does not swap when it wins, so courts cannot come from score parity alone.
+- s2-match-core: in doubles the end check is the ledger's own `match_over`. Reason: a second check at 11 would never end a game to 7.
+- s2-match-core: a rally-scoring receiving win shows "YOUR POINT! / THEIR POINT" with who serves now, and plays the point cue. Reason: it is a point; SIDE OUT would say the score did not move.
+- s2-match-core: the tree meta `open_play_lineup` is removed once read, and lineups are validated strictly (a bad one leaves the game as it was). Reason: a private game started later must not turn into open play.
+- s2-match-core: cards and paddle are rebuilt only when a seat's look changes. Reason: building twice at load would waste the load.
+- s2-match-core: `actor_label()` returns the regular's name in open play. Reason: the serve call then matches the name tags.
+- s2-match-core: `start_next_game` refuses mid-game and in practice. Reason: only when the game is over or before its first serve.
+- s2-open-play-model: formats 0 = full game to 11, 1 = side-out to 7, 2 = rally to 7; open play plays side-out for 0. Reason: side-out is closest to today until the short format is chosen.
+- s2-open-play-model: the two-games-in-a-row cap applies to you too; a run ends only when a player sits out. Reason: the rule says "a player", and with six players a loser goes straight back on.
+- s2-open-play-model: the court starts with a random rack and first game, own seeded RNG, last 5 results kept. Reason: partners are drawn at random; the global RNG (and so the bench) is untouched.
+- s2-open-play-model: `record_result` trusts the score the match passes. Reason: the match is the authority.
+- s2-open-play-screens: a visible quiet Back beside the main action on the board and matchup; the matchup's Back is disabled while the court loads. Reason: an iPhone has no system back, and a visible Back must never quit the app.
+- s2-open-play-screens: Back on a ready, untapped matchup drops the loaded scene and returns to the board. Reason: nothing is lost; reloading is fast once cached.
+- s2-open-play-screens: board order is your result, who is here, rack, on court, last results. Reason: the plan's "Shows" order, with your result first because it is the news.
+- s2-open-play-screens: the board covers the court 1.2 s after the last point on a pausable timer. Reason: the winning point and banner stay readable, and nothing runs while paused.
+- s2-open-play-screens: portraits are the look's own front head cell (blue atlas on the board and your team, red for opponents); you show as a lime YOU chip. Reason: the look's own pixels in team colour; you have no look until Stage 5.
+- s2-open-play-screens: results read "A & B beat C & D 7-4". Reason: the words carry who won, not colour or order alone.
+- s2-checks: shares count rally contacts only; a ball "meant for" an actor is the coordinator's last owner. Reason: serves follow the rotation; the coordinator is the game's own answer.
+- s2-checks: with the `--bench-human` stand-in, "both went" counts partner-side evidence only and "neither went" shows n/a. Reason: the stand-in charges on 93-100 % of balls, so the full counts would measure the stand-in.
+- s2-checks: no second seed for any partner or Real speed run. Reason: one more seed could not flip 8 against 5 below two thirds, and share needs people anyway.
+- s2-round-robin: rallies won (every `point_ending` winner) count as points. Reason: side-out scores only on serve; rallies double the data and measure the same play.
+- s2-round-robin: a weak ridge (0.1) on maximum likelihood, and separation needs both an interval excluding 3.0 and a null test p < 0.05. Reason: two shut-out games have no finite optimum, and the interval rule alone fires on 18 % of coin-flip round robins.
+- s2-round-robin: stopped after two batches; all six written as 3.0, marked placeholder. Reason: about a thousand rallies per regular would be needed for +-0.5.
+- Stage 2 verifier: plan corrections from s2-checks and s2-round-robin, and the Real speed and swap results, are written into Stage 2 of `docs/GAME_INTERFACE_UPDATE.md`; the code-level corrections of s2-match-core and s2-open-play-screens stay in their notes. Reason: only those two proved the plan's own text wrong; the others corrected package briefs.
+- Stage 2 verifier: the misattributed point stamp found by s2-checks is reported, not fixed. Reason: it changes what a player sees in play, so it needs its own gameplay package with a bench.
+- Lead, before Stage 3: the court board becomes the home screen only behind a switch that is off by default; the Beta 1 menu stays the entry. Reason: Stage 2's line-up check passed, but partner quality could not be judged by either harness, and the plan makes home conditional on both.
+
+## Stage 3
+
+- s3-progress-model: the rating shows two decimals. Reason: one game moves it by hundredths; one decimal would hide it.
+- s3-progress-model: provisional until 20 rated games (`SETTLE_GAMES`), settling by game count. Reason: "well over a dozen" for a doubles player with a drawn partner, and a game count is the gate's plain number.
+- s3-progress-model: your team's rating is the mean of you and your partner; singles use your own. Reason: partners are drawn, so the expected result must include them.
+- s3-progress-model: Elo scale 2.0, K 0.60 falling to 0.12 over 20 games, margin weight 0.25. Reason: a 1.0 gap expects 0.76 (the court's draw feel), placement moves about a point, the result matters far more than the score.
+- s3-progress-model: confidence = 1 - exp(-3 g / 20), from the game count only. Reason: nothing reads the clock; 0.95 at settle.
+- s3-progress-model: Level 200 + 50 per level, 40 XP a game + 4 a point + 20 a win. Reason: level 2 after about three games, level 8 after about 40.
+- s3-progress-model: a rated game left early is a rated loss with no Level XP; a Rec game left early counts for nothing. Reason: leaving must not dodge a loss.
+- s3-progress-model: on Rec, Level, records and stats move, the rating does not. Reason: the north star's PUPR vs Level table (plan corrected).
+- s3-progress-model: a record is "broken" only when an earlier non-zero record is beaten. Reason: a first game breaks nothing.
+- s3-progress-model: takeaway causes need one miss, timing lines four reads; LONG / WIDE / JUST fold into OUT; ties in the cause order. Reason: a line must rest on something the player saw.
+- s3-progress-model: the brand scan matches the name case-sensitively in string literals and also scans scenes. Reason: file paths like `pupr.gd` are not the shown name.
+- s3-progress-model: PROVISIONAL is a blue word and the mascot slot an empty framed square. Reason: colour never carries a meaning alone; the mascot is the developer's call.
+- s3-saving: data stored through `JSON.from_native`. Reason: exact types back (ints, floats, vectors); a hand edit is still caught by the checksum.
+- s3-saving: saved time, build and version sit outside the checksum. Reason: they describe the copy, not the progress.
+- s3-saving: `write` reads the tmp file back before the rename. Reason: a full phone can leave a short file without an error.
+- s3-saving: after a backup or cloud restore the main file is rewritten at once. Reason: otherwise every launch logs another restore.
+- s3-saving: the migration saves twice, and profile.cfg is migrated again when both profile.json copies are bad (`from: "profile_cfg"`). Reason: a migrated tester who never saves again would otherwise lose the founder record to one hand edit.
+- s3-saving: headless runs on the real `user://` write nothing. Reason: every agent's smoke check was writing the developer's real play log.
+- s3-saving: one plugin singleton, `PixelCloud`, for Game Center and iCloud, and `pull()` answers from the plugin's cache. Reason: one binding on the native side; the title loads the profile synchronously.
+- s3-match-core: the Rated court pins the split on, Real speed, timing help Normal, Reaction button off, movement guide, execution help, stamina tips and the focus preview off, AI reaction delay 0. Reason: no slow motion and the same help for every rated player; a slowed AI would be a hidden help.
+- s3-match-core: timing vibration, stamina bars and focus display keys are not pinned; difficulty is only the fallback level. Reason: display only, no help.
+- s3-match-core: a lineup entry without a level follows the AI difficulty live. Reason: "missing = difficulty" stays true after a change.
+- s3-match-core: with the split on, the practice launcher's own brain levels reach game.gd. Reason: that is the brain's own level; off, nothing changes.
+- s3-match-core: the touch fix records only touches the ball registered, and also counts them as shots. Reason: the point stamp must agree with the shot count; behind its switch, default off.
+- s3-match-core: `CourtMode.clear()` removes only the court's own keys, and `set_value` on an overridden key emits the value in effect. Reason: other overrides are not the court's; listeners must never apply a value not in effect.
+- s3-match-core: the RATED tag is 27 canvas units at every scale. Reason: the portrait canvas stays 720 wide, so 27 units is 14 pt on a 375 pt phone.
+- s3-match-core: the MatchStats hook is skipped under autoplay and when Pose Studio opened from the title. Reason: the bench must not change and that match is not played.
+- s3-result: misses are only your own unforced / forced error endings; faults, body hits and uncovered balls are not. Reason: the takeaway names stroke causes.
+- s3-result: with every seat AI, "you" is player_left. Reason: that is the human seat.
+- s3-result: a Restart of a rated game that had served counts as leaving early. Reason: otherwise a restart dodges a rated loss.
+- s3-result: match minutes are wall time, pauses included. Reason: no `_process` to count play time; a log figure only.
+- s3-result: the result names the placement game just played. Reason: the result is about this game.
+- s3-result: the card shows the badge whenever placement is done, the RATED tag only when this game counted. Reason: the plan's "the rating once placement is done".
+- s3-result: the result has no Back button; Court board is its way out. Reason: one main action, options above it.
+- s3-result: buttons work during the reveal and a tap elsewhere shows all. Reason: never make a returning player wait.
+- s3-result: private games keep today's Rematch panel; their Level and records save. Reason: the result screen belongs to the court loop.
+- s3-result: open play takes the saved outcome only when it was made on the same physics frame as this game's end. Reason: OpenPlay connects before MatchStats, so the frame stamp ties the outcome to the game.
+- s3-you-screen: the top bar builds its own compact rating look from `RatingBrand` words. Reason: the badge has no compact form that fits a 112-unit bar.
+- s3-you-screen: the card has two lines (You, Level and bar; then the rating). Reason: one line does not fit 375 pt beside Settings once PROVISIONAL shows.
+- s3-you-screen: You's Back is full width and quiet blue. Reason: it is the screen's only action but not a main one.
+- s3-you-screen: confidence words none yet / low / growing / good / high. Reason: the plain word for each band of `Pupr.confidence`.
+- s3-you-screen: the trend is hidden during placement; records and misses show empty states, not rows of zeros. Reason: a trend would reveal the hidden rating; rule 6.
+- s3-regular-levels: first (and only) batch = games 4-6, fit per level. Reason: only they carry a level gap; games 1-3 are level-equal and deterministic, so no further run could change the decision.
+- s3-regular-levels: the planned decision rule kept after seeing the data; placeholders 2.5 / 3.0 / 3.5 marked `placeholder: true`. Reason: no moving goalposts; half a point a level around 3.0, in the measured order.
+- s3-regular-levels: LEVELS runs log as `rrl_g<N>`. Reason: the Stage 2 style fit stays reproducible.
+- s3-home: the menu's top bar shows the player card only. Reason: the menu already has a Settings row.
+- s3-home: the beta menu now scrolls a little at 667 pt; the bar and PLAY DOUBLES stay visible at scroll 0. Reason: shrinking art or buttons would break Stage 1's checked layout.
+- s3-home: You and Settings open as children of the board, on the title and in the match. Reason: one code path, Back returns to the board, `open_play_match.gd` untouched.
+- s3-home: the Rec / Rated switch is on the board whether or not court home is on, default Rec, remembered in the profile. Reason: Rec is today's open play.
+- s3-home: the switch says Rec / Rated in the pixel font with the meaning on one line below. Reason: the full words do not fit half a row; words, not colour alone, carry the state.
+- s3-home: your own row is added to WHO IS HERE; TODAY counts every mode's finished games. Reason: you are on the court too; the day is the player's, quits do not count.
+- s3-home: the board re-reads AI level and match format after its own Settings closes. Reason: found in review; the board contradicted the game it started.
+- Stage 3 verifier: the plan's Rec "nothing counts", best rally Watch / Save and Stage 1 "Beta 1 shows no rating" lines are corrected in `docs/GAME_INTERFACE_UPDATE.md`, with a "Built" block under Stage 3; code-level corrections stay in the package notes. Reason: only those proved the plan's own text wrong.
+
+## Stage 4
+
+- s4-foundation: serves are not counted in the per-shot `shots` counts. Reason: a serve emits no `actor_hit_paddle`; the serve is rally hit 1.
+- s4-foundation: the classify depth is your seat's z when a node is passed, else the ball's z at contact. Reason: `track` gets an actor id; the ball is at the paddle when the signal fires.
+- s4-foundation: the other team's half comes from `court_side`, as `Ball.record_bounce_side`. Reason: the ball's own rule for the receiver's side.
+- s4-foundation: a shot still in the air when the point ends is landed when your team won it and it was not your error; a ball that bounced in and was not returned settles landed on the second bounce. Reason: the other side faulted or could not return a good ball.
+- s4-foundation: rule files always run after apply_match and read `ctx.outcome.counted`. Reason: a rule decides, not the caller.
+- s4-foundation: `ProgressBook.view(progress, today := "")` keeps the one-argument call; `ProgressService.view()` fills the date. Reason: the book reads no clock; existing callers stay.
+- s4-foundation: daily challenges are never met by a game left early. Reason: it was not finished.
+- s4-foundation: the first-win toast shows the bonus XP, not the doubled total. Reason: it names what the bonus gave.
+- s4-foundation: medal tiers bronze 1, silver 2, gold 3. Reason: one scale with badge tiers.
+- s4-foundation: `gameplay.shot_locks` reads false for any non-bool saved value, with a one-line note under the Beta debug switch. Reason: the safe default is today's play; the other test switches have a note.
+- s4-shot-book: trial drills only where the drill's own setup produces the shot (dinks -> DINK, line volleys -> HANDS, TWOEY_DRIVE / PASSING -> DRIVE, returns -> RETURN); resets, lobs, overheads, POACH have none. Reason: a trial must be passable.
+- s4-shot-book: hidden shots have no trial and open on the first landed in a match. Reason: they are found, not trained.
+- s4-shot-book: a shot that unlocks and reaches a tier at once gets one reward (the new shot). Reason: rule 7, no toast on top of a full-screen pop-up.
+- s4-shot-book: tiers never go down; a locked shot has tier 0. Reason: a badge once shown stays.
+- s4-shot-book: shot counts follow ProgressBook's counting rule; a summary without `mode` counts. Reason: practice and lessons move nothing; a caller that only passes shots is not ignored.
+- s4-shot-book: detail lines for shots without a drill or demo say where to get them ("This shot unlocks in matches.", "Watch it in your matches."), and TRIAL has "Land 5 in the trial to open it." above it. Reason: the brief's lines were wrong for those shots; the target is known before starting.
+- s4-shot-book: tier chip edges bronze (darkened kit gold), silver (muted), gold, always with the tier word. Reason: the theme has no bronze or silver; the word carries the meaning.
+- s4-shot-book: opening a row clears its NEW mark on screen at once; the host saves it on `detail_opened`; the book forwards the detail's signals. Reason: the screen must not lie; the host connects once.
+- s4-badges: Game Center ids use the tier word (`pp_badge_regular_silver`). Reason: reads clearly in App Store Connect.
+- s4-badges: Collector counts shots unlocked "by" trial or matches. Reason: basics are open with `by` "".
+- s4-badges: `seen.badges` lists badges with a tier not yet looked at; You clears it. Reason: red marks clear when seen.
+- s4-badges: Good Partner counts distinct partner ids on won, finished, counted games (`counts.partner_wins`). Reason: wins only, and a second apply must not count twice.
+- s4-badges: `cup.best` read as word or place, plus the medal counts. Reason: robust to the cup model's form.
+- s4-badges: a multi-tier jump gives one reward per tier, only Gold big; the first date a tier was reached is kept. Reason: one reward per tier, rule 7.
+- s4-badges: Milestone's line says "rating", never the name. Reason: the name lives only in rating_brand.gd.
+- s4-cup-model: the challenge court keeps counting `_streak` the same way. Reason: no RNG consumed; switching back behaves as split always has.
+- s4-cup-model: `set_rule` takes effect when the game on court ends and clears the reign. Reason: a reign belongs to one rule's run.
+- s4-cup-model: under challenge the losers join the rack end before the next two come on together (no draw). Reason: plain King of the Court; with 6-7 players the losers always sit out a game.
+- s4-cup-model: `draw_next()` keeps the pairs under challenge; you are always team_a. Reason: a redraw would break "winners stay together".
+- s4-cup-model: your rating in the cup is the court's 3.0; seeding by mean team rating, ties keep draw order, semis 1 v 4 and 2 v 3. Reason: the same maths as the court; stable and deterministic.
+- s4-cup-model: the cup plays open play's short game; losing a semi draws the rest at once; `record_result` draws the round's other match. Reason: "no waiting"; a full bracket even if a screen never calls `play_unseen`.
+- s4-cup-model: only a started cup saves; `from_dict` refuses a saved cup whose ids are not in today's cast. Reason: a renamed guest must not load a broken cup.
+- s4-cup-model: guest Nico (speedster, Power Attacker, level 1), a placeholder. Reason: all six looks are taken; naming is the developer's call.
+- s4-ui-kit: toast layer 98, PAUSABLE, one at a time, a second call joins the queue, none when nothing is small. Reason: above the court layer, below pause; nothing redraws while paused; rule 7.
+- s4-ui-kit: the pop-up has no fade tween and names its kind in words; the second action emits then closes; `queue` takes optional per-kind actions. Reason: a pausable tween over a paused tree would leave it invisible; gold must not carry the meaning alone; a queue must offer "See shot".
+- s4-ui-kit: red dot white sans 14 pt on the deepened kit red, shrinking rather than overhanging; on a Container target it sits under a Node2D anchor. Reason: coral is too light for white text; containers must not stretch or slot it.
+- s4-ui-kit: tab bar 112 units with a band for the NEW dot, laid out by hand; tapping the selected tab still emits. Reason: the dot keeps 14 pt; exactly equal widths; the owner may scroll to top.
+- s4-locker: the colours slot is your own colour on the screens only (player card, YOU row, result card), six colours away from both team colour sets and the ball. Reason: recolouring a player needs new baked art and could hide the team colour (rule 10).
+- s4-locker: sky (UiTheme.BLUE) counts as on when nothing is saved; each Level-1 character's own paddle opens at Level 1; no "back to random" item. Reason: screen and colour() agree; a new player's look is complete; random stays the default until the first equip.
+- s4-locker: picks per slot, one EQUIP applies all. Reason: fewer taps, and the preview shows the whole look first.
+- s4-locker: locker.gd reads data/paddles.json itself and reaches Settings as `/root/Settings`. Reason: preloading paddle_skin.gd or naming the autoload does not compile in tool scripts.
+- s4-locker: NEW is a gold status word cleared when the screen shows, not a red badge. Reason: new looks are a small reward, not an action (rules 7 and 9).
+- s4-you-hub: Shot book and Locker entries sit under the rating badge. Reason: below the whole section they fall under the fold on a 667 pt phone.
+- s4-you-hub: You loads the saved raw progress for badges and the book. Reason: callers pass the view, which lacks them; `setup(view)` stays.
+- s4-you-hub: badge NEW words stay on the build that cleared them; marks clear only when You is visible. Reason: seen once when shown; a hidden tab is not seen.
+- s4-you-hub: first targets on a fresh profile are Regular, Winner, Rally Keeper, with the rest listed under. Reason: the Bronzes a new player reaches first by playing.
+- s4-you-hub: dots re-placed after each fit and on the next frame; one `shot_action(kind, key, speed)` signal. Reason: the board's sizing moved them; one signal shape.
+- s4-cup-screens: a new cup is saved as soon as it is drawn. Reason: no redraw by backing out.
+- s4-cup-screens: the tournament screen explains the cup until your first match; START CUP for no cup. Reason: in the match a cup always exists; a designed state for every owner.
+- s4-cup-screens: Back on a cup matchup returns to the tournament screen; a cup game leaves the board's YOUR GAME card off. Reason: it came from there; cup results live on the cup screen.
+- s4-cup-screens: the King reign is recorded after every game you win on top; ProgressBook keeps the maximum. Reason: a record reward only when an earlier best is beaten.
+- s4-cup-screens: rewards show one fade after the last result step; "See shot" only where the Shot book can open; toasts and pop-ups are the result's children. Reason: the last line is readable first; a button that does what Nice does misleads; leaving the result removes them.
+- s4-cup-screens: the result card frame takes the Locker colour; WON / LOST keep lime / coral. Reason: the result is still said in words and colour.
+- s4-court-board: rule switch above Rec / Rated, both outside the scroller; Split with no saved key writes nothing. Reason: the switches sit just above PLAY; today's profile stays untouched.
+- s4-court-board: your best reign is the max of the saved best and this session's. Reason: a reign won now shows before its event is saved.
+- s4-court-board: the Tournament entry is a quiet button in the scroller under TODAY. Reason: the dock keeps one main action.
+- s4-court-board: tabs only emit; looks dot on the player card when there is no tab bar. Reason: where tabs lead is the owner's call; without a Locker tab new looks are reached through You.
+- s4-trials-locks: a bad meta falls back to practise; a shot without a drill shows a line and LEAVE. Reason: the screen always works.
+- s4-trials-locks: trial DINK runs the drill's default, watch the cooperative demo; after a pass the drill goes on as practise. Reason: as the practice picker; no dead end.
+- s4-trials-locks: the reward pop-up holds the drill while it shows. Reason: a pop-up over a live ball costs a miss.
+- s4-trials-locks: in a volley drill, "MISSED VOLLEY" on your ball that bounced in the other court counts as landed. Reason: that miss was the other side's.
+- s4-trials-locks: `return_to_shot` is set in `_exit_tree`; the withheld note goes to perf.jsonl only with the switch on; private-game toasts on layer 111. Reason: one place covers every way out; the bench needs the count; the MATCH COMPLETE panel is layer 110 and runs ALWAYS.
+- s4-home-wiring: the tab bar lives on the home board only, so with `interface.court_home` off the Beta 1 menu is exactly today's. Reason: tabs are home navigation (plan corrected).
+- s4-home-wiring: You and the Locker from a tab cover the board, tab bar included; Back returns. Reason: both screens own a full-screen backdrop and docked Back.
+- s4-home-wiring: rule 8 read as "every screen within three taps of the screen with PLAY"; the first START CUP is a one-time setup tap. Reason: a trial is a match, not a menu screen; creating a cup on open would write the save without a tap (plan corrected).
+- s4-home-wiring: mode "trial" loads like singles and drops stale entry metas. Reason: game.gd forces singles; a stale meta starts the wrong flow.
+- Stage 4 verifier: the defaults bench is compared with the three stage finals because the swarm base reference is gone from disk. Reason: each final was logged IDENTICAL to swarm_base, and all three agree at 0.000 mm.
+- Stage 4 verifier: the pop-up's eyebrow reads LEVEL UP for ProgressBook's `level_up` kind and SHOT BADGE for a gold shot tier. Reason: found by s4-cup-screens; it read REWARD.
+- Stage 4 verifier: the practice drill feed fix (s4-trials-locks) stays unswitched. Reason: it only makes stalled exchange drills feed; matches never feed and the defaults bench is IDENTICAL.
+- Lead, after Stage 4: the bench reference `swarm_base` was rebuilt from `swarm/base` and is now kept outside `logs/`. Reason: `tools/bench.sh` keeps only the 12 newest runs and had deleted it; Stage 4's final run is `IDENTICAL` to the rebuilt reference.
+
+## Stage 5
+
+- s5-foundation: About is a section at the end of the Gameplay tab, not a fifth tab. Reason: the four tabs already use 606 of the 608-unit tab bar; "About" needs 123 more.
+- s5-foundation: the left-handed row sits right after "Vibrate when release is ready"; Team colours is the last Video row. Reason: with the other touch-control rows; the end keeps the existing order for older tests.
+- s5-foundation: `answer` is in the play record's field whitelist; lines carry no `v` field. Reason: heard_from's only content is the channel word; the consent record carries the version.
+- s5-foundation: `lines()` returns oldest first and the view reverses. Reason: file order for a reader of the jsonl, newest first on screen.
+- s5-foundation: `delete_all()` refuses under the bench or on the real user:// from a tool script. Reason: a tool must never delete a player's data.
+- s5-foundation: turning the record on again keeps its first `since`; DELETE does not turn the record off. Reason: `since` answers "since when do we have lines"; turning off already deletes.
+- s5-foundation: DELETE's confirm caption is CONFIRM with the count line explaining. Reason: a longer pixel caption does not fit the half-width button at 375 pt.
+- s5-foundation: `PlayerName.save` returns "" when the write did not happen; letters outside Latin are dropped. Reason: callers must not show a name that was not saved; the pixel font draws Latin only.
+- s5-foundation: LaunchInfo gained `line_for()`; the beta report's numbering and pruning were fixed. Reason: the constants are "" so the visible case needs a helper; more than ten reports in a second pruned the newest one.
+- s5-platform: the share and rating backends are chosen on every call, not cached. Reason: the Mac stand-in depends on `PlayerProfile.root` and `_writes_allowed()`, which tests change; the checks are cheap.
+- s5-platform: `share_file` refuses a missing file before the backend; a half-built plugin counts as not available. Reason: a plugin never gets a dangling path; a dead button is worse than none.
+- s5-platform: a missing founder record counts as "first_session"; rule order loss, mode, first_session, cooldown, no_backend. Reason: the player has not had a session that ended; the game's own rule is named before the device's limit.
+- s5-platform: the rating plugin's return value is ignored; the ask is saved once the call is made. Reason: Apple decides whether it shows and never says.
+- s5-platform: `store.status()` is "store_closed" while `PURCHASES_ON` is false; a store fake counts only with products, buy and restore. Reason: one reason word for buy and restore; no half store.
+- s5-accessibility: red team safe fill is vermillion `d55e00`, not orange. Reason: orange sits 0.142 from the ball's neon under deutan, vermillion 0.273.
+- s5-accessibility: safe word colours are lighter tints (`74c0f8` / `f08a50`); card accents keep sky / orange; the LED board uses the word tints. Reason: the pure pair is too dark for 14 pt words on navy; accents sit on the team's own outfit; the board is brighter than the fills today.
+- s5-accessibility: PHOTO, CANCEL and REC keep today's sizes. Reason: off must equal today and on mirrors the same layout (plan corrected: they are under 44 pt).
+- s5-accessibility: left-handed words come from a swap list, not side-neutral rewrites. Reason: off must show today's words exactly.
+- s5-accessibility: the name-tag tints and pixel_banner.gd stay. Reason: near-white words whose meaning is the word; every banner caller passes its own fill.
+- s5-boards: the game that finishes placement and provisional ratings submit to the board; a rated game left early submits too. Reason: the board must match the rating the player sees, and waiting for 20 games would leave launch boards empty.
+- s5-boards: offline and signed-out replace both cards; "not placed" shows above the boards; an empty or broken plugin cache is offline. Reason: without Game Center there is nothing to rank; an unknown board must not say "no friends yet".
+- s5-boards: Boards sit right after Rating, 5 rows each plus your row. Reason: two cards fit a 667 pt phone with one scroll.
+- s5-boards: `is_founder()` is false while END_DATE is unset; the date reads "March 1, 2027". Reason: nobody is told they are a founder before a person sets the period; launch is the US and Canada.
+- s5-share-card: Back beside SHARE only when SHARE exists; the row sits under the picture; the hint is hidden for the shot. Reason: the card without a backend stays today's; the picture stays clean.
+- s5-share-card: your saved name goes where "You" was ("Arjo & Lito"). Reason: keeps today's order, your side first.
+- s5-share-card: a share sheet that refuses shows "Could not share the picture"; headless waits one frame instead of frame_post_draw. Reason: a press never fails silently; the dummy renderer never emits it.
+- Stage 5 verifier: merged `swarm/s5-share-card` (committed, tested, its bench IDENTICAL) into integration. Reason: it was finished on its branch but not merged; without it the result-card share item was missing.
+- Stage 5 verifier: the result screen calls `RatingPrompt.consider` once, when its reveal ends (`_show_rewards`), mode "tournament" for a cup game else "open_play". Reason: the rating prompt had no caller; the result screen is only reached after open play and cup games, and its header names that caller.
+- Stage 5 verifier: `s5-first-match` and `s5-replay-view` stay unmerged and are reported NOT DONE. Reason: their work is uncommitted in their own worktrees, which the verifier must leave alone; nothing was committed to merge.
+- s5-first-match: all six looks are choosable on Name and look; the one picked (the "starter") is open from Level 1, the others still open by Level. Reason: looks only, no gameplay key; the brief's call.
+- s5-first-match: a volley is `ball.was_volley`, not `ball.bounces_since_last_hit == 0`. Reason: the ball sets both before `actor_hit_paddle`, and the bounce count is 0 at every contact then (plan corrected).
+- s5-first-match: the two-bounce step counts paddle contacts 1 and 2 of a rally (your return or third shot). Reason: the serve path records no paddle contact, so the return is contact 1; a test reads the serve code to hold this.
+- s5-first-match: a rule fault is "yours" when the point went to the other team and `ending.actor` is you or unknown. Reason: the winner alone would also show the line for a partner's fault in doubles.
+- s5-first-match: "I know the controls" goes on to Name and look and the record question; Back on the lesson offer still closes. Reason: the brief's order; Back keeps today's meaning, and the name and record are asked next launch.
+- s5-first-match: the record question gives the focus to "No thanks"; "Keep a record" is the lime button. Reason: the record is off by default.
+- s5-first-match: with the keyboard up and no room, the look tiles fold away rather than scroll; they return when it goes down. Reason: the field and CONTINUE must stay visible at both test sizes.
+- s5-first-match: score answers are the right call, the receiver-first call and one point off, the right one's place moving with the score. Reason: three different plausible answers, not always in the same spot.
+- s5-first-match: a hidden lesson (match ended, KEEP PLAYING) stops listening; contacts while the ball is out of play are ignored. Reason: review findings; a faulting hit reaches the lesson after its own point.
+- s5-first-match: `tools/stage4_home_test.gd`'s returning player also saves a name and answers the record question. Reason: `FirstLaunch.should_show()` is now true without them and the overlay would cover the board.
+- s5-replay-view: the match's best rally is a separate file `user://rallies_best/match_best.rally`, overwritten each time and cleared on `match_reset`. Reason: the saved list, RALLY_KEEP and Send report stay as they are.
+- s5-replay-view: both recorders write the best file on a worker; when the C++ recorder's best write took the finished block, `save_last_rally()` copies the best file. Reason: the match never waits for compression and the HUD's "save this rally?" still works.
+- s5-replay-view: the native race (the next rally's `finish()` before a pending worker takes the block) is accepted; the best write waits for the previous one. Reason: it needs a worker to wait over a whole rally plus the point break, the same window today's save_last_rally has.
+- s5-replay-view: the 9:16 frame is a switch inside photo mode, default off; the older photo panel rows keep their sizes. Reason: off is today's photo mode; enlarging old rows is a separate change.
+- s5-replay-view: the rating prompt keeps integration's `_consider_rating()`, called after the rewards are queued, with `info.mode` winning when the owner fills it. Reason: one caller, already tested.
+- Final verifier: the result screen's Watch / Save, the best-rally file and the rules lesson are not behind a Settings switch. Reason: none changes gameplay; Watch / Save shows only on the open play / cup result, the rules lesson only from the controls lesson's done card, and the best-rally file is written on a worker in every non-bench match (one file, overwritten; never under autoplay), which the defaults bench `s5_complete` confirms leaves play IDENTICAL.

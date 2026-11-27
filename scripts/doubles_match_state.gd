@@ -1,8 +1,12 @@
 extends RefCounted
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
 ## Pure standard side-out doubles ledger. It never moves a rig or awards contact.
 ## USA Pickleball 2026: 5.B, 5.C, 6.B.2, 21.B. First local mode is single-game 11.
 ## actor_id is unique; team_id and physical end are independent identities.
+## Rally scoring (scripts/match_format.gd RALLY_7): every rally scores for its winner; the
+## serving pair swaps courts on its own point; a receiving win scores without a swap and takes
+## the serve; one server per side-out (server_number 0, two-number call).
 
 const RIGHT := 0
 const LEFT := 1
@@ -15,6 +19,10 @@ var serving_team := 0
 var server_actor := 0
 var server_number := 2
 var target_score := 11
+var rally_scoring := false
+## Rally scoring only: per team, whether its starting server stands in the right court.
+## Side-out scoring keeps the parity rule (a team only scores while serving, so the two agree).
+var starter_right: Array = [true, true]
 var match_over := false
 var winner_team := -1
 var ends_changed := false
@@ -24,8 +32,8 @@ var active_rally: Dictionary = {}
 var last_result: Dictionary = {}
 var _last_result_open_to_correction := false
 
-func configure(roster: Array, starters: Array, opening_team: int = 0, target: int = 11, ends: Array = [1, -1]) -> bool:
-	if roster.size() != 2 or starters.size() != 2 or not opening_team in [0, 1] or not target in [11, 15, 21]: return false
+func configure(roster: Array, starters: Array, opening_team: int = 0, target: int = 11, ends: Array = [1, -1], rally: bool = false) -> bool:
+	if roster.size() != 2 or starters.size() != 2 or not opening_team in [0, 1] or not target in [7, 11, 15, 21]: return false
 	if ends.size() != 2 or not ends[0] is int or not ends[1] is int or not ends[0] in [-1, 1] or ends[1] != -ends[0]: return false
 	var unique: Dictionary = {}
 	for team in 2:
@@ -39,7 +47,9 @@ func configure(roster: Array, starters: Array, opening_team: int = 0, target: in
 	scores = [0, 0]
 	serving_team = opening_team
 	server_actor = int(starting_servers[opening_team])
-	server_number = 2
+	rally_scoring = rally
+	starter_right = [true, true]
+	server_number = 0 if rally else 2
 	target_score = target
 	match_over = false
 	winner_team = -1
@@ -65,7 +75,7 @@ func partner_of(actor_id: int) -> int:
 func logical_court(actor_id: int) -> int:
 	var team := team_for_actor(actor_id)
 	if team < 0: return -1
-	var starter_on_right: bool = int(scores[team]) % 2 == 0
+	var starter_on_right: bool = bool(starter_right[team]) if rally_scoring else int(scores[team]) % 2 == 0
 	return RIGHT if (actor_id == int(starting_servers[team])) == starter_on_right else LEFT
 
 func actor_in_court(team_id: int, court: int) -> int:
@@ -80,6 +90,7 @@ func correct_receiver() -> int:
 	return actor_in_court(1 - serving_team, logical_court(server_actor))
 
 func score_call() -> String:
+	if rally_scoring: return "%d–%d" % [scores[serving_team], scores[1 - serving_team]]
 	return "%d–%d–%d" % [scores[serving_team], scores[1 - serving_team], server_number]
 
 func service_context() -> Dictionary:
@@ -141,13 +152,16 @@ func cancel_rally() -> void:
 func snapshot() -> Dictionary:
 	return {"teams": teams.duplicate(true), "starting_servers": starting_servers.duplicate(), "scores": scores.duplicate(),
 		"court_ends": court_ends.duplicate(), "serving_team": serving_team, "server_actor": server_actor,
-		"server_number": server_number, "target_score": target_score, "match_over": match_over,
+		"server_number": server_number, "target_score": target_score, "rally_scoring": rally_scoring,
+		"starter_right": starter_right.duplicate(), "match_over": match_over,
 		"winner_team": winner_team, "ends_changed": ends_changed, "end_change_pending": end_change_pending}
 
 func _apply_winner(winning_team: int) -> Dictionary:
 	var previous_server := server_actor
 	var point := winning_team == serving_team
 	var side_out := false
+	if rally_scoring:
+		return _apply_rally_winner(winning_team, previous_server)
 	if point:
 		scores[serving_team] += 1
 		if int(scores[serving_team]) >= target_score and int(scores[serving_team]) - int(scores[1 - serving_team]) >= 2:
@@ -161,9 +175,34 @@ func _apply_winner(winning_team: int) -> Dictionary:
 		server_actor = actor_in_court(serving_team, RIGHT)
 		server_number = 1
 		side_out = true
-	var threshold := 6 if target_score == 11 else (8 if target_score == 15 else 11)
+	_check_end_change()
+	return _outcome(point, side_out, previous_server)
+
+## Rally scoring: the winner scores. Serving side wins: it keeps the serve and its pair swaps
+## courts (the server serves again from the other court). Receiving side wins: it scores
+## without swapping and takes the serve; its server is whoever stands in the court that
+## matches its new score's parity (even = right). No second server.
+func _apply_rally_winner(winning_team: int, previous_server: int) -> Dictionary:
+	scores[winning_team] += 1
+	var side_out := winning_team != serving_team
+	if side_out:
+		serving_team = winning_team
+		server_actor = actor_in_court(serving_team, RIGHT if int(scores[serving_team]) % 2 == 0 else LEFT)
+	else:
+		starter_right[winning_team] = not bool(starter_right[winning_team])
+	server_number = 0
+	if int(scores[winning_team]) >= target_score and int(scores[winning_team]) - int(scores[1 - winning_team]) >= 2:
+		match_over = true
+		winner_team = winning_team
+	_check_end_change()
+	return _outcome(true, side_out, previous_server)
+
+func _check_end_change() -> void:
+	var threshold := MatchFormat.end_change_for_target(target_score)
 	if RuntimePolicy.end_change_at > 0: threshold = RuntimePolicy.end_change_at
 	if not ends_changed and not match_over and maxi(int(scores[0]), int(scores[1])) >= threshold: end_change_pending = true
+
+func _outcome(point: bool, side_out: bool, previous_server: int) -> Dictionary:
 	return {"accepted": true, "point_scored": point, "side_out": side_out, "previous_server": previous_server,
 		"serving_team": serving_team, "server_actor": server_actor, "server_number": server_number,
 		"scores": scores.duplicate(), "score_call": score_call(), "match_over": match_over,

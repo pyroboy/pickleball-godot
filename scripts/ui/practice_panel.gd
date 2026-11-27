@@ -2,6 +2,12 @@ extends CanvasLayer
 
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 const Layout = preload("res://scripts/ui/mobile_layout.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
+const ProgressService = preload("res://scripts/progress/progress_service.gd")
+const RewardToast = preload("res://scripts/ui/reward_toast.gd")
+const RewardPopup = preload("res://scripts/ui/reward_popup.gd")
+## The toast layer sits above this panel (110) so a private game's small rewards show over MATCH COMPLETE.
+const REWARD_TOAST_LAYER := 111
 var _game: Node
 var _panel: PanelContainer
 var _margin: MarginContainer
@@ -11,6 +17,16 @@ var _picker_open: = false
 var _picker_generation: = 0
 var _shown_result: = false
 var _first_button: Button
+## Engine.get_physics_frames() of the last match_finished (-1 before): MATCH COMPLETE shows
+## ProgressService's rewards only for the outcome made on that frame (a private game's own).
+var _finish_frame: = -1
+## The rewards the last MATCH COMPLETE showed ([] when none were this game's).
+var shown_rewards: Array = []
+## The finish frame whose rewards were already shown: MATCH COMPLETE shows again after a
+## pause, a focus loss or the drills picker, and must not queue the same rewards twice.
+var _rewards_shown_for: = -1
+## How many times rewards were actually queued (tests read it).
+var reward_shows: = 0
 
 func setup(game: Node) -> void :
 	_game = game
@@ -41,7 +57,35 @@ func setup(game: Node) -> void :
 	_content.add_theme_constant_override("separation", 12)
 	scroll.add_child(_content)
 	get_viewport().size_changed.connect(_fit)
+	if game.has_signal("match_finished"): game.match_finished.connect(_on_match_finished)
 	hide()
+
+func _on_match_finished(_winner: int, _score: Array) -> void:
+	_finish_frame = Engine.get_physics_frames()
+
+## Stage 4 rule 7 after a private game: big rewards full screen (on this panel, one after
+## another), then the small ones as toasts. Only when ProgressService's last outcome is this
+## game's (made on the finish frame); a practice or skipped game recorded nothing.
+func _show_match_rewards() -> void:
+	if _finish_frame >= 0 and _rewards_shown_for == _finish_frame: return   # once per finish
+	shown_rewards = []
+	if _finish_frame < 0 or ProgressService.last_frame != _finish_frame: return
+	_rewards_shown_for = _finish_frame
+	reward_shows += 1
+	shown_rewards = (ProgressService.last_outcome.get("rewards", []) as Array).duplicate(true)
+	var split: Dictionary = RewardToast.split(shown_rewards)
+	if (split.big as Array).is_empty(): _show_reward_toasts(split.small)
+	else: RewardPopup.queue(self, split.big, {"on_done": _show_reward_toasts.bind(split.small)})
+
+func _show_reward_toasts(small: Array) -> void:
+	if not is_inside_tree() or small.is_empty(): return
+	var toast = RewardToast.show_rewards(self, small)
+	if toast != null:
+		toast.layer = REWARD_TOAST_LAYER
+		toast.process_mode = Node.PROCESS_MODE_PAUSABLE   # this panel runs ALWAYS; the toast stops while paused
+
+func _shot_trial_active() -> bool:
+	return _game != null and _game.get_node_or_null("ShotTrial") != null
 
 func _clear() -> void :
 	for child in _content.get_children():
@@ -71,7 +115,7 @@ func _button(text: String, action: Callable) -> Button:
 	return button
 
 func open_practice() -> void :
-	if _picker_open or _game._tool_state_active(): return
+	if _picker_open or _game._tool_state_active() or _shot_trial_active(): return
 	_game.mobile_controls.cancel_all()
 	_game.input_handler.cancel_charge_input()
 	var pause = get_node("/root/PauseController")
@@ -145,21 +189,23 @@ func _process(_delta: float) -> void:
 
 func _perf_process(_delta: float) -> void:
 	if _game == null or _picker_open: return
-	var show_result: bool = _game.match_over and not get_tree().paused and not _game._tool_state_active()
+	# Open play: the OpenPlay node shows the court board instead of MATCH COMPLETE.
+	var show_result: bool = _game.match_over and not get_tree().paused and not _game._tool_state_active() and _game.get("open_play_active") != true
 	if show_result and not _shown_result:
 		_clear()
 		_label("MATCH COMPLETE", 15, UiTheme.ACCENT, true)
 		var doubles: bool = _game.get("doubles_mode") == true
 		_label(("Your team wins!" if doubles else "You win!") if _game.match_winner == 0 else ("The other team wins this one" if doubles else "AI wins this one"), 30, UiTheme.INK, true)
 		_label("%d – %d" % [_game.score_left, _game.score_right], 40, UiTheme.GOLD, true)
-		var target: int = int(_game.doubles_state.target_score) if doubles and _game.get("doubles_state") != null else 11
-		_label("%s · first to %d, win by 2" % ["Doubles" if doubles else "Singles", target], 16, UiTheme.MUTED)
+		var fmt: int = int(_game.get("match_format_id")) if _game.get("match_format_id") != null else MatchFormat.CLASSIC
+		_label("%s · %s, %s" % ["Doubles" if doubles else "Singles", MatchFormat.display_name(fmt), MatchFormat.WORDS.win_by_two], 16, UiTheme.MUTED)
 		_button("Rematch", _rematch)
 		_button("Practice drills", open_practice)
 		_shown_result = true
 		show()
 		_fit()
 		_first_button.grab_focus()
+		_show_match_rewards()
 	elif not show_result:
 		_shown_result = false
 		hide()

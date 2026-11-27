@@ -46,6 +46,7 @@ const TEXTURES: = ["res://assets/pixel_cards/cards_blue.png", "res://assets/pixe
 const CARD_SHADER: = preload("res://shaders/pixel_card.gdshader")
 const SOFT_SHADER: = preload("res://shaders/pixel_card_soft.gdshader")
 const Sun = preload("res://scripts/graphics/sun_light.gd")
+const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")   # team_accent (video.team_colours)
 const GroundShadows = preload("res://scripts/fx/ground_shadows.gd")   # card_shadow next_pass + sun sync
 const LUT_PATH: = "res://assets/pixel_cards/card_tonemap_lut.json"
 
@@ -116,7 +117,7 @@ const PART_BIAS: = {"head": 0.02, "torso": 0.0, "shorts": -0.01, "upper_arm": 0.
 const BIAS_BLEND: = 0.04              # metres of side offset over which near/far bias eases
 const POP_AMOUNT: = 0.08
 const ANTICIPATION_AMOUNT: = 0.04
-const ACCENT_DISPLAY: = [Color(0.13, 0.78, 0.72), Color(0.97, 0.5, 0.06)]   # on-screen accent per team (blue -> teal, red -> orange)
+const ACCENT_DISPLAY: = [Color(0.13, 0.78, 0.72), Color(0.97, 0.5, 0.06)]   # on-screen accent per team (blue -> teal, red -> orange); played through UiTheme.team_accent
 
 # Debug toggles (off by default except cards). Env var or set_debug().
 static var show_cards: bool = true
@@ -278,7 +279,11 @@ static func attach(player) -> PixelCardRig:
 	if host == null: return null
 	var rig_name: = "PixelCards_%d" % player.get_instance_id()
 	var existing: Node = host.get_node_or_null(rig_name)
-	if existing != null: existing.queue_free()
+	if existing != null:
+		# A rebuild (open play look change): out of the tree now, so the new rig takes the
+		# exact name everything looks it up by (paddle, camera, shadows, photo history).
+		host.remove_child(existing)
+		existing.queue_free()
 	var rig: = PixelCardRig.new()
 	rig.name = rig_name
 	rig._player = player
@@ -343,13 +348,27 @@ func _ready() -> void:
 		_build_far(meta.profiles[profile_id].far, team, meta)
 	_hide_classic()
 	get_tree().node_added.connect(_on_node_added)
-	if accents_enabled and (_accents_force or _accent_rank() > 0): apply_accent(ACCENT_DISPLAY[team])
+	_accent_team = team
+	_accent_on = accents_enabled and (_accents_force or _accent_rank() > 0)
+	if _accent_on: apply_accent(UiTheme.team_accent(team))
+	# Read at setup and when the setting changes, never per frame.
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null and settings.has_signal("settings_changed"): settings.settings_changed.connect(_on_setting_changed)
+
+var _accent_team: int = 0
+var _accent_on: bool = false
+
+func _on_setting_changed(key: String, _value: Variant) -> void:
+	if key == UiTheme.TEAM_COLOURS_KEY and _accent_on: apply_accent(UiTheme.team_accent(_accent_team))
 
 ## Human: saved choice (video.player_profile). AI (or nothing saved): a profile nobody
 ## else on court has, picked with its own RNG so the bench-seeded global RNG is untouched.
 func _pick_profile(meta: Dictionary) -> String:
 	var all: Dictionary = meta.get("profiles", {})
 	if all.is_empty(): return ""
+	# Open play: the regular's own look (game.gd apply_lineup) wins. No meta on a normal match.
+	var look: = str(_player.get_meta("look_id", "")) if _player.has_meta("look_id") else ""
+	if all.has(look): return look
 	var saved: = str(Settings.get_value(PROFILE_KEY, ""))
 	if not bool(_player.get("is_ai")) and all.has(saved): return saved
 	var used: Array = [saved]

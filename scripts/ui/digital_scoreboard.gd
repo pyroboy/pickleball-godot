@@ -11,7 +11,7 @@ class_name DigitalScoreboard
 const PixelDraw = preload("res://scripts/ui/pixel_draw.gd")
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 
-const BLUE := Color("4eb8ff")
+const BLUE := Color("4eb8ff")         # today's team boxes (= UiTheme.TEAM_BOARD_TODAY)
 const RED := Color("ff6278")
 const LED := Color("ffb43a")          # amber LED
 const LED_HOT := Color("fff1c4")
@@ -32,11 +32,26 @@ var _roll := [1.0, 1.0]               # 0..1 progress of the digit roll per team
 var _flash := [0.0, 0.0]              # seconds left of the box flash per team
 var serving_team := -1
 var server_number := 0                # 1 or 2 in doubles, 0 hides the LED
+var _team_colours := [BLUE, RED]      # video.team_colours, read at setup and on change, not per draw
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST   # pixel font and pixel dots
 	set_process(false)
+	_read_team_colours()
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null and settings.has_signal("settings_changed"):
+		settings.settings_changed.connect(func(key: String, _value: Variant) -> void:
+			if key == UiTheme.TEAM_COLOURS_KEY:
+				_read_team_colours()
+				queue_redraw())
+
+func _read_team_colours() -> void:
+	_team_colours = [UiTheme.team_board_colour(0), UiTheme.team_board_colour(1)]
+
+## The colour a team box is drawn in (tests read it).
+func team_box_colour(team: int) -> Color:
+	return _team_colours[1 if team == 1 else 0]
 
 func set_scores(left: int, right: int, animate: bool = true) -> void:
 	var next := [left, right]
@@ -96,7 +111,7 @@ func _draw() -> void:
 		draw_rect(Rect2(Vector2(mid - u, roundf(y) - u), Vector2(u, u) * 2.0), LED * Color(1, 1, 1, 0.8))
 
 func _team_box(team: int, rect: Rect2, u: float) -> void:
-	var color := BLUE if team == 0 else RED
+	var color: Color = _team_colours[0 if team == 0 else 1]
 	var flash: float = _flash[team] / FLASH_SECONDS
 	var face := Color("06090d").lerp(color.darkened(0.55), 0.55 * flash)
 	PixelDraw.plate_rid(get_canvas_item(), rect, face, u, 0, false, color.darkened(0.25).lerp(color.lightened(0.4), flash))

@@ -9,7 +9,7 @@ const TAG_FONT_SIZE := 34
 const TAG_PIXEL := .004
 const TAG_HEAD_HEIGHT := 1.2    # above the body origin (head is ~0.92): a nameplate over the card
 const TAG_CLEAR_MARGIN := 16.0  # screen px the floor spot must be clear by before the tag returns
-const YOUR_RING := UiTheme.TEAM_BLUE
+const YOUR_RING := UiTheme.TEAM_BLUE   # today's ring; drawn through UiTheme.team_colour(0)
 var game
 var rows:Array=[]
 func setup(owner)->void:
@@ -21,17 +21,24 @@ func setup(owner)->void:
 		ring.inner_radius=.2 if human else .235;ring.outer_radius=.29 if human else .255;ring.rings=16;ring.ring_segments=3
 		marker.mesh=ring;marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if human: marker.scale=Vector3(1,.45,1)
-		var material:=StandardMaterial3D.new();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.albedo_color=YOUR_RING if human else Color("e8f4ff")
+		var material:=StandardMaterial3D.new();material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED;material.albedo_color=UiTheme.team_colour(0) if human else Color("e8f4ff")
 		marker.material_override=material;marker.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF;add_child(marker)
 		var label:=Label3D.new();label.billboard=BaseMaterial3D.BILLBOARD_ENABLED;label.no_depth_test=false
 		label.font_size=TAG_FONT_SIZE;label.pixel_size=TAG_PIXEL;label.outline_size=9;label.outline_modulate=Color("102538")
 		label.modulate=Color("c9e7ff") if actor.team_id==0 else Color("ffc9c2")
-		var base:String="YOU" if human else "PARTNER" if actor.team_id==0 else "OPP 1" if actor.actor_id==1 else "OPP 2"
+		var base:String=_default_tag(actor)
 		label.text=base
 		label.physics_interpolation_mode=Node.PHYSICS_INTERPOLATION_MODE_OFF;add_child(label)
 		# Both tag texts are built once: no per-frame string work.
 		rows.append({"actor":actor,"marker":marker,"label":label,"material":material,"names":[base,base+" · SERVE"],"half_w":[_half_width(label,base),_half_width(label,base+" · SERVE")],"serving":-1,"above":false})
+	var settings:Node=get_node_or_null("/root/Settings")
+	if settings!=null and settings.has_signal("settings_changed"):settings.settings_changed.connect(_on_setting_changed)
 	_update_cues()
+## Your ring follows the team colours setting (video.team_colours); the YOU tag carries the meaning.
+func _on_setting_changed(key:String,_value:Variant)->void:
+	if key!=UiTheme.TEAM_COLOURS_KEY:return
+	for row in rows:
+		if not row.actor.is_ai:row.material.albedo_color=UiTheme.team_colour(0)
 func _process(_delta:float)->void:_update_cues()
 func _update_cues()->void:
 	if game==null:return
@@ -64,6 +71,23 @@ func _update_cues()->void:
 			above=rect.size.x>0.0 and (rect.grow(margin).intersects(controls.stick_zone) or rect.grow(margin).intersects(controls.hit_zone))
 		row.above=above
 		row.label.global_position=Vector3(at.x,at.y+TAG_HEAD_HEIGHT,at.z) if above else feet
+
+static func _default_tag(actor)->String:
+	return "YOU" if not actor.is_ai else "PARTNER" if actor.team_id==0 else "OPP 1" if actor.actor_id==1 else "OPP 2"
+
+## Open play (game.gd apply_lineup): {actor_id: name}. Rebuilds the two tag strings and half
+## widths once for every actor; an actor not named (and you) keeps YOU / PARTNER / OPP 1 / OPP 2.
+func set_names(names:Dictionary)->void:
+	for row in rows:
+		var actor=row.actor
+		var base:String=_default_tag(actor)
+		if actor.is_ai and names.has(actor.get_actor_id()):
+			var named:String=str(names[actor.get_actor_id()]).strip_edges().to_upper()
+			if not named.is_empty():base=named
+		row.names=[base,base+" · SERVE"]
+		row.half_w=[_half_width(row.label,base),_half_width(row.label,base+" · SERVE")]
+		row.serving=-1   # the next update writes the label text
+		row.label.text=base
 
 ## Half the tag's width in metres (font metrics x pixel size), plus its outline.
 static func _half_width(label:Label3D,text:String)->float:

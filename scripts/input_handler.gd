@@ -252,7 +252,7 @@ func _handle_swing_charge(delta: float) -> void :
 			serve_charge_time = 0.0
 
 
-			if _game.ai_difficulty == 0 and _reaction_button and _reaction_button.has_method("is_perfect") and _reaction_button.is_perfect():
+			if _game.assist_level() == 0 and _reaction_button and _reaction_button.has_method("is_perfect") and _reaction_button.is_perfect():
 				if _reaction_button.has_method("trigger_perfect_flash"): _reaction_button.trigger_perfect_flash()
 				if RuntimePolicy.developer_tools: print("[INPUT] PERFECT timing; chosen power preserved")
 

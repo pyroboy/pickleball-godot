@@ -2,6 +2,7 @@ extends Node3D
 const WristReach = preload("res://scripts/paddle_wrist_reach.gd")
 const PaddleDimensions = preload("res://scripts/paddle_dimensions.gd")
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
 
 
 
@@ -12,6 +13,39 @@ const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
 
 
 enum GameState{WAITING, SERVING, PLAYING, POINT_SCORED}
+
+## Emitted once on each false -> true change of match_over (singles and doubles).
+signal match_finished(winner_team: int, score: Array)
+## Emitted when the human commits a rally shot (and with serve: true on a serve release).
+## Keys: touch, name, zone, hold_s, flick (Vector2), target (Vector3)[, serve].
+signal human_shot_chosen(info: Dictionary)
+## Emitted at the start of _reset_match (rematch, pause-menu Reset) with the score being thrown away.
+signal match_reset(score_before: Array)
+## Emitted once per finished point (not in practice), right after last_point_ending is set.
+signal point_finished(ending: Dictionary)
+## Emitted at your rally contact's timing read (PERFECT / GOOD / EARLY / LATE), whether or not
+## the phone controls are there to show it.
+signal human_timing_read(word: String)
+const CourtMode = preload("res://scripts/open_play/court_mode.gd")
+const MATCH_STATS_PATH := "res://scripts/progress/match_stats.gd"
+## The controls lesson runs this match (tree meta "controls_lesson", set by the menu).
+var controls_lesson_active := false
+## The Shot book's "shot_trial" tree meta {key, mode, speed} (s4-trials-locks), read once in
+## _setup_game and removed; {} for every other match.
+var shot_trial_request: Dictionary = {}
+var _match_over_seen := false
+## The format this game is played in (scripts/match_format.gd), read when a match starts.
+var match_format_id := MatchFormat.CLASSIC
+## Open play (tree meta "open_play_lineup", doubles only): the three AI seats are regulars
+## from scripts/open_play/open_play_court.gd. Lineup: {"format": int, "actors": {1: {"id",
+## "name", "look", "style"}, 2: {...partner}, 3: {...}}}. Actor 0 keeps your own look and name.
+var open_play_active := false
+var open_play_node: Node = null
+var lineup: Dictionary = {}
+var identity_cues: Node = null
+var _open_play_is_open := false      # open_play_node has is_open() (checked once)
+var _open_play_back := false         # open_play_node has handle_back() (checked once)
+var _serves_this_match := 0
 
 
 var score_left: = 0
@@ -124,6 +158,12 @@ var game_sound_tune
 
 
 var ai_difficulty: int = 0
+## Stage 3, AI skill per player (switch gameplay.ai_skill_per_player, default off = today: one
+## difficulty for every AI and for your own timing help). Cached at load and on settings_changed.
+var _ai_split := false
+var _assist_setting := 0      # gameplay.assist_level: 0 follow ai_difficulty, 1..3 = level 0..2
+## The lineup came with "rated": true (the Rated court rules are in effect: court_mode.gd).
+var rated_match := false
 var debug_visuals_visible: bool = false
 var _practice_mode: bool = false
 var ai_serve_timer: float = 0.0
@@ -194,6 +234,9 @@ func get_human_actor() -> CharacterBody3D:
 func actor_label(actor) -> String:
 	if actor == null: return "Player"
 	if not actor.is_ai: return "You"
+	if open_play_active:
+		var who: String = _lineup_name(actor.actor_id)
+		if not who.is_empty(): return who
 	var human = get_human_actor()
 	if human != null and actor.team_id == human.team_id: return "Partner"
 	return "Opponent %d" % (get_team_players(actor.team_id).find(actor) + 1)
@@ -244,6 +287,15 @@ func get_team_court_side(team: int) -> int:
 		if side >= 0 and side != actor.court_side: return -1
 		side = actor.court_side
 	return side
+
+## A locked style withheld from your stroke (gameplay.shot_locks on): the profile carries its key
+## so MatchStats' ShotTracker still counts the chance toward that shot's unlock. Nothing is
+## added when the context has none (the switch off: today's profile).
+func _note_withheld_style(profile: Dictionary, context: Dictionary) -> void:
+	var withheld: String = str(context.get("withheld_style", ""))
+	if withheld == "": return
+	profile["withheld_style"] = withheld
+	PerfMonitor.note("shot_withheld", {"style": withheld})
 
 func _is_practice() -> bool:
 	return _practice_mode or (practice_launcher != null and practice_launcher.is_active)
@@ -333,7 +385,11 @@ func _setup_game() -> void :
 	if RuntimePolicy.bench_seed >= 0:
 		seed(RuntimePolicy.bench_seed)
 		get_tree().set_meta("match_ai_seed", RuntimePolicy.bench_seed)
-	doubles_mode = bool(get_tree().get_meta("local_doubles", false)) and not bool(get_tree().get_meta("open_practice", false))
+	if get_tree().has_meta("shot_trial"):
+		var trial_meta: Variant = get_tree().get_meta("shot_trial")
+		get_tree().remove_meta("shot_trial")
+		if trial_meta is Dictionary: shot_trial_request = (trial_meta as Dictionary).duplicate(true)
+	doubles_mode = bool(get_tree().get_meta("local_doubles", false)) and not bool(get_tree().get_meta("open_practice", false)) and shot_trial_request.is_empty()
 	var court_script: Script = load("res://scripts/court.gd")
 	var net_script: Script = load("res://scripts/net.gd")
 	var ball_script: Script = load("res://scripts/ball.gd")
@@ -372,12 +428,21 @@ func _setup_game() -> void :
 			actor.setup(team, bounds, color, Vector3(-1.5 if team == 0 else 1.5, 1.0, 7.05 if team == 0 else -3.0), true, identity[0], team, team)
 			actor.name = "PlayerActor%d" % identity[0]
 			register_player(actor)
+		if get_tree().has_meta("open_play_lineup"):
+			var meta_lineup: Variant = get_tree().get_meta("open_play_lineup")
+			get_tree().remove_meta("open_play_lineup")
+			if _valid_lineup(meta_lineup):
+				open_play_active = true
+				lineup = (meta_lineup as Dictionary).duplicate(true)
+		match_format_id = _read_match_format()
 		doubles_controller = preload("res://scripts/match_doubles_controller.gd").new()
-		var doubles_setup_ok: bool = doubles_controller.setup(self)
+		var doubles_setup_ok: bool = doubles_controller.setup(self, [], MatchFormat.target(match_format_id), match_format_id)
 		assert(doubles_setup_ok, "Doubles roster/service configuration failed")
 		team_coordination = preload("res://scripts/team_coordination_bridge.gd").new()
 		var coordination_setup_ok: bool = team_coordination.setup(self)
 		assert(coordination_setup_ok, "Doubles coordination configuration failed")
+	else:
+		match_format_id = _read_match_format()
 	match_ai_seed = int(get_tree().get_meta("match_ai_seed")) if get_tree().has_meta("match_ai_seed") else randi()
 	for actor in get_players():
 		if actor.is_ai:
@@ -446,6 +511,12 @@ func _setup_game() -> void :
 	stamina_tips.game = self
 	add_child(stamina_tips)
 
+	# Rec / Rated court rules before any setting is read: a match without a valid open play
+	# lineup never keeps a Rated court's overrides; a rated lineup applies them.
+	rated_match = open_play_active and bool(lineup.get("rated", false))
+	if rated_match: CourtMode.apply(true)
+	else: CourtMode.clear()
+	if hud != null and hud.has_method("set_rated_tag"): hud.set_rated_tag(rated_match)
 	_wire_settings()
 
 
@@ -457,6 +528,10 @@ func _setup_game() -> void :
 		var identities = preload("res://scripts/ui/doubles_identity_cues.gd").new()
 		add_child(identities)
 		identities.setup(self)
+		identity_cues = identities
+		if open_play_active:
+			apply_lineup(lineup)
+			_start_open_play_node()
 
 
 	input_handler = _InputHandler.new()
@@ -499,6 +574,7 @@ func _setup_game() -> void :
 
 
 	call_deferred("_set_debug_visuals_visible_deferred", false)
+	var entry_practice: bool = bool(get_tree().get_meta("open_practice", false))   # the drill opens deferred below
 	if get_tree().has_meta("open_practice"):
 		var requested_practice: bool = bool(get_tree().get_meta("open_practice", false))
 		get_tree().remove_meta("open_practice")
@@ -507,10 +583,33 @@ func _setup_game() -> void :
 			if not pause.defer_entry_practice(self, practice_panel):
 				practice_panel.call_deferred("open_practice")
 
+	if not shot_trial_request.is_empty():   # Shot book > Trial / Practise / Watch: the drill, no picker
+		var trial = preload("res://scripts/progress/shot_trial.gd").new()
+		trial.name = "ShotTrial"
+		add_child(trial)
+		trial.setup(self, shot_trial_request)
+
 	if get_tree().has_meta("open_pose_studio"):   # main menu > Pose Studio (title_screen.gd)
 		get_tree().remove_meta("open_pose_studio")
 		pose_studio_from_title = true
 		call_deferred("open_pose_studio_phone")
+
+	if get_tree().has_meta("controls_lesson"):   # main menu > Controls lesson
+		var requested_lesson: bool = bool(get_tree().get_meta("controls_lesson", false))
+		get_tree().remove_meta("controls_lesson")
+		if requested_lesson and not entry_practice and not _is_practice() and shot_trial_request.is_empty():
+			controls_lesson_active = true
+			var lesson = preload("res://scripts/ui/controls_lesson.gd").new()
+			lesson.name = "ControlsLesson"
+			add_child(lesson)
+			lesson.setup(self)
+
+	if not RuntimePolicy.autoplay:   # the bench never writes the play log
+		var play_log = preload("res://scripts/play_log_recorder.gd").new()
+		play_log.name = "PlayLog"
+		add_child(play_log)
+		play_log.setup(self)
+		if not pose_studio_from_title: _start_match_stats()
 
 func _setup_subsystems() -> void :
 
@@ -600,6 +699,8 @@ func _wire_settings() -> void :
 	_apply_setting("video.fov", s.call("get_value", "video.fov", 60.0))
 	for style_key in preload("res://scripts/ai_playing_styles.gd").SETTINGS.values():
 		_apply_setting(style_key, s.call("get_value", style_key))
+	_ai_split = bool(s.call("get_value", "gameplay.ai_skill_per_player", false))
+	_assist_setting = int(s.call("get_value", "gameplay.assist_level", 0))
 	_apply_setting("gameplay.difficulty", s.call("get_value", "gameplay.difficulty", 0))
 	_apply_setting("gameplay.reaction_delay", s.call("get_value", "gameplay.reaction_delay", 0.0))
 	if RuntimePolicy.autoplay: _note_bench_settings(s)
@@ -624,12 +725,19 @@ func _note_bench_settings(s: Node) -> void:
 		var pp = get_player_by_actor_id(int(actor_id))
 		if pp != null: pp.stamina.pinned = float(pins[actor_id]); pp.stamina._pin()
 	note["stamina_pins"] = pins
+	if _ai_split:   # the per-actor levels (pins gameplay.ai_level_N), only with the split on
+		var levels: Array = []
+		for actor_id in [0, 1, 2, 3]:
+			var pa = get_player_by_actor_id(actor_id)
+			levels.append(ai_level_for(pa) if pa != null else -1)
+		note["ai_levels"] = levels
 	PerfMonitor.note("bench_settings", note)
 
 func _apply_setting(key: String, value: Variant) -> void :
 	var styles = preload("res://scripts/ai_playing_styles.gd")
 	for actor_id in styles.SETTINGS:
 		if key == styles.SETTINGS[actor_id]:
+			if open_play_active: return   # the regulars keep their own styles
 			var actor = get_player_by_actor_id(actor_id)
 			if actor != null and actor.is_ai: actor.ai_brain.set_playing_style(int(value))
 			return
@@ -645,10 +753,17 @@ func _apply_setting(key: String, value: Variant) -> void :
 				ai_difficulty = d
 				if scoreboard_ui != null:
 					scoreboard_ui.update_difficulty(ai_difficulty)
-			for actor in get_players():
-				if actor.is_ai and actor.ai_brain != null: actor.ai_brain.ai_difficulty = ai_difficulty
-			for actor in get_players():
-				actor.stamina.penalty_scale = float(preload("res://scripts/gameplay_tuning.gd").STAMINA_PENALTY_SCALE[ai_difficulty])
+			_apply_ai_levels()
+		"gameplay.ai_skill_per_player":
+			var on: bool = bool(value)
+			if on != _ai_split:
+				_ai_split = on
+				_apply_ai_levels()
+		"gameplay.assist_level":
+			var a: int = int(value)
+			if a != _assist_setting:
+				_assist_setting = a
+				_apply_ai_levels()
 		"gameplay.reaction_delay":
 			for actor in get_players():
 				if actor.is_ai and actor.ai_brain != null: actor.ai_brain.extra_reaction_delay = clampf(float(value), 0.0, 0.5)
@@ -659,6 +774,60 @@ func _apply_setting(key: String, value: Variant) -> void :
 
 
 
+
+## Every AI brain's level and every player's stamina penalty. Switch off: today's two loops
+## exactly (all brains and penalties from ai_difficulty). Switch on: an AI plays its seat's
+## level (open play: the lineup's "level"; elsewhere the bench pin gameplay.ai_level_N; else
+## ai_difficulty) and its stamina follows that level; a human's stamina follows assist_level().
+func _apply_ai_levels() -> void:
+	var stamina_scale: Array = preload("res://scripts/gameplay_tuning.gd").STAMINA_PENALTY_SCALE
+	if not _ai_split:
+		for actor in get_players():
+			if actor.is_ai and actor.ai_brain != null: actor.ai_brain.ai_difficulty = ai_difficulty
+		for actor in get_players():
+			actor.stamina.penalty_scale = float(stamina_scale[ai_difficulty])
+		return
+	for actor in get_players():
+		if actor.is_ai and actor.ai_brain != null: actor.ai_brain.ai_difficulty = _seat_level(actor.get_actor_id())
+	for actor in get_players():
+		actor.stamina.penalty_scale = float(stamina_scale[clampi(ai_level_for(actor) if actor.is_ai else assist_level(), 0, 2)])
+
+## The level a seat's AI plays with the split on (see _apply_ai_levels).
+func _seat_level(actor_id: int) -> int:
+	if open_play_active:
+		var entry: Variant = _lineup_actor(lineup, actor_id)
+		if entry is Dictionary and (entry as Dictionary).has("level"): return clampi(int(entry.level), 0, 2)
+		return ai_difficulty
+	var pin: Variant = RuntimePolicy.setting_override("gameplay.ai_level_%d" % actor_id)
+	if typeof(pin) == TYPE_INT: return clampi(int(pin), 0, 2)
+	return ai_difficulty
+
+## The AI skill split is on (gameplay.ai_skill_per_player, cached).
+func ai_skill_split() -> bool:
+	return _ai_split
+
+## The level an AI actor plays at: ai_difficulty with the split off (today); with it on, the
+## AI's own brain level. Non-AI actors get ai_difficulty (their help is assist_level()).
+func ai_level_for(actor) -> int:
+	if not _ai_split or actor == null or not actor.is_ai or actor.ai_brain == null: return ai_difficulty
+	return clampi(int(actor.ai_brain.ai_difficulty), 0, 2)
+
+## Your own timing help (0 wide = Easy, 1 normal, 2 tight): ai_difficulty with the split off
+## (today); with it on, gameplay.assist_level - 1, or ai_difficulty when that is 0 (follow).
+func assist_level() -> int:
+	if not _ai_split or _assist_setting <= 0: return ai_difficulty
+	return clampi(_assist_setting - 1, 0, 2)
+
+## s3-result's match statistics node, when that file exists (written in a later wave).
+func _start_match_stats() -> void:
+	if get_node_or_null("MatchStats") != null or not ResourceLoader.exists(MATCH_STATS_PATH): return
+	var script: Variant = load(MATCH_STATS_PATH)
+	if not script is GDScript: return
+	var node: Variant = (script as GDScript).new()
+	if not node is Node: return
+	node.name = "MatchStats"
+	add_child(node)
+	if node.has_method("setup"): node.setup(self)
 
 func _setup_camera_rig() -> void :
 	camera_rig = CameraRigScript.new()
@@ -897,8 +1066,12 @@ func _on_player_swing_release(charge_ratio: float) -> void :
 	if aim_focus: aim_focus.end_hold()
 	game_trajectory.clear()
 	if game_state == GameState.WAITING:
+		var serve_hold_s: float = serve_charge_time
+		var serve_was_charging: bool = game_serve.is_charging()
 		game_serve.release(charge_ratio)
 		serve_charge_time = 0.0
+		if serve_was_charging and not game_serve.is_charging(): human_shot_chosen.emit({"serve": true, "touch": false, "name": "SERVE", "zone": "", "hold_s": serve_hold_s,
+			"flick": _last_flick_dir(), "target": aim_controller.target if aim_controller != null and "target" in aim_controller else Vector3.ZERO})
 	elif game_state == GameState.PLAYING:
 		_perform_player_swing(charge_ratio)
 	_deactivate_reaction_button()
@@ -911,6 +1084,7 @@ func _perform_serve(charge_ratio: float) -> void :
 	game_serve.perform_serve(charge_ratio)
 
 func _on_serve_launched(_team: int) -> void :
+	_serves_this_match += 1
 	_set_game_state(GameState.PLAYING)
 
 
@@ -945,6 +1119,10 @@ func _update_charge_ui(charge_ratio: float, pose_already_presented: bool = false
 			scoreboard_ui.set_state_text(preparation_status if hud._portrait else "%s · %s: %d%%\nRelease SPACE to queue" % [preparation_status, charge_label, roundi(charge_ratio * 100)])
 		else:
 			scoreboard_ui.set_state_text("Move into paddle reach" if hud._portrait else "Move into reach of the incoming ball\n%s: %d%%" % [charge_label, roundi(charge_ratio * 100)])
+
+func _last_flick_dir() -> Vector2:
+	if mobile_controls == null or not "last_flick" in mobile_controls: return Vector2.ZERO
+	return Vector2(mobile_controls.last_flick.get("dir", Vector2.ZERO))
 
 func _perform_player_swing(charge_ratio: float) -> void :
 	if _point_transition_blocks_attempt(): return
@@ -1007,13 +1185,18 @@ func _perform_player_swing(charge_ratio: float) -> void :
 			mobile_controls.show_shot_feedback(shown, Vector2(fl.get("dir", Vector2.ZERO)) if choice.touch else Vector2.ZERO, choice.touch)
 		PerfMonitor.note("human_input", {"touch": choice.touch, "name": choice.name, "zone": choice.zone, "charge": snappedf(charge_ratio, 0.01),
 			"hold_s": snappedf(hold_seconds, 0.01), "flick": [snappedf(Vector2(mobile_controls.last_flick.get("dir", Vector2.ZERO)).x, 0.01), snappedf(Vector2(mobile_controls.last_flick.get("dir", Vector2.ZERO)).y, 0.01)] if mobile_controls != null and "last_flick" in mobile_controls else [], "h": snappedf(contact_height, 0.01), "target": [snappedf(choice.target.x, 0.01), snappedf(choice.target.z, 0.01)]})
+		human_shot_chosen.emit({"touch": bool(choice.touch), "name": str(choice.name), "zone": choice.zone, "hold_s": hold_seconds,
+			"flick": _last_flick_dir(), "target": choice.target})
 	var swing_ok: bool = human != null and human.request_swing(charge_ratio)
-	if swing_ok and mobile_controls != null and mobile_controls.has_method("show_timing_word"):
+	if swing_ok:
 		# Your release against the ring cue, shown at once (the same read the mishit score uses).
+		# A pure read: computing it without the phone controls changes nothing.
 		var tune = preload("res://scripts/gameplay_tuning.gd")
 		var read: Dictionary = preload("res://scripts/shot_execution_error.gd").timing_read(human.release_error, 99.0 if rally_hold.touch else tune.TIMING_GOOD_EARLY,
-			float(tune.TIMING_GOOD_LATE[clampi(ai_difficulty, 0, 2)]), tune.TIMING_OPENING_SCALE if not ball.both_bounces_complete else 1.0)
-		if tune.MISHIT_ON: mobile_controls.show_timing_word(str(read.word))
+			float(tune.TIMING_GOOD_LATE[clampi(assist_level(), 0, 2)]), tune.TIMING_OPENING_SCALE if not ball.both_bounces_complete else 1.0)
+		if tune.MISHIT_ON:
+			if mobile_controls != null and mobile_controls.has_method("show_timing_word"): mobile_controls.show_timing_word(str(read.word))
+			human_timing_read.emit(str(read.word))
 	if not restore_choice.is_empty():
 		selected_shot_intent = restore_choice[0]; selected_spin_mode = restore_choice[1]
 	if not swing_ok:
@@ -1028,7 +1211,7 @@ func _perform_player_swing(charge_ratio: float) -> void :
 		scoreboard_ui.set_state_text("Swing queued · %s" % prepared.display_name)
 
 func commit_execution_settings(actor) -> void:
-	var difficulty: int = clampi(int(Settings.get_value("gameplay.difficulty", 0)), 0, 2)
+	var difficulty: int = clampi(int(Settings.get_value("gameplay.difficulty", 0)), 0, 2) if not _ai_split else ai_level_for(actor)
 	_execution_commits[actor.get_actor_id()] = {"flight_id": ball.flight_id,
 		"perfect": int(Settings.get_value("gameplay.execution_accuracy", 1)) == 0,
 		"skill_scale": [1.25, 1.0, 0.75][difficulty] if actor.is_ai else 1.0,
@@ -1051,7 +1234,7 @@ func apply_contact_execution(actor, launch: Dictionary, charge: float, timing_er
 			# The AI's release error: one draw per ball, wider when the ball is hard to time.
 			var hard: float = float(quality.carry(actor, ball, point_ending.seconds_since_contact()).carry)
 			var rolls: Vector2 = _miss_rolls(actor)
-			var late: float = float(sq.AI_TIMING_SIGMA[clampi(ai_difficulty, 0, 2)]) * (1.0 + hard) * -log(maxf(1.0 - rolls.x, 0.0001))
+			var late: float = float(sq.AI_TIMING_SIGMA[clampi(ai_level_for(actor), 0, 2)]) * (1.0 + hard) * -log(maxf(1.0 - rolls.x, 0.0001))
 			read = model.timing_read(-late, sq.AI_TIMING_GOOD, sq.AI_TIMING_GOOD, widen)
 			if rolls.y >= 0.6 and str(read.word) == "LATE": read.word = "EARLY"; read.dir = 1.0
 			context["timing_error_seconds"] = -late
@@ -1060,7 +1243,7 @@ func apply_contact_execution(actor, launch: Dictionary, charge: float, timing_er
 			# A touch shot (tap or flick) may be released as early as you like: the swing waits for
 			# the ball, so only a late tap is a mishit. Dinks must be easy to produce.
 			var soft_shot: bool = str(launch.get("tactic", launch.get("shot_type", ""))) in sq.DINK_TACTICS
-			read = model.timing_read(release, 99.0 if soft_shot else sq.TIMING_GOOD_EARLY, float(sq.TIMING_GOOD_LATE[clampi(ai_difficulty, 0, 2)]), widen)
+			read = model.timing_read(release, 99.0 if soft_shot else sq.TIMING_GOOD_EARLY, float(sq.TIMING_GOOD_LATE[clampi(assist_level(), 0, 2)]), widen)
 			context["timing_error_seconds"] = release if is_finite(release) else 0.0
 		context["timing"] = read.part
 		context["timing_dir"] = read.dir
@@ -1124,7 +1307,7 @@ func apply_contact_execution(actor, launch: Dictionary, charge: float, timing_er
 	# Dink fit: a soft shot to the kitchen crosses the net by the hitter's margin (dink_solver.gd).
 	var soft_fit: bool = false
 	if tuning.DINK_FIT_ON and not serve and not peripheral and str(launch.get("tactic", launch.get("shot_type", ""))) in tuning.DINK_TACTICS:
-		var margin: float = float(tuning.DINK_MARGIN_AI[clampi(ai_difficulty, 0, 2)])
+		var margin: float = float(tuning.DINK_MARGIN_AI[clampi(ai_level_for(actor), 0, 2)])
 		if not actor.is_ai: margin = tuning.DINK_MARGIN_PERFECT if timing_word == "PERFECT" else (tuning.DINK_MARGIN_GOOD if timing_word in ["GOOD", ""] else tuning.DINK_MARGIN_OFF)
 		var fitted: Vector3 = preload("res://scripts/dink_solver.gd").fit(ball.global_position, intended_velocity, intended_omega, margin)
 		soft_fit = not fitted.is_equal_approx(intended_velocity)
@@ -1205,7 +1388,7 @@ var _loose_rngs: Dictionary = {}
 var _loose_rolls: Dictionary = {}
 func _ai_loose_roll(actor) -> float:
 	if not actor.is_ai: return 0.0
-	var spread: float = float(preload("res://scripts/gameplay_tuning.gd").AI_LOOSE_SPREAD[clampi(ai_difficulty, 0, 2)])
+	var spread: float = float(preload("res://scripts/gameplay_tuning.gd").AI_LOOSE_SPREAD[clampi(ai_level_for(actor), 0, 2)])
 	if preload("res://scripts/gameplay_tuning.gd").DINK_FIT_ON and preload("res://scripts/gameplay_tuning.gd").MISHIT_ON: spread = 0.0   # floats come from timing and footing
 	if spread <= 0.0: return 0.0
 	var id: int = actor.get_actor_id()
@@ -1359,6 +1542,7 @@ func _apply_player_contact_hit(charge_ratio: float, _contact_posture: int, spin_
 	launch["profile"] = launch.profile.duplicate(true)
 	launch.profile["motion_profile"] = str(human.motion_context.get("profile", "LEGACY"))
 	launch.profile["style"] = str(human.motion_context.get("style", ""))
+	_note_withheld_style(launch.profile, human.motion_context)
 	_pending_shot_type = str(launch.profile.get("shot_type", _pending_shot_type))
 	ball.set_meta("aim_target", launch.target)
 	ball.suppress_paddle_collision(player_left.paddle_node)
@@ -1440,6 +1624,7 @@ func settle_human_contact_intent(actor, intent: Dictionary, certificate: Diction
 	launch["profile"] = launch.profile.duplicate(true)
 	launch.profile["motion_profile"] = str(intent.motion_context.get("profile", "LEGACY"))
 	launch.profile["style"] = str(intent.motion_context.get("style", ""))
+	_note_withheld_style(launch.profile, intent.motion_context)
 	_pending_shot_type = str(launch.profile.get("shot_type", _pending_shot_type))
 	ball.set_meta("aim_target", launch.target)
 	ball.suppress_paddle_collision(actor.paddle_node)
@@ -1517,6 +1702,7 @@ func _on_rally_ended(winner: int, reason: String, detail: String) -> void :
 	ending["human_touched"] = point_ending.human_team_touched
 	PerfMonitor.note("point_ending", ending)
 	last_point_ending = ending
+	point_finished.emit(ending)
 	point_ending.reset()
 	var tuning = preload("res://scripts/gameplay_tuning.gd")
 	if tuning.LONG_RALLY_REFILL_ON and int(ending.shots) >= tuning.LONG_RALLY:
@@ -1563,6 +1749,7 @@ func _on_point_scored(winning_team: int) -> void :
 		return
 	if game_state == GameState.POINT_SCORED or match_over or winning_team not in [0, 1]:
 		return
+	_match_over_seen = false
 	var side_out: bool = winning_team != serving_team
 	if doubles_mode:
 		var outcome: Dictionary = doubles_controller.settle_rally(winning_team)
@@ -1575,6 +1762,7 @@ func _on_point_scored(winning_team: int) -> void :
 			return
 		_settle_retry_team = -1
 		side_out = bool(outcome.side_out)
+		_note_match_over()   # doubles: match_over was copied from doubles_match_state
 	var presentations: Array = between_point_controller.capture_presentations()
 	_point_reset_generation += 1
 	_set_game_state(GameState.POINT_SCORED)
@@ -1583,37 +1771,50 @@ func _on_point_scored(winning_team: int) -> void :
 	ai_serve_timer = 0.0
 	_last_volley_player = -1
 
+	var rally_point: bool = MatchFormat.rally_scoring(match_format_id)   # a side-out here also scores
 	if doubles_mode:
 		scoreboard_ui.update_score(score_left, score_right)
 		scoreboard_ui.set_state_text(_format_serve_call())
-	elif winning_team == serving_team:
-		if winning_team == 0:
-			score_left += 1
-		else:
-			score_right += 1
-		scoreboard_ui.update_score(score_left, score_right)
-		scoreboard_ui.set_state_text("Point! %d - %d" % [score_left, score_right])
 	else:
-		serving_team = winning_team
-		scoreboard_ui.set_state_text("Sideout · %s serves" % hud.team_name(winning_team))
+		var singles: Dictionary = MatchFormat.apply_singles_point({"scores": [score_left, score_right], "serving_team": serving_team}, winning_team, match_format_id)
+		score_left = int(singles.scores[0])
+		score_right = int(singles.scores[1])
+		serving_team = int(singles.serving_team)
+		side_out = bool(singles.side_out)
+		if singles.point_scored:
+			scoreboard_ui.update_score(score_left, score_right)
+		if singles.point_scored and side_out:
+			scoreboard_ui.set_state_text(MatchFormat.WORDS.singles_point_serve % [score_left, score_right, hud.team_name(winning_team)])
+		elif singles.point_scored:
+			scoreboard_ui.set_state_text("Point! %d - %d" % [score_left, score_right])
+		else:
+			scoreboard_ui.set_state_text("Sideout · %s serves" % hud.team_name(winning_team))
 
-	if maxi(score_left, score_right) >= 11 and absi(score_left - score_right) >= 2:
+	# Doubles: the ledger decided (its format's target); singles: the format's target, win by 2.
+	if (match_over if doubles_mode else MatchFormat.is_over(score_left, score_right, match_format_id)):
 		ball.freeze = true
 		ball.linear_velocity = Vector3.ZERO
 		ball.angular_velocity = Vector3.ZERO
 		match_over = true
 		match_winner = 0 if score_left > score_right else 1
+		_note_match_over()
 		var low_m: Array = []
 		for p in get_players(): low_m.append([p.get_actor_id(), snappedf(float(p.stamina.seconds_low), 0.1)])
-		PerfMonitor.note("match_summary", {"score": [score_left, score_right], "winner": match_winner, "difficulty": ai_difficulty, "seconds_low": low_m})
+		PerfMonitor.note("match_summary", {"score": [score_left, score_right], "winner": match_winner, "difficulty": ai_difficulty, "seconds_low": low_m, "format": MatchFormat.log_key(match_format_id)})
 		_clear_finished_match_controls(presentations)
 		scoreboard_ui.show_rally_result(winning_team, side_out, true)
 		if court_audio: court_audio.play_point_cue(winning_team, side_out, true)
 		scoreboard_ui.set_state_text("%s · %d - %d\nChoose Rematch to play again" % ["%s win%s!" % [hud.team_name(match_winner), "" if hud.team_name(match_winner) in ["You", "Opponents"] else "s"], score_left, score_right])
 		return
 	scoreboard_ui.show_rally_result(winning_team, side_out)
-	if court_audio: court_audio.play_point_cue(winning_team, side_out, false)
+	if court_audio: court_audio.play_point_cue(winning_team, side_out and not rally_point, false)
 	if not _try_fast_point_transition(): between_point_controller.begin(presentations)
+
+## Emits match_finished once per false -> true change of match_over.
+func _note_match_over() -> void:
+	if not match_over or _match_over_seen: return
+	_match_over_seen = true
+	match_finished.emit(match_winner, [score_left, score_right])
 
 func _clear_finished_match_controls(presentations: Array) -> void :
 
@@ -1677,6 +1878,103 @@ func request_fast_point_reset(expected_generation: int) -> bool:
 func request_rematch() -> void :
 	if not match_over or _is_practice(): return
 	_reset_match()
+
+# ------------------------------------------------------------------ open play hooks
+const OPEN_PLAY_MATCH_PATH := "res://scripts/open_play/open_play_match.gd"
+const LINEUP_SEATS := [1, 2, 3]   # 2 is your partner; 1 and 3 the opponents; 0 stays you
+
+## The format for the game about to start: the open play lineup's, else the setting.
+func _read_match_format() -> int:
+	if open_play_active and lineup.has("format"): return MatchFormat.valid(lineup.format)
+	return MatchFormat.current()
+
+static func _lineup_actor(l: Dictionary, actor_id: int) -> Variant:
+	var actors: Variant = l.get("actors", null)
+	if not actors is Dictionary: return null
+	if (actors as Dictionary).has(actor_id): return actors[actor_id]
+	return (actors as Dictionary).get(str(actor_id), null)
+
+static func _valid_lineup(l: Variant) -> bool:
+	if not l is Dictionary: return false
+	if (l as Dictionary).has("format") and not (l.format is int and int(l.format) in [MatchFormat.CLASSIC, MatchFormat.SIDEOUT_7, MatchFormat.RALLY_7]): return false
+	var looks: Dictionary = PixelCardRig._load_meta().get("profiles", {})
+	var styles = preload("res://scripts/ai_playing_styles.gd")
+	for actor_id in LINEUP_SEATS:
+		var entry: Variant = _lineup_actor(l, actor_id)
+		if not entry is Dictionary: return false
+		if not entry.get("name", null) is String or str(entry.name).strip_edges().is_empty(): return false
+		if not looks.has(str(entry.get("look", ""))): return false
+		if not entry.get("style", null) is int or styles.valid_id(entry.style) != int(entry.style): return false
+		if (entry as Dictionary).has("level") and not (entry.level is int and int(entry.level) >= 0 and int(entry.level) <= 2): return false
+	if (l as Dictionary).has("rated") and not l.rated is bool: return false
+	return true
+
+func _lineup_name(actor_id: int) -> String:
+	var entry: Variant = _lineup_actor(lineup, actor_id)
+	return str(entry.get("name", "")) if entry is Dictionary else ""
+
+## Puts a lineup on court: styles, looks (cards and paddle rebuilt only when the look
+## changes) and name tags for actors 1-3; its format is kept for the next reset. Doubles only.
+func apply_lineup(l: Dictionary) -> bool:
+	if not doubles_mode or not _valid_lineup(l): return false
+	for actor_id in LINEUP_SEATS:
+		var actor = get_player_by_actor_id(actor_id)
+		if actor == null or actor.ai_brain == null: return false
+	# Rec / Rated court rules first, so every setting read below sees them.
+	rated_match = bool(l.get("rated", false))
+	CourtMode.apply(rated_match)
+	lineup = l.duplicate(true)
+	open_play_active = true
+	_apply_ai_levels()   # split on: the lineup's levels; off: every brain back to ai_difficulty (today's values)
+	if hud != null and hud.has_method("set_rated_tag"): hud.set_rated_tag(rated_match)
+	var names: Dictionary = {}
+	for actor_id in LINEUP_SEATS:
+		var entry: Dictionary = _lineup_actor(lineup, actor_id)
+		var actor = get_player_by_actor_id(actor_id)
+		actor.ai_brain.set_playing_style(int(entry.style))
+		actor.set_meta("look_id", str(entry.look))
+		_refresh_look(actor)
+		names[actor_id] = str(entry.name)
+	if identity_cues != null and identity_cues.has_method("set_names"): identity_cues.set_names(names)
+	return true
+
+## Visual only. Before the first build (PixelCardRig.attach runs deferred from player.gd)
+## the look_id meta is enough; afterwards the cards and the paddle are rebuilt in place.
+func _refresh_look(actor) -> void:
+	var host: Node = actor.get_parent()
+	var rig: Node = host.get_node_or_null("PixelCards_%d" % actor.get_instance_id()) if host != null else null
+	if rig == null or str(rig.get_meta("sprite_profile", "")) == str(actor.get_meta("look_id", "")): return
+	PixelCardRig.attach(actor)
+	preload("res://scripts/graphics/paddle_skin.gd").refresh(actor)
+
+## Open play: the next game with a new lineup, without a scene change. Only when the match
+## is over or before its first serve. Timed (PerfMonitor "open_play.lineup_swap").
+func start_next_game(l: Dictionary) -> bool:
+	if not doubles_mode or _is_practice(): return false
+	if not match_over and _serves_this_match > 0: return false
+	var began := Time.get_ticks_usec()
+	if not apply_lineup(l): return false
+	if practice_panel != null:
+		practice_panel._shown_result = false
+		practice_panel.hide()
+	_reset_match()
+	var usec := Time.get_ticks_usec() - began
+	PerfMonitor.record("open_play.lineup_swap", usec)
+	PerfMonitor.note("lineup_swap", {"usec": usec})
+	return true
+
+func _start_open_play_node() -> void:
+	if open_play_node != null or not ResourceLoader.exists(OPEN_PLAY_MATCH_PATH): return
+	var script: Variant = load(OPEN_PLAY_MATCH_PATH)
+	if not script is GDScript: return
+	var node: Variant = (script as GDScript).new()
+	if not node is Node: return
+	node.name = "OpenPlay"
+	open_play_node = node
+	_open_play_is_open = node.has_method("is_open")
+	_open_play_back = node.has_method("handle_back")
+	add_child(node)
+	if node.has_method("setup"): node.setup(self)
 
 func _reset_ball(preserve_positions: bool = false, quick_generation: int = -1) -> void :
 	if _fast_point_transition != null: _fast_point_transition.observe_reset_request(quick_generation)
@@ -1766,9 +2064,12 @@ func _reset_ball(preserve_positions: bool = false, quick_generation: int = -1) -
 		scoreboard_ui.set_state_text("%s..." % serve_call)
 
 func _reset_match() -> void :
+	match_reset.emit([score_left, score_right])
 	for actor in get_players(): actor.stamina.reset_match()
+	match_format_id = _read_match_format()   # a new format applies from the next game, never mid-game
+	_serves_this_match = 0
 	if doubles_mode:
-		doubles_controller.restart()
+		doubles_controller.restart(match_format_id)
 		for actor in get_players(): actor.configure_identity(actor.actor_id, actor.team_id, 0 if doubles_state.court_ends[actor.team_id] == 1 else 1)
 	match_over = false
 	match_winner = -1
@@ -1947,7 +2248,7 @@ var _editor_previous_camera_mode: int = 0
 
 
 func compute_shot_velocity(ball_pos: Vector3, charge_ratio: float, player_num: int, shot_type: String) -> Vector3:
-	return shot_physics.compute_shot_velocity(ball_pos, charge_ratio, player_num, shot_type, ai_difficulty)
+	return shot_physics.compute_shot_velocity(ball_pos, charge_ratio, player_num, shot_type, ai_level_for(player_right) if player_num != 0 else ai_difficulty)
 
 func solve_ai_launch(ball_pos: Vector3, charge: float, posture: int, paddle_pos: Vector3,
 		paddle_velocity: Vector3, transfer: float, actor = null) -> Dictionary:
@@ -2004,6 +2305,7 @@ func _on_drop_test_complete() -> void :
 	pass
 
 func _exit_tree() -> void :
+	CourtMode.clear()   # a Rated court's overrides never outlive its match
 
 
 
@@ -2026,9 +2328,12 @@ var _tool_ball_was_frozen: bool = false
 ## editor under it) stays open but hidden. The editor then no longer counts as an open tool.
 var pose_test_active := false
 func _tool_state_active() -> bool:
-	return (is_instance_valid(mobile_pose_editor) and not pose_test_active) or (game_sound_tune != null and game_sound_tune.sound_tune_panel != null and game_sound_tune.sound_tune_panel.visible)
+	return (is_instance_valid(mobile_pose_editor) and not pose_test_active) or (game_sound_tune != null and game_sound_tune.sound_tune_panel != null and game_sound_tune.sound_tune_panel.visible) \
+		or (_open_play_is_open and is_instance_valid(open_play_node) and open_play_node.is_open())
 
 func close_active_tool() -> bool:
+	if _open_play_back and is_instance_valid(open_play_node) and open_play_node.handle_back():
+		return true
 	if movement_actions != null and movement_actions.is_open():
 		movement_actions.close_picker()
 		return true
@@ -2056,7 +2361,7 @@ func _toggle_sound_panel() -> void :
 		_resume_tool_gameplay()
 		scoreboard_ui.show_all_hud()
 		scoreboard_ui.set_debug_visuals_active(debug_visuals_visible)
-		if ai_difficulty == 0:
+		if assist_level() == 0:
 			reaction_button.enter_idle()
 
 func _suspend_tool_gameplay() -> void :

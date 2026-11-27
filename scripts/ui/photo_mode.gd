@@ -8,6 +8,12 @@ extends CanvasLayer
 ## (the game logo as a watermark in the corner, on by default) and DONE (back to the pause menu).
 ## Play aids are hidden for the picture: name labels and rings on the court, the ball's height
 ## line.
+## Stage 5 replay view (docs/GAME_INTERFACE_UPDATE.md): with a saved rally loaded, CLEAN PLAY
+## plays it from its first tick with the panel already hidden and holds on its last tick (a tap
+## brings the panel back), so a screen recording has no panel at either end. 9:16 (off by
+## default) puts black bars round a 9:16 picture centred in the safe area, so a recording crops
+## to 1080x1920 cleanly. SHARE hands the loaded rally's file to the share sheet (hidden when
+## there is none). open_rally() is the result screen's WATCH. `closed` fires on DONE.
 ## Nothing ticks: only the camera moves, and the player cards are redrawn for the new view.
 ## The pause menu's low-power loop stays on (settings.gd set_pause_idle), so the screen is
 ## redrawn only when the view or a slider changes; this node only shortens that loop's sleep
@@ -21,8 +27,12 @@ extends CanvasLayer
 ## At start the map is checked (bytes intact, real distances in it); if this device cannot
 ## supply it, the blur falls back to floor / arena distances with a capsule per player.
 
+signal closed
+
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
+const ShareSheet = preload("res://scripts/platform/share_sheet.gd")
 const PixelDraw = preload("res://scripts/ui/pixel_draw.gd")
+const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const PixelCardRigScript = preload("res://scripts/graphics/pixel_card_rig.gd")
 const FocusShader = preload("res://shaders/photo_focus.gdshader")
 const DepthShader = preload("res://shaders/photo_depth.gdshader")
@@ -56,6 +66,20 @@ const LOOP_STILL_USEC := 16000      # ... and once it is still (settings.gd PAUS
 const LOGO_PATHS := ["res://assets/branding/title-logo.png", "res://assets/branding/arjostyle-pickleball.png"]
 const LOGO_WIDTH := 0.26            # watermark width, share of the screen's short side
 const LOGO_ALPHA := 0.92
+## Words of the Stage 5 replay view controls (the older panel keeps its own captions in place).
+const WORDS := {
+	"clean_play": "CLEAN PLAY",
+	"frame_off": "9:16 OFF",
+	"frame_on": "9:16 ON",
+	"share": "SHARE",
+	"shared": "SHARED",
+	"not_shared": "NOT SHARED",
+	"share_rally": "A rally from Pixel Pickleball",
+}
+const TAKE_BUTTON_HEIGHT := 88.0    # viewport units: 46 pt on a 375 pt phone (720 units wide); the older rows stay 54-60
+const TAKE_FONT := 22
+const FRAME_ASPECT := 9.0 / 16.0
+const SHARE_MIME := "application/octet-stream"
 
 var _camera: Camera3D
 var _menu: CanvasLayer
@@ -127,6 +151,8 @@ func begin(menu: CanvasLayer) -> bool:
 	if _history != null: _history.begin()
 	_rewind_row.visible = false
 	_play_button.visible = false
+	_clean_button.visible = false
+	_share_button.visible = false
 	_add_dof()
 	_add_depth_view()
 	_focus_slider.set_value_no_signal(_subject_distance())
@@ -186,6 +212,19 @@ func _ready() -> void:
 	replay_bar.add_child(_button("RALLIES", _toggle_rally_list, Vector2(260, 54), 22))
 	_play_button = _button("PLAY", _toggle_play, Vector2(260, 54), 22)
 	replay_bar.add_child(_play_button)
+	# Stage 5 replay view: a clean take, the 9:16 frame, sharing the loaded rally.
+	_take_bar = HBoxContainer.new()
+	_take_bar.add_theme_constant_override("separation", 14)
+	_take_bar.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(_take_bar)
+	_clean_button = _button(WORDS.clean_play, _clean_play, Vector2(0, TAKE_BUTTON_HEIGHT), TAKE_FONT)
+	_frame_button = _button(WORDS.frame_off, _toggle_frame, Vector2(0, TAKE_BUTTON_HEIGHT), TAKE_FONT)
+	_share_button = _button(WORDS.share, _share_rally, Vector2(0, TAKE_BUTTON_HEIGHT), TAKE_FONT)
+	for b in [_clean_button, _frame_button, _share_button]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_take_bar.add_child(b)
+	_clean_button.visible = false
+	_share_button.visible = false
 	_rally_scroll = ScrollContainer.new()
 	_rally_scroll.custom_minimum_size = Vector2(0, 260)
 	_rally_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -224,11 +263,23 @@ func _ready() -> void:
 	_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_logo.modulate.a = LOGO_ALPHA
 	root.add_child(_logo)
+	# The 9:16 frame's black bars: under the panel, over the picture.
+	for side in 4:
+		var black := ColorRect.new()
+		black.color = Color.BLACK
+		black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		black.visible = false
+		root.add_child(black)
+		root.move_child(black, side)
+		_bars.append(black)
 	_focus_slider.value_changed.connect(func(_v: float) -> void: _update_lens())
 	_aperture_slider.value_changed.connect(func(_v: float) -> void: _update_lens())
 	_fov_slider.value_changed.connect(func(_v: float) -> void: _apply_fov())
 	_zoom_slider.value_changed.connect(func(_v: float) -> void: _apply_fov())
 	get_viewport().size_changed.connect(_place)
+	# The preset row wraps only once it has a width, so the panel grows after its first layout:
+	# place it again then, or its bottom row (HIDE / LOGO / DONE) starts below the screen.
+	_panel.minimum_size_changed.connect(_place, CONNECT_DEFERRED)
 	_place()
 
 func _button(text: String, callback: Callable, size: Vector2, font_size: int) -> Button:
@@ -294,10 +345,11 @@ func _row(label: Label, slider: HSlider) -> HBoxContainer:
 
 func _place() -> void:
 	var size: Vector2 = get_viewport().get_visible_rect().size
-	var window_h: float = maxf(float(DisplayServer.window_get_size().y), 1.0)
-	var safe := DisplayServer.get_display_safe_area()
-	var bottom_inset: float = maxf(0.0, window_h - float(safe.end.y)) * size.y / window_h
-	var top_inset: float = maxf(0.0, float(safe.position.y)) * size.y / window_h
+	# The phone's safe area in viewport units (mobile_layout.gd: the whole view off the phone,
+	# where the display's safe area is the desktop's or, headless, empty).
+	var safe: Rect2 = Layout.safe_rect(get_viewport())
+	var bottom_inset: float = maxf(0.0, size.y - safe.end.y)
+	var top_inset: float = maxf(0.0, safe.position.y)
 	var width: float = minf(size.x - 32.0, 900.0)
 	_panel.custom_minimum_size = Vector2(width, 0)
 	_panel.reset_size()
@@ -309,8 +361,17 @@ func _place() -> void:
 		_logo.size = Vector2(logo_w, logo_w * _logo.texture.get_height() / maxf(_logo.texture.get_width(), 1.0))
 		# Above the panel while it is up, in the corner once it is hidden.
 		var floor_y: float = _panel.position.y - 12.0 if _panel.visible else size.y - 24.0 - bottom_inset
-		_logo.position = Vector2(size.x - _logo.size.x - 24.0, floor_y - _logo.size.y)
+		var right: float = size.x - 24.0
+		if _frame_on:
+			# Inside the 9:16 picture, so the crop keeps it.
+			var pic: Rect2 = picture_rect()
+			logo_w = minf(logo_w, pic.size.x * LOGO_WIDTH * 1.4)
+			_logo.size = Vector2(logo_w, logo_w * _logo.texture.get_height() / maxf(_logo.texture.get_width(), 1.0))
+			right = pic.end.x - 16.0
+			if not _panel.visible: floor_y = pic.end.y - 16.0
+		_logo.position = Vector2(right - _logo.size.x, floor_y - _logo.size.y)
 		_logo.visible = _logo_on
+	_place_bars()
 	if is_instance_valid(_depth_view):
 		_depth_view.size = _depth_size()
 		_dirty = true
@@ -665,8 +726,12 @@ func _pick_rally(path: String) -> void:
 	_playing = false
 	_play_button.text = "PLAY"
 	var loaded: bool = path != ""
+	_loaded_path = path
 	_rewind_row.visible = loaded
 	_play_button.visible = loaded
+	_clean_button.visible = loaded
+	_share_button.text = WORDS.share
+	_share_button.visible = loaded and ShareSheet.available()
 	if loaded:
 		_rewind_slider.max_value = maxi(_history.count() - 1, 0)
 		_rewind_slider.set_value_no_signal(_rewind_slider.max_value)   # a rally opens at its start
@@ -728,6 +793,76 @@ func _process(delta: float) -> void:
 			_still_taps = TAPS_STILL_BUSY
 			if _blur_material != null: _blur_material.set_shader_parameter("taps", _still_taps)
 
+# ---- Stage 5 replay view ----
+
+var _take_bar: HBoxContainer
+var _clean_button: Button
+var _frame_button: Button
+var _share_button: Button
+var _bars: Array = []               # top, bottom, left, right
+var _frame_on := false
+var _loaded_path := ""
+
+## The visible picture: the whole view, or with 9:16 on the largest 9:16 rect centred in the
+## safe area (whole viewport units).
+func picture_rect() -> Rect2:
+	var view: Rect2 = get_viewport().get_visible_rect()
+	if not _frame_on: return view
+	return frame_rect(Layout.safe_rect(get_viewport()))
+
+## The largest 9:16 rect centred in `safe`, snapped to whole units inside it.
+static func frame_rect(safe: Rect2) -> Rect2:
+	var w: float = minf(safe.size.x, safe.size.y * FRAME_ASPECT)
+	var h: float = w / FRAME_ASPECT
+	if h > safe.size.y:
+		h = safe.size.y
+		w = h * FRAME_ASPECT
+	var at: Vector2 = safe.position + (safe.size - Vector2(w, h)) * 0.5
+	var x0: float = ceilf(at.x); var y0: float = ceilf(at.y)
+	return Rect2(x0, y0, floorf(at.x + w) - x0, floorf(at.y + h) - y0)
+
+func _place_bars() -> void:
+	if _bars.size() != 4: return
+	var view: Rect2 = get_viewport().get_visible_rect()
+	var pic: Rect2 = picture_rect()
+	var rects := [Rect2(view.position.x, view.position.y, view.size.x, pic.position.y - view.position.y),
+		Rect2(view.position.x, pic.end.y, view.size.x, view.end.y - pic.end.y),
+		Rect2(view.position.x, pic.position.y, pic.position.x - view.position.x, pic.size.y),
+		Rect2(pic.end.x, pic.position.y, view.end.x - pic.end.x, pic.size.y)]
+	for i in 4:
+		var bar: ColorRect = _bars[i]
+		var r: Rect2 = rects[i]
+		bar.position = r.position
+		bar.size = r.size.max(Vector2.ZERO)
+		bar.visible = _frame_on and r.size.x >= 0.5 and r.size.y >= 0.5
+
+func _toggle_frame() -> void:
+	_frame_on = not _frame_on
+	_frame_button.text = WORDS.frame_on if _frame_on else WORDS.frame_off
+	_place()
+
+## The loaded rally from its first tick, the panel hidden at once; it holds on its last tick.
+func _clean_play() -> void:
+	if _history == null or not _history.viewing_saved: return
+	_rewind_slider.set_value_no_signal(_rewind_slider.max_value)
+	_on_rewind(_rewind_slider.value)
+	_playing = true
+	_play_clock = 0.0
+	_play_button.text = "STOP"
+	_hide_panel()
+
+## The result screen's WATCH: load `path` and (clean) play it as a clean take.
+func open_rally(path: String, clean: bool = true) -> bool:
+	_pick_rally(path)
+	if _history == null or not _history.viewing_saved or _loaded_path != path: return false
+	if clean: _clean_play()
+	return true
+
+func _share_rally() -> void:
+	if _loaded_path == "": return
+	var ok: bool = ShareSheet.share_file(ProjectSettings.globalize_path(_loaded_path), SHARE_MIME, WORDS.share_rally)
+	_share_button.text = WORDS.shared if ok else WORDS.not_shared
+
 func _hide_panel() -> void:
 	_panel.visible = false
 	_hint.visible = false
@@ -762,6 +897,7 @@ func finish() -> void:
 	_hidden.clear()
 	_camera = null
 	if is_instance_valid(_menu) and _menu.has_method("photo_mode_closed"): _menu.photo_mode_closed()
+	closed.emit()
 	queue_free()
 
 func _exit_tree() -> void:

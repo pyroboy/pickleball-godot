@@ -1,14 +1,18 @@
 extends RefCounted
 ## Service/score adapter. Physical contact and pending momentum stay authoritative.
 const Ledger = preload("res://scripts/doubles_match_state.gd")
+const MatchFormat = preload("res://scripts/match_format.gd")
 var game
 var state = Ledger.new()
 var _active_token := -1
 var last_outcome: Dictionary = {}
 var score_call_facts: Dictionary = {}
 var _score_call_context: Dictionary = {}
+## The match format this game is played in (scripts/match_format.gd).
+var format_id := MatchFormat.CLASSIC
 
-func setup(owner, starters: Array = [], target: int = 11) -> bool:
+## target < 0: the format's target. format_id < 0: MatchFormat.current() (the setting).
+func setup(owner, starters: Array = [], target: int = -1, format := -1) -> bool:
 	if owner == null or not owner.has_method("get_players"): return false
 	var roster: Array = [[], []]
 	for actor in owner.get_players():
@@ -21,7 +25,10 @@ func setup(owner, starters: Array = [], target: int = 11) -> bool:
 		var side: int = owner.get_team_court_side(team)
 		if side not in [0, 1]: return false
 		ends.append(1 if side == 0 else -1)
-	if not state.configure(roster, selected, 0, target, ends): return false
+	var fmt: int = MatchFormat.current() if format < 0 else MatchFormat.valid(format)
+	if target < 0: target = MatchFormat.target(fmt)
+	if not state.configure(roster, selected, 0, target, ends, MatchFormat.rally_scoring(fmt)): return false
+	format_id = fmt
 	game = owner
 	game.doubles_state = state
 	game.doubles_mode = true
@@ -103,10 +110,13 @@ func service_target() -> Vector3:
 	var local_right := server_logical_court() == Ledger.RIGHT
 	return Vector3((-1.5 if local_right else 1.5) * side_sign, 0.0, -4.6 * side_sign)
 
-func restart() -> bool:
+## A new game. format_id < 0 re-reads the setting; the format applies from here, never mid-game.
+func restart(format := -1) -> bool:
 	if game == null: return false
-	var configured: bool = state.configure(state.teams, state.starting_servers, 0, state.target_score, [1,-1])
+	var fmt: int = MatchFormat.current() if format < 0 else MatchFormat.valid(format)
+	var configured: bool = state.configure(state.teams, state.starting_servers, 0, MatchFormat.target(fmt), [1,-1], MatchFormat.rally_scoring(fmt))
 	if configured:
+		format_id = fmt
 		_active_token = -1
 		last_outcome = {}
 		score_call_facts = {}

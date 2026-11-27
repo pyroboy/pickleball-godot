@@ -1,5 +1,6 @@
 extends Node
 class_name ScoreboardUI
+const MatchFormat = preload("res://scripts/match_format.gd")
 
 
 
@@ -75,13 +76,15 @@ func show_rally_result(winner: int, side_out: bool, complete: bool = false) -> v
 	# under it says what changed. The score pill already shows the score.
 	var owner: String = _hud.team_name(winner)
 	var other: String = _hud.team_name(1 - winner) if winner in [0, 1] else ""
-	var color: Color = UiTheme.TEAM_BLUE if winner == 0 else UiTheme.TEAM_RED
+	var color: Color = UiTheme.team_colour(0 if winner == 0 else 1)
 	var plural: bool = owner not in ["You", "Opponents"]   # "Your team serves", "Opponents serve"
 	var pvp: bool = _game.get("pvp_mode") == true
 	var headline: String = ("POINT %s!" % owner.to_upper()) if pvp else ("YOUR POINT!" if winner == 0 else "THEIR POINT")
 	var detail := ""
 	if side_out:
-		headline = "SIDE OUT"
+		# Rally scoring: winning while receiving scores too, so it reads as a point.
+		if not MatchFormat.rally_scoring(int(_game.get("match_format_id")) if _game.get("match_format_id") != null else MatchFormat.CLASSIC):
+			headline = "SIDE OUT"
 		detail = "%s serve%s now" % [owner, "s" if plural else ""]
 	if _game.get("doubles_mode") == true and not complete:
 		var outcome: Dictionary = _game.doubles_controller.last_outcome
