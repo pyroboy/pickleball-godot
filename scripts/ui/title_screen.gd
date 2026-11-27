@@ -11,6 +11,13 @@ extends Control
 ## the court board is the home: it opens once the first-launch overlay (if any) has closed, and
 ## every time the title opens (so Leave court returns to it); its Back reads "Menu" and shows
 ## this menu. Off (default): exactly the Beta 1 menu.
+## Stage 4 (s4-home-wiring): the tab bar Play · You · Locker lives on the home board, so it shows
+## only with court home on; You and the Locker open over the board (`_overlay`, the board kept in
+## `_home_board`) and Back returns to it. Off: no tab bar; You opens from the player card and the
+## Shot book and the Locker open from You. The Shot book's Watch / Trial / Practise load the match
+## through the existing flow (mode "trial", tree meta "shot_trial"); leaving a trial sets
+## "return_to_shot" and this title reopens that shot's detail. The board's Tournament entry opens
+## the Court 1 Cup over the board; its PLAY shows the cup matchup and loads like open play.
 
 ## Every word the title shows, in one place.
 const WORDS := {
@@ -66,6 +73,12 @@ const CourtBoard = preload("res://scripts/ui/court_board.gd")
 const MatchupCard = preload("res://scripts/ui/matchup_card.gd")
 const TopBar = preload("res://scripts/ui/top_bar.gd")
 const YouScreen = preload("res://scripts/ui/you_screen.gd")
+const LockerScreen = preload("res://scripts/ui/locker_screen.gd")
+const TournamentScreen = preload("res://scripts/ui/tournament_screen.gd")
+const Tournament = preload("res://scripts/open_play/tournament.gd")
+const Locker = preload("res://scripts/progress/locker.gd")
+## The profile key where the cup lives between screens (open_play_match.gd CUP_KEY).
+const CUP_KEY := "cup_active"
 const COURT_HOME_KEY := "interface.court_home"
 const OPEN_PLAY_LEVELS := ["Easy", "Medium", "Hard"]
 const NEON := Color("d2ee2c")          # Pixel Pickleball neon yellow-green (the ball)
@@ -116,6 +129,8 @@ var _motion: = 0.0
 var _redraw_clock: = 0.0
 var _buttons: Array[Button] = []
 var _portrait_fit_pending: = false
+var _home_board: Control             # the court board while You, the Locker or the cup sits over it
+var _cup_entry := false              # the matchup on screen is a cup match (Back -> the cup)
 
 func _ready() -> void :
  get_tree().paused = false
@@ -124,6 +139,7 @@ func _ready() -> void :
  # (the match sets 60 again in mobile_controls.gd setup; pause drops to 5).
  if OS.has_feature("mobile"): Engine.max_fps = 30
  PlayerProfile.start_session()
+ Locker.apply_to_settings()          # the equipped looks into Settings (writes nothing when none)
  theme = UiTheme.create()
  UiTheme.crisp(self)
  # 3D backdrop: the neon ball in the lower-right corner, tilt-shifted (menu_ball_scene)
@@ -184,7 +200,7 @@ func _ready() -> void :
  # Top bar (Stage 3): the player card only; Settings is already a menu row.
  _top_bar = TopBar.new()
  _top_bar.name = "TopBar"
- _top_bar.setup(TopBar.view_now(), {"show_settings": false})
+ _top_bar.setup(TopBar.view_now(), {"show_settings": false, "looks_dot": not _court_home()})
  _top_bar.you_pressed.connect(_open_you)
  _top_bar.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
  _content.add_child(_top_bar)
@@ -512,6 +528,8 @@ func _begin_load(mode: String) -> void:
  elif get_tree().has_meta("open_practice"): get_tree().remove_meta("open_practice")
  if mode == "lesson": get_tree().set_meta("controls_lesson", true)
  elif get_tree().has_meta("controls_lesson"): get_tree().remove_meta("controls_lesson")
+ # "trial": the caller set "shot_trial"; every other mode drops a stale one.
+ if mode != "trial" and get_tree().has_meta("shot_trial"): get_tree().remove_meta("shot_trial")
  get_tree().set_meta("local_doubles", mode == "doubles")
  _loading = true
  _finishing = false
@@ -617,6 +635,8 @@ func _fail(message: String) -> void :
  if get_tree().has_meta("open_pose_studio"): get_tree().remove_meta("open_pose_studio")
  if get_tree().has_meta("controls_lesson"): get_tree().remove_meta("controls_lesson")
  if get_tree().has_meta("open_play_lineup"): get_tree().remove_meta("open_play_lineup")
+ if get_tree().has_meta("shot_trial"): get_tree().remove_meta("shot_trial")
+ _cup_entry = false
  if _open_play_loading:
   _open_play_loading = false
   _open_play_entering = false
@@ -675,8 +695,9 @@ func _court_home() -> bool:
 
 ## Court home on: the board over the menu (nothing else open, nothing loading).
 func _open_home() -> void:
- if not is_inside_tree() or _loading or is_instance_valid(_overlay) or not _court_home(): return
- _show_court_board()
+ if not is_inside_tree() or _loading or is_instance_valid(_overlay): return
+ if _court_home(): _show_court_board()
+ _reopen_shot()
 
 ## The player card: You in `_overlay` (Back returns to the menu).
 func _open_you() -> void:
@@ -684,6 +705,7 @@ func _open_you() -> void:
  var you: Control = YouScreen.new()
  you.name = "You"
  you.setup(TopBar.view_now())
+ you.shot_action.connect(_start_shot)
  you.set_meta("on_close", _you_closed)
  _overlay = you
  add_child(you)
@@ -691,6 +713,132 @@ func _open_you() -> void:
 func _you_closed() -> void:
  _overlay = null
  if is_instance_valid(_play): _play.grab_focus()
+
+# ------------------------------------------------------------------ Stage 4 (s4-home-wiring)
+
+## The board's tab bar: You or the Locker over the board (Back returns to the board).
+func _on_tab(id: String) -> void:
+ if _loading or not _board_on_top(): return
+ if id == "you":
+  _open_over_board(_board_you())
+ elif id == "locker":
+  var locker: Control = LockerScreen.new()
+  locker.name = "Locker"
+  locker.setup()
+  _open_over_board(locker)
+
+func _board_on_top() -> bool:
+ return is_instance_valid(_overlay) and _overlay.name == "CourtBoard" and not _overlay.has_open_screen()
+
+## You for the home board: no Locker entry while the board has the Locker tab.
+func _board_you() -> Control:
+ var you: Control = YouScreen.new()
+ you.name = "You"
+ var tabs: bool = bool((_overlay.get("options") as Dictionary).get("tab_bar", false))
+ you.setup(TopBar.view_now(), {"locker_entry": not tabs})
+ you.shot_action.connect(_start_shot)
+ return you
+
+## A screen over the open board: it becomes `_overlay` (Back / PauseController reach it), the board waits.
+func _open_over_board(screen: Control) -> void:
+ _home_board = _overlay as Control
+ _overlay = screen
+ if not screen.has_signal("back_requested"): screen.set_meta("on_close", _over_board_closed)
+ add_child(screen)
+
+## Back from You, the Locker or the cup: the board again, its dots and lines refreshed.
+func _over_board_closed() -> void:
+ var board: Control = _home_board
+ _home_board = null
+ _overlay = board if is_instance_valid(board) else null
+ if is_instance_valid(board):
+  # the board's own "sub screen closed" step: refresh (lines, tab dots) and focus on PLAY
+  if board.has_method("_sub_closed"): board._sub_closed()
+  else: board.refresh()
+ elif is_instance_valid(_play): _play.grab_focus()
+
+## Shot book Watch / Trial / Practise: tree meta "shot_trial" and the match loads (mode "trial").
+func _start_shot(kind: String, key: String, speed: float) -> void:
+ if _loading or key.is_empty(): return
+ _close_overlay()
+ if get_tree().has_meta("open_play_lineup"): get_tree().remove_meta("open_play_lineup")
+ get_tree().set_meta("shot_trial", {"key": key, "mode": kind, "speed": speed})
+ _begin_load("trial")
+
+## Back from a trial (tree meta "return_to_shot"): You -> Shot book -> that shot's detail
+## (over the board when court home is on).
+func _reopen_shot() -> void:
+ if not get_tree().has_meta("return_to_shot"): return
+ var key := str(get_tree().get_meta("return_to_shot"))
+ get_tree().remove_meta("return_to_shot")
+ if key.is_empty() or _loading: return
+ var you: Control
+ if _board_on_top():
+  you = _board_you()
+  _open_over_board(you)
+ elif not is_instance_valid(_overlay):
+  _open_you()
+  you = _overlay as Control
+ if not is_instance_valid(you) or you.name != "You": return
+ you.open_shot_book()
+ var book: Control = you.get("sub")
+ if is_instance_valid(book) and book.has_method("open_detail"): book.open_detail(key)
+
+## The board's Tournament entry: the saved cup (or none: START CUP) over the board.
+func _open_tournament() -> void:
+ if _loading or not _board_on_top(): return
+ var screen: Control = TournamentScreen.new()
+ screen.name = "Tournament"
+ screen.setup(Tournament.from_dict(PlayerProfile.get_value(CUP_KEY, {})), _cup_options(_overlay))
+ screen.play_pressed.connect(_on_cup_play)
+ screen.new_cup_pressed.connect(_on_new_cup)
+ screen.back_requested.connect(_close_tournament)
+ _open_over_board(screen)
+
+## Format and the board's Rec / Rated choice, for the cup screen and a new cup.
+func _cup_options(board: Node) -> Dictionary:
+ var rated: bool = is_instance_valid(board) and board.has_method("is_rated") and bool(board.is_rated())
+ return {"format": _open_play_format(), "rated": rated}
+
+func _close_tournament() -> void:
+ if not is_instance_valid(_overlay) or _overlay.name != "Tournament": return
+ var screen: Node = _overlay
+ remove_child(screen)
+ screen.queue_free()
+ _over_board_closed()
+
+## NEW CUP / START CUP: a fresh cup with the board's Rec / Rated choice, saved at once.
+func _on_new_cup() -> void:
+ if _loading or not is_instance_valid(_overlay) or _overlay.name != "Tournament": return
+ var opts := _cup_options(_home_board)
+ var cup: RefCounted = Tournament.new(-1, bool(opts.rated), int(opts.format))
+ if not cup.start():
+  push_warning("title: the cup could not start")
+  return
+ PlayerProfile.set_value(CUP_KEY, cup.to_dict())
+ _overlay.setup(cup, opts)
+
+## PLAY SEMIFINAL / PLAY FINAL: the cup matchup while the court loads (the open play entry).
+func _on_cup_play() -> void:
+ if _loading: return
+ var cup: RefCounted = Tournament.from_dict(PlayerProfile.get_value(CUP_KEY, {}))
+ if cup == null or cup.next_match().is_empty(): return
+ cup.play_unseen()
+ var lineup: Dictionary = cup.lineup_for()
+ if lineup.is_empty(): return
+ PlayerProfile.set_value(CUP_KEY, cup.to_dict())
+ _close_overlay()
+ var matchup: Control = MatchupCard.new()
+ matchup.name = "Matchup"
+ matchup.setup(MatchupCard.info_for_cup(cup, cup.next_match(), int(cup.current_format()), false))
+ matchup.ready_pressed.connect(_open_play_enter)
+ matchup.back_requested.connect(_matchup_back)
+ _overlay = matchup
+ add_child(matchup)
+ get_tree().set_meta("open_play_lineup", lineup)
+ _open_play_loading = true
+ _cup_entry = true
+ _begin_load("doubles")
 
 # ------------------------------------------------------------------ open play (Stage 2)
 
@@ -712,9 +860,13 @@ func _show_court_board() -> void:
  board.name = "CourtBoard"
  var opts := {"level": _open_play_level(), "format": _open_play_format()}
  if _court_home(): opts["leave_caption"] = WORDS.home_back
+ opts["tab_bar"] = _court_home()     # the tabs are home navigation: only on the home board
  board.setup(court, opts)
  board.play_pressed.connect(_open_play_go)
  board.back_requested.connect(_close_open_play)
+ board.tab_pressed.connect(_on_tab)
+ board.shot_action.connect(_start_shot)
+ board.tournament_pressed.connect(_open_tournament)
  _overlay = board
  add_child(board)
 
@@ -739,6 +891,7 @@ func _open_play_go() -> void:
  _overlay = matchup
  add_child(matchup)
  get_tree().set_meta("open_play_lineup", court.lineup_for(four, fmt))
+ _cup_entry = false
  _open_play_loading = true
  _begin_load("doubles")
 
@@ -759,8 +912,10 @@ func _matchup_back() -> void:
   var unused: Resource = ResourceLoader.load_threaded_get(GAME_PATH)
   unused = null
   _game_load_pending = false
+ var cup_back := _cup_entry
  _fail("")
  _show_court_board()
+ if cup_back: _open_tournament()
 
 func _close_open_play() -> void:
  if get_tree().has_meta("open_play_lineup"): get_tree().remove_meta("open_play_lineup")
@@ -768,7 +923,9 @@ func _close_open_play() -> void:
  if is_instance_valid(_open_play): _open_play.grab_focus()
 
 func _close_overlay() -> void:
- if is_instance_valid(_overlay):
-  remove_child(_overlay)
-  _overlay.queue_free()
+ for node in [_overlay, _home_board]:
+  if is_instance_valid(node):
+   if node.get_parent() == self: remove_child(node)
+   node.queue_free()
  _overlay = null
+ _home_board = null

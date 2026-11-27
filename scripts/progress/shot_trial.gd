@@ -126,7 +126,10 @@ func _begin_when_ready() -> void:
 	var pause = get_node_or_null("/root/PauseController")
 	var gate: Node = pause.entry_gate() if pause != null and pause.has_method("entry_gate") else null
 	if is_instance_valid(gate) and gate.has_signal("completed"):
-		gate.completed.connect(func(_report) -> void: _begin(), CONNECT_ONE_SHOT)
+		# The gate releases from the physics frame's start (before the match ticks): start the drill
+		# on the next idle frame, as the direct entry does, or its first feed breaks the contact
+		# authority's ordered interval and the match holds (s4-home-wiring found it).
+		gate.completed.connect(func(_report) -> void: get_tree().process_frame.connect(_begin, CONNECT_ONE_SHOT), CONNECT_ONE_SHOT)
 		return
 	_begin()
 
