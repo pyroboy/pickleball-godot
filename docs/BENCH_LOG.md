@@ -2866,3 +2866,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: Pass. 0 script errors loading the match after merging s5-foundation, s5-platform, s5-accessibility and s5-boards; points 1 / serves 2 / rally 4.2 s, the same as s4w3_load. Stop: one deterministic seed answers a compile check.
+
+## 2026-11-27 09:25 · s5share_off · bench
+- Objective: s5-share-card: all-AI play identical with the share button added to the result card (match-load compile check of result_card.gd)
+- Seeds: 1 × 60 s · wall 13 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. 0 script errors (match-load compile check of the changed result_card.gd, preloaded by open_play_match.gd). pose_diff against the swarm reference (scratchpad ref/bench_swarm_base.pose.jsonl, seed 1, 60 s, Easy): IDENTICAL within 1.00 mm; points 3 (ball_in_net 2, body_hit 1) / serves 4 / rally 7.0 s as the base. The card is a screen after the match; nothing gameplay reads changed. Systems as the base (serve.physics 11.13, player.physics 0.86 ms/frame); the card records no proc.* note. Serial run under the team lock. Stop: one deterministic seed answers it.
