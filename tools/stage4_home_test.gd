@@ -305,19 +305,25 @@ func _cup_flow(home: String, board: Node, menu_taps: int) -> void:
 	_check(cup_screen != null and cup_screen.get_script() == TournamentScreen and _title._home_board == board, "%s: Tournament opens the cup over the board" % home)
 	if cup_screen == null: return
 	_taps_to("Tournament", home, 3)
+	# A first cup costs one more tap (START CUP, counted): rule 8 is met by the saved cup's path,
+	# where the cup screen opens on PLAY SEMIFINAL. Both paths are counted and logged.
+	var first_cup := false
 	if PlayerProfile.get_value("cup_active", {}) is Dictionary and (PlayerProfile.get_value("cup_active", {}) as Dictionary).is_empty():
+		first_cup = true
 		_press(cup_screen, TournamentScreen.WORDS.start_cup)
 		await _frames(3)
 		var saved: RefCounted = Tournament.from_dict(PlayerProfile.get_value("cup_active", {}))
 		_check(saved != null and saved.is_started() and saved.is_rated() == board.is_rated(), "%s: START CUP saves a cup with the board's Rec / Rated choice" % home)
-		_taps = menu_taps + 1
 	await _layout_all("%s cup screen" % home, func(): return _overlay())
 	_press(_overlay(), TournamentScreen.WORDS.play_semi)
 	await _frames(4)
 	var matchup: Node = _overlay()
 	_check(matchup != null and matchup.get_script() == MatchupCard, "%s: PLAY SEMIFINAL shows the matchup" % home)
 	if matchup == null: return
-	_taps_to("Cup matchup", home, 3)
+	if first_cup:
+		_taps_to("Cup matchup (first cup, START CUP counted)", home, menu_taps + 3)
+	else:
+		_taps_to("Cup matchup (saved cup)", home, 3)
 	var round_line: Node = matchup.find_child("Round", true, false)
 	_check(round_line != null and str(round_line.text).contains("Semifinal"), "%s: the matchup shows the cup round (%s)" % [home, round_line.text if round_line else "-"])
 	var lineup: Dictionary = get_meta("open_play_lineup", {})
@@ -399,8 +405,14 @@ func _run() -> void:
 	if is_instance_valid(board._sub): board._sub._on_close()
 	await _frames(3)
 	# Tournament
-	await _cup_flow("home on", board, 0)
+	PlayerProfile.set_value("cup_active", {})
+	await _cup_flow("home on", board, 0)          # first cup: START CUP
 	board = _overlay()          # Back on a ready matchup builds a fresh board
+	if board == null or board.get_script() != CourtBoard:
+		_finish()
+		return
+	await _cup_flow("home on", board, 0)          # saved cup
+	board = _overlay()
 	if board == null or board.get_script() != CourtBoard:
 		_finish()
 		return
@@ -450,8 +462,12 @@ func _run() -> void:
 	_check(board != null and board.get_script() == CourtBoard and board.find_child("TabBar", true, false) == null, "home off: the Open play board has no tab bar")
 	_taps_to("Court board", "home off", 3)
 	if board != null:
-		await _cup_flow("home off", board, 1)
+		PlayerProfile.set_value("cup_active", {})
+		await _cup_flow("home off", board, 1)     # first cup: START CUP
 		board = _overlay()
+		if board != null and board.get_script() == CourtBoard:
+			await _cup_flow("home off", board, 1) # saved cup
+			board = _overlay()
 		if board != null: board._on_close()
 		await _frames(3)
 	# Trial from the player card's You

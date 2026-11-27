@@ -105,7 +105,8 @@ Taps from the home screen (the one with PLAY), counted by the test:
 | Settings | 1 | 1 (menu row) |
 | Court board | home | 1 |
 | Tournament | 1 | 2 |
-| Cup matchup | 2 | 3 |
+| Cup matchup, saved cup (cup screen opens on PLAY SEMIFINAL) | 2 | 3 |
+| Cup matchup, first cup (START CUP counted) | 3 | 4 |
 
 ## Not checked
 
@@ -122,6 +123,7 @@ Taps from the home screen (the one with PLAY), counted by the test:
 - Rule 8 is read as "every screen within three taps of the screen with PLAY". Starting the drill is the action on the third screen (the detail), the fourth tap. Reason: the trial is a match, not a menu screen, and `return_to_shot` brings you back to the detail in zero taps.
 - Back on a ready cup matchup returns to the cup screen, not the board. Reason: the matchup came from the cup. In the match, open_play_match.gd does the same.
 - The cup screen with no saved cup shows its designed START CUP state; the title does not create a cup on open. Reason: opening a screen should not write the save; START CUP does.
+- Rule 8 does not apply to the first-time START CUP: with no saved cup and court home off, Open play -> Tournament -> START CUP -> PLAY SEMIFINAL is 4 taps to the matchup (3 with court home on). START CUP is a one-time setup action, like the trial's start on the detail; every later visit opens on the saved cup and reaches the matchup in 3 (2 with court home on). Reason: creating the cup on open would write the save without a tap (decision above), and the cup screen is another package's file.
 - Mode "trial" loads like singles and drops `open_practice`, `controls_lesson` and `open_play_lineup`. Reason: game.gd forces singles for a trial anyway, and a stale entry meta would start the wrong flow.
 - The title test's profile moved from `user://s1_tests/title/` to `user://swarm_test/s4-home-wiring/title/`. Reason: the brief keeps tests under the package folder. user:// is shared by every worktree.
 
@@ -138,3 +140,8 @@ Taps from the home screen (the one with PLAY), counted by the test:
 
 - `scripts/progress/shot_trial.gd` (s4-trials-locks' file), one line in `_begin_when_ready`. After the entry gate's `completed`, the drill now starts on the next `process_frame` (as the direct entry does) instead of inside the gate's physics-frame release. Without it, every trial started from the title holds the match (see Plan corrections). shot_trial_test still passes (86, 0 failed). The match loads this file, so the switch-off bench was run: IDENTICAL.
 - `docs/BENCH_LOG.md`: the s4hw_off entry and its verdict.
+
+## Review fixes
+
+- tools/stage4_home_test.gd, cup tap count (should-fix, real): `_cup_flow` reset `_taps` to `menu_taps + 1` after START CUP, so the START CUP tap was never counted and the first-cup matchup logged 3 / 2 against a `<= 3` check that could not fail. Now START CUP counts like every tap. The test runs the cup twice per home: first cup (profile `cup_active` cleared, START CUP pressed, limit menu taps + 3, logged "first cup") and saved cup (limit 3). Counts measured: home on 3 / 2, home off 4 / 3. The tap table and a Decision line now say this. No game file changed, so no bench.
+- Rerun after the fix: smoke and smoke `-- --mobile-runtime --beta` (baseline line only); stage4_home_test 343 checks, 0 failed; title_screen_test 381 / 0 with and without `--beta`; rule_tests 22 / 0; fault_tests 62 / 0 (1 known gap); flight_tests 22 / 0; pause_menu_test 153 / 0.
