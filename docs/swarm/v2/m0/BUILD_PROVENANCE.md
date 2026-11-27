@@ -77,6 +77,7 @@ as of 2026-11-27" and compare by behaviour, not by hash.
 Proved on 2026-11-27 from `swarm/v2-integration` `eaca85b` content, under the team lock, in
 `scratch/m0-build-provenance/` (`S` below = `/Users/arjomagno/Documents/github-repos/pickleball-godot-v2-wt/scratch/m0-build-provenance`).
 `G` = `$HOME/Documents/Codex/2026-10-15/task/duos-integration/toolchain/Godot.app/Contents/MacOS/Godot`.
+`L` = `/Users/arjomagno/Documents/github-repos/pickleball-godot-v2-wt/bin/with_lock.sh` (the team lock; absolute, so run from any folder).
 
 1. **Scratch copy.** `mkdir -p $S/tree $S/out $S/profile`, then
    `git -C /Users/arjomagno/Documents/github-repos/pickleball-godot-v2 archive swarm/v2-integration | tar -x -C $S/tree`
@@ -94,13 +95,13 @@ Proved on 2026-11-27 from `swarm/v2-integration` `eaca85b` content, under the te
    the scratch copy after the bump.
 6. **Import (new step found here).** `*.import` files are gitignored, so a `git archive` has none and the first run fails
    with "no resource loaders" for `.wav`, `.png` and the pixel font. Run once, under the lock:
-   `bin/with_lock.sh perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --import` (4.8 s with the copied cache; writes 55 `.import` files and `.godot/extension_list.cfg` = `res://native/pickle_native.gdextension`).
+   `$L perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --import` (4.8 s with the copied cache; writes 55 `.import` files and `.godot/extension_list.cfg` = `res://native/pickle_native.gdextension`).
 7. **60 s autoplay, script errors.**
-   `bin/with_lock.sh perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --fixed-fps 60 --quit-after 3600 res://scenes/game.tscn -- --mobile-runtime --autoplay --doubles --seed=1 --pin-settings --profile-root=$S/profile`
+   `$L perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --fixed-fps 60 --quit-after 3600 res://scenes/game.tscn -- --mobile-runtime --autoplay --doubles --seed=1 --pin-settings --profile-root=$S/profile`
    Result: exit 0, 10.4 s wall, 0 lines matching `script error|parse error|error:` other than the usual
    "4 resources still in use at exit" (exit noise). Without step 6 the same command printed 1,816 error lines.
 8. **Export.**
-   `bin/with_lock.sh perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --export-release "iPhone" $S/out/PixelPickleball.xcodeproj`
+   `$L perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --export-release "iPhone" $S/out/PixelPickleball.xcodeproj`
    Result: exit 0, 5.4 s. Output: `PixelPickleball.xcodeproj`, `PixelPickleball.pck`, `PixelPickleball.xcframework`, `MoltenVK.xcframework`,
    `PixelPickleball/` (plist, entitlements, assets, `dylibs/native/bin/{libpickle_native.ios.xcframework,libgodot-cpp.ios.xcframework}`).
 9. **Not done here (the lead's final build, decision 6):** `xcodebuild`, `devicectl install`.

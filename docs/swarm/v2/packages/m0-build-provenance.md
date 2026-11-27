@@ -44,7 +44,7 @@ Scratch only (not committed): `scratch/m0-build-provenance/{tree,out,out2,profil
 
 ## Hand-off
 
-- (a) Lead's final phone build: read the installed build (172 on 2026-11-27) again, copy `Documents` off first, pick the next number up, bump both presets and `build_info.gd` in the scratch copy, run `player_profile_tests`, `xcodebuild` with the identity override and scheme `PixelPickleball`, install, confirm the number on the phone.
+- (a) Lead's final phone build: read the installed build (172 on 2026-11-27) again, copy `Documents` off first, pick the next number up, bump both presets and `build_info.gd` in the scratch copy, run `player_profile_tests`, record `git rev-parse swarm/v2-integration` as the build commit, re-hash the pck and both iOS static libraries (libgodot-cpp, libpickle_native) on the final tree against the BUILD_PROVENANCE.md fingerprint, `xcodebuild` with the identity override and scheme `PixelPickleball`, install, confirm the number on the phone.
 - (b) Phone was reachable, so the installed name and build are known (Pixel Pickleball 0.3.28 (172)); re-read it at install time.
 - (c) Phone captures: Home, the first lesson, a full Casual match and an AI Rated match, each with a clean save and an existing Stage 5 save on the new build; pull `Documents/perf.jsonl` and the play log afterwards (`tools/phone_perf.sh`).
 - Fold into `docs/swarm/v2/HANDOFF.md` and `DECISIONS.md`: the lines above. This package did not edit REPORT, HANDOFF, DECISIONS or BASELINE.
@@ -60,3 +60,4 @@ None.
 - Step 6 (import) now runs under `bin/with_lock.sh`, like steps 7 and 8.
 - "What the export holds" now records the sha256 of both iOS static libraries (libgodot-cpp `417dd379...1276`, libpickle_native `f04d53aa...5976`); the lead re-hashes both, the commit and the pck on the final tree.
 - Hand-off: at final build time the lead also re-hashes both libraries and records `rev-parse swarm/v2-integration`.
+- Review fix 2: recipe now defines `L` as the absolute lock script path; steps 6-8 use `$L`. Hand-off (a) now carries the re-hash and rev-parse step.
