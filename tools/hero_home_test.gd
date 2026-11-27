@@ -93,7 +93,10 @@ func _layout_checks(size: Vector2i) -> void:
 		var r := b.get_global_rect()
 		_check(safe.grow(1.0).encloses(r), "%s: %s inside the safe area" % [tag, b.name])
 		_check(r.size.y / pt >= 44.0 and r.size.x / pt >= 44.0, "%s: %s at least 44 pt (%.0f x %.0f)" % [tag, b.name, r.size.x / pt, r.size.y / pt])
-	for n in ["Goal", "Court"]:
+	var ver: Label = hero.get_node("Version")
+	_check(ver.visible and ver.text == HeroHome.version_text() and ver.text.contains(str(preload("res://scripts/build_info.gd").BUILD)), tag + ": version and build shown (%s)" % ver.text)
+	_check(safe.encloses(ver.get_global_rect()), tag + ": version line inside the safe area")
+	for n in ["Goal", "Court", "Version"]:
 		var l: Label = hero.get_node(n)
 		_check(float(l.get_theme_font_size("font_size")) / pt >= 14.0, "%s: %s text at least 14 pt" % [tag, n])
 	var play: Button = hero.play_button()

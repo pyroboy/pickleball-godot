@@ -23,12 +23,16 @@ const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const TopBar = preload("res://scripts/ui/top_bar.gd")
 const HomeCourt = preload("res://scripts/ui/home_court_scene.gd")
 const Locker = preload("res://scripts/progress/locker.gd")
+const BuildInfo = preload("res://scripts/build_info.gd")
+const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
 
 ## Every word the screen shows, in one place.
 const WORDS := {
 	"play": "PLAY",
 	"settings": "Settings",
 	"court": "Barangay Court",
+	"version": "v%s",            # BuildInfo.label(): version (build)
+	"beta_suffix": " beta",
 	"locker": "Locker",
 	"practice": "Practice",
 	"board": "Court\nBoard",
@@ -67,6 +71,7 @@ var _dock_band := 0.0
 var _s := 1.0
 var _settings: Button
 var _court: Label
+var _version: Label
 var _locker: Button
 var _practice: Button
 var _board: Button
@@ -102,6 +107,8 @@ func _ready() -> void:
 	UiTheme.make_quiet(_settings, UiTheme.BLUE)
 	_court = _label("Court", WORDS.court, UiTheme.MUTED)
 	_court.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_version = _label("Version", version_text(), UiTheme.MUTED)
+	_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_locker = _button("Locker", WORDS.locker, func() -> void: locker_pressed.emit())
 	_practice = _button("Practice", WORDS.practice, _open_practice)
 	_board = _button("CourtBoard", WORDS.board, func() -> void: board_pressed.emit())
@@ -150,6 +157,10 @@ func refresh() -> void:
 ## The court and the hero run only while Home is on top (no screen over it, nothing loading).
 func set_live(on: bool) -> void:
 	if court != null: court.set_live(on)
+
+## "v0.3.28 (177)", plus " beta" on beta builds (the old menu's version line).
+static func version_text() -> String:
+	return WORDS.version % BuildInfo.label() + (WORDS.beta_suffix if RuntimePolicy.beta_build else "")
 
 ## The one line above PLAY: first game, else the nearest Locker unlock, else the next Level.
 static func goal_text(view: Dictionary) -> String:
@@ -263,7 +274,10 @@ func _fit() -> void:
 	var bar_h: float = top_bar.bar_height(s)
 	top_bar.position = Vector2(left, top)
 	top_bar.size = Vector2(maxf(0.0, _settings.position.x - 16.0 * s - left), bar_h)
-	var top_end := maxf(top + bar_h, _court.position.y + _court.size.y) + 16.0 * s
+	_version.add_theme_font_size_override("font_size", roundi(BODY_PX * s))
+	_version.position = Vector2(right - 320.0 * s, _court.position.y + _court.size.y)
+	_set_label_size(_version, Vector2(320.0 * s, 40.0 * s))
+	var top_end := maxf(top + bar_h, _version.position.y + _version.size.y) + 16.0 * s
 	# Bottom dock: status, PLAY, the goal line above it.
 	var play_h := PLAY_H * s
 	var dock_bottom := safe.end.y - DOCK_PAD * s
