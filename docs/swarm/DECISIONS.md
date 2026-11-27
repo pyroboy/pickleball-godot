@@ -214,3 +214,4 @@ One line per choice made where the plan was silent, with its reason.
 - Stage 4 verifier: the defaults bench is compared with the three stage finals because the swarm base reference is gone from disk. Reason: each final was logged IDENTICAL to swarm_base, and all three agree at 0.000 mm.
 - Stage 4 verifier: the pop-up's eyebrow reads LEVEL UP for ProgressBook's `level_up` kind and SHOT BADGE for a gold shot tier. Reason: found by s4-cup-screens; it read REWARD.
 - Stage 4 verifier: the practice drill feed fix (s4-trials-locks) stays unswitched. Reason: it only makes stalled exchange drills feed; matches never feed and the defaults bench is IDENTICAL.
+- Lead, after Stage 4: the bench reference `swarm_base` was rebuilt from `swarm/base` and is now kept outside `logs/`. Reason: `tools/bench.sh` keeps only the 12 newest runs and had deleted it; Stage 4's final run is `IDENTICAL` to the rebuilt reference.
