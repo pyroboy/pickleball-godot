@@ -32,6 +32,7 @@ const Daily = preload("res://scripts/progress/daily.gd")
 const Tournament = preload("res://scripts/open_play/tournament.gd")
 const RewardToast = preload("res://scripts/ui/reward_toast.gd")
 const RewardPopup = preload("res://scripts/ui/reward_popup.gd")
+const RatingPrompt = preload("res://scripts/platform/rating_prompt.gd")
 
 ## Every word the result screen shows, in one place. The rating's name comes from Brand.NAME.
 const WORDS := {
@@ -105,6 +106,8 @@ var _level_up_label: Label
 var _badge_holder: Control
 var _fit_pending := false
 var _rewards_shown := false
+## Why the rating prompt did not ask at this result ("" = asked, "-" = not considered yet).
+var rating_reason := "-"
 ## True only where the Shot book can open from here (not in a match): then a new shot's pop-up
 ## offers "See shot" (signal see_shot).
 var shot_book_reachable := false
@@ -468,6 +471,7 @@ func reveal_all() -> void:
 func _show_rewards() -> void:
 	if _rewards_shown or not is_inside_tree(): return
 	_rewards_shown = true
+	_consider_rating()
 	var list: Array = info.get("rewards", [])
 	if list.is_empty(): return
 	var split := RewardToast.split(list)
@@ -477,6 +481,18 @@ func _show_rewards() -> void:
 	if shot_book_reachable:
 		opts = {"actions": {"shot": {"action_caption": WORDS.see_shot}}, "on_action": _on_reward_action}
 	RewardPopup.queue(self, split.big, opts)
+
+
+## Stage 5: the App Store rating prompt, once per result, after the reveal. RatingPrompt keeps
+## its own rules (never after a loss, not in the first session, 120 days apart, 3 a year) and
+## does nothing without the PixelReview plugin. This screen is only reached after open play
+## and cup games, so the mode is one of those two.
+func _consider_rating() -> void:
+	var cup: Variant = info.get("cup", {})
+	var mode := "tournament" if cup is Dictionary and not (cup as Dictionary).is_empty() else "open_play"
+	var won := bool(info.get("won", false))
+	rating_reason = RatingPrompt.would_ask(won, {"mode": mode})
+	if rating_reason == "": RatingPrompt.consider(won, {"mode": mode})
 
 
 func _on_reward_action(kind: String, id: String) -> void:

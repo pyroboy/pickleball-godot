@@ -328,6 +328,7 @@ func _run() -> void:
 
 	await _rewards_checks()
 	await _cup_checks()
+	await _rating_prompt_checks()
 	await _frames(2)
 	_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "nothing written to the test profile")
 	DirAccess.remove_absolute(TEST_ROOT)
@@ -335,6 +336,36 @@ func _run() -> void:
 	DirAccess.remove_absolute("user://swarm_test/")
 	print("RESULT SCREEN  %d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
+
+
+# --- Stage 5: the App Store rating prompt (once per result, after the reveal) ---------------------
+
+func _rating_prompt_checks() -> void:
+	const RatingPrompt = preload("res://scripts/platform/rating_prompt.gd")
+	RatingPrompt.use_none()
+	var s: Control = _add(ResultScreen.new(), _info(_outcome_after(1, false), false, true))
+	await _frames(2)
+	_check(s.rating_reason == "-", "rating prompt not considered before the reveal ends")
+	s.reveal_all()
+	_check(s.rating_reason == "no_backend" or s.rating_reason == "first_session", "won court game, no plugin: no ask (%s)" % s.rating_reason)
+	_drop(s)
+	var standin: RefCounted = RatingPrompt.use_standin()
+	var lost := ResultScreen.info_for(_summary(false, false), _outcome_after(1, false), true)
+	s = _add(ResultScreen.new(), lost)
+	await _frames(2)
+	s.reveal_all()
+	_check(s.rating_reason == "loss" and standin.requests == 0, "a loss never asks (%s)" % s.rating_reason)
+	_drop(s)
+	var cup := _info(_outcome_after(1, false), false, true)
+	cup["cup"] = {"round": "final", "won": true, "medal": "gold"}
+	s = _add(ResultScreen.new(), cup)
+	await _frames(2)
+	s.reveal_all()
+	s.reveal_all()
+	# The test profile has no founder record, so this process is the first session: no ask.
+	_check(s.rating_reason == "first_session" and standin.requests == 0, "cup win passes the mode rule, first session holds it (%s)" % s.rating_reason)
+	_drop(s)
+	RatingPrompt.clear_standin()
 
 
 # --- Stage 4: rewards, the Level step's lines, the cup -------------------------------------------
