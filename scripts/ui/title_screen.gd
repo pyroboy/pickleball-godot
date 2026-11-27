@@ -946,7 +946,8 @@ func _close_overlay() -> void:
 # ------------------------------------------------------------------ V2 Home (milestone 1)
 
 func _v2_home() -> bool:
- return bool(get_node("/root/Settings").get_value(V2_HOME_KEY, false))
+ # No fallback argument: Settings uses DEFAULTS only when the caller passes none.
+ return bool(get_node("/root/Settings").get_value(V2_HOME_KEY))
 
 ## The hero lobby over the (hidden) menu column; overlays still open above it.
 func _build_hero() -> void:
