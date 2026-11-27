@@ -16,6 +16,9 @@ extends SceneTree
 ##   is pinned off for the session (Settings.set_session_override), so this is today's menu;
 ## - start_match("lesson") sets the controls_lesson meta and disables every button, then
 ##   request_loading_back drains the threaded load and quits (exit 0 only when all passed).
+## - Stage 4 (s4-home-wiring), court home off: the menu has exactly today's rows (no tab bar, no
+##   new rows), the Open play board has no tab bar, and _fail clears the shot_trial meta.
+## Profile under user://swarm_test/s4-home-wiring/title/ (removed after).
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/title_screen_test.gd -- --mobile-runtime
 
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
@@ -26,7 +29,7 @@ const Layout = preload("res://scripts/ui/mobile_layout.gd")
 const FirstLaunch = preload("res://scripts/ui/first_launch.gd")
 const YouScreen = preload("res://scripts/ui/you_screen.gd")
 const TITLE := "res://scenes/title.tscn"
-const TEST_ROOT := "user://s1_tests/title/"
+const TEST_ROOT := "user://swarm_test/s4-home-wiring/title/"
 const SIZES := [Vector2i(720, 1280), Vector2i(375, 667)]
 
 var _title: Node
@@ -166,6 +169,10 @@ func _beta_rows(tag: String, beta: bool) -> void:
 	_check(t._version.is_visible_in_tree() and t._version.text == want, "%s version line '%s'" % [tag, t._version.text])
 	for want_cap in ["PLAY DOUBLES", "Open play", "Singles", "Practice", "Controls lesson", "Settings"]:
 		_check(want_cap in caps, "%s has %s" % [tag, want_cap])
+	# Stage 4 with court home off: exactly today's rows (the player card's empty caption first).
+	var today: Array = ["", "PLAY DOUBLES", "Open play", "Singles", "Practice", "Controls lesson", "Settings", "Send report" if beta else "Pose Studio"]
+	_check(caps == today, "%s exactly today's rows %s" % [tag, caps])
+	_check(t.find_child("TabBar", true, false) == null, "%s no tab bar on the menu" % tag)
 	_check(t._play_note.text.contains("You + AI partner vs 2 AI") and t._play_note.text.contains("slow-motion aiming"), "%s PLAY DOUBLES lines" % tag)
 	# Open play (Stage 2): one full-width row under PLAY DOUBLES and its note, with its own note.
 	var kids: Array = t._content.get_children()
@@ -269,6 +276,8 @@ func _tick(delta: float) -> void:
 			# Open play opens the court board in _overlay; _on_close() (Back) removes it.
 			_press(_title._content, "Open play")
 			_check(_title._overlay != null and _title._overlay.get_script() == load("res://scripts/ui/court_board.gd"), "Open play opens the court board overlay")
+			if _title._overlay != null:
+				_check(_title._overlay.find_child("TabBar", true, false) == null and not bool(_title._overlay.options.get("tab_bar", true)), "court home off: the Open play board has no tab bar")
 			if _title._overlay != null: _title._overlay._on_close()
 			_check(_title._overlay == null and not _title._loading, "_on_close() closes the court board, no load")
 			# The player card opens You in _overlay; _on_close() (Back) removes it.
@@ -281,6 +290,9 @@ func _tick(delta: float) -> void:
 			set_meta("controls_lesson", true)
 			_title._fail("test")
 			_check(not has_meta("controls_lesson"), "_fail clears the controls_lesson meta")
+			set_meta("shot_trial", {"key": "ROLL_DINK", "mode": "trial", "speed": 1.0})
+			_title._fail("test")
+			_check(not has_meta("shot_trial"), "_fail clears the shot_trial meta")
 			_check(_title._buttons.all(func(b): return not b.disabled), "_fail re-enables every button")
 			# Second session, same profile: nothing shows again.
 			_open_title(); _wait = 0.4
@@ -325,7 +337,8 @@ func _tick(delta: float) -> void:
 			_check(FirstLaunch.should_show() == false, "first launch is done for this profile")
 			_remove_dir(TEST_ROOT)
 			_check(not DirAccess.dir_exists_absolute(TEST_ROOT), "test profile removed")
-			DirAccess.remove_absolute("user://s1_tests/")   # only when no other test folder is left
+			DirAccess.remove_absolute("user://swarm_test/s4-home-wiring/")   # only when no other test folder is left
+			DirAccess.remove_absolute("user://swarm_test/")
 			# Stop the threaded load cleanly: the title drains it, then quits (exit 0).
 			_check(_title.request_loading_back(), "request_loading_back accepted")
 			print("TITLE SCREEN  %d checks, %d failed" % [_checks, _fails])

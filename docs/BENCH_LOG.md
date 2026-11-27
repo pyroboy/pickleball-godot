@@ -2798,3 +2798,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: Pass. 0 script errors loading the match after merging s4-you-hub, s4-court-board, s4-cup-screens, s4-trials-locks; points 1 / serves 2 / rally 4.2 s, the same as s4w1_load. Stop: one deterministic seed answers a compile check.
+
+## 2026-11-27 08:24 · s4hw_off · bench
+- Objective: s4-home-wiring: all-AI play identical (title wiring; ShotTrial drill start waits one idle frame after the entry gate)
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. 0 script errors (also the match-load compile check). The swarm base reference (pickleball-godot-swarm/logs/bench_swarm_base2.pose.jsonl.gz) is no longer on disk, so pose_diff ran against s4-trials-locks' bench_s4locks_rf_off and s4-court-board's bench_s4cb_off (both logged IDENTICAL to base2): IDENTICAL within 1.00 mm against each; points 3 / serves 4 / rally 7.0 s as the base. The only match-loaded change (shot_trial.gd, used only with the shot_trial meta) cannot reach all-AI play. Budget: scoped tick 2.68 ms (budget 3, OK); worst tick mean 7.6 / p90 8.4 ms (over 6 ms, as on the base: not raised). Serial run under the team lock. Stop: one deterministic seed answers it.
