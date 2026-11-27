@@ -1,0 +1,1563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Pickleball V2 screen mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Pixelify+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b1a24; --surface:#0f2230; --raised:#1b3445; --line:#355a6d;
+  --ink:#f2f6ee; --muted:#a3b8c2;
+  --lime:#c4ef6b; --lime-d:#5f7a2c; --gold:#ffd46b; --sky:#84ceff; --coral:#ff9f8c;
+  /* Timing colors are paired with visible labels and counts. */
+  --t-early:#4a8fe6; --t-good:#0f987c; --t-perfect:#ac9418; --t-late:#e0609a;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#060f15;color:var(--ink);font-family:Inter,system-ui,-apple-system,sans-serif;font-size:14px;line-height:1.35}
+.px{font-family:'Pixelify Sans','Courier New',monospace}
+.num{font-variant-numeric:tabular-nums}
+.page{padding:32px 24px 64px;max-width:1720px;margin:0 auto}
+h1{font-size:30px;margin:0 0 6px} h2{font-size:22px;margin:48px 0 4px}
+.lead{color:var(--muted);max-width:760px;margin:0 0 8px}
+.lead a{color:var(--sky)}
+.grid{display:flex;flex-wrap:wrap;gap:40px 36px;margin-top:20px}
+.shot{width:min(375px,100%);min-width:0}
+.shot h3{font-size:16px;margin:0 0 2px}
+.shot>p{margin:0 0 10px;color:var(--muted);font-size:13px;min-height:54px}
+.ph{width:100%;height:667px;background:var(--bg);position:relative;overflow:hidden;display:flex;flex-direction:column;outline:1px solid #23404f}
+.body{flex:1;display:flex;flex-direction:column;gap:12px;padding:8px 16px 16px;min-height:0}
+.scroll-body{overflow:auto;overscroll-behavior:contain}
+.scroll-body>*{flex-shrink:0}
+.dock{flex:none;display:grid;gap:8px;padding:8px 16px 16px;background:var(--bg);border-top:1px solid var(--line)}
+.hdr{height:52px;display:flex;align-items:center;gap:10px;padding:4px 16px;flex-shrink:0}
+.hdr .t{font-size:20px;font-weight:700;flex:1}
+.ic{width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--surface);border:2px solid var(--line);color:var(--ink);padding:0}
+button{font-family:inherit;color:inherit;cursor:pointer}
+.primary{height:60px;width:100%;background:var(--lime);color:#0b1a24;border:3px solid #0b1a24;box-shadow:0 5px 0 var(--lime-d);font-size:24px;font-weight:700;letter-spacing:2px}
+.primary[disabled]{background:#3b4c41;color:#9fb0a4;box-shadow:0 5px 0 #26332b}
+.second{min-height:44px;height:48px;background:transparent;border:2px solid var(--line);font-size:15px;font-weight:600}
+.card{background:var(--surface);border:2px solid var(--line);padding:12px;display:flex;flex-direction:column;gap:6px;text-align:left}
+.card.flat{border-color:transparent;background:transparent;padding:0}
+.lbl{font-size:12px;font-weight:700;letter-spacing:1px;color:var(--muted);text-transform:uppercase}
+.big{font-size:28px;font-weight:700;line-height:1}
+.m{color:var(--muted)} .s{font-size:13px}
+.chip{display:inline-flex;align-items:center;height:22px;padding:0 7px;font-size:12px;font-weight:700;border:2px solid var(--sky);color:var(--sky)}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pips{display:flex;gap:5px}
+.pips i{width:22px;height:10px;border:2px solid var(--line)} .pips i.on{background:var(--ink);border-color:var(--ink)}
+.bar{height:12px;background:#0a161e;border:2px solid var(--line);position:relative;display:flex}
+.bar b{display:block;height:100%}
+.hbar{display:grid;grid-template-columns:128px 1fr 28px;align-items:center;gap:8px;font-size:14px}
+.hbar span.b{height:10px;background:var(--muted);border-radius:0 3px 3px 0}
+.timing-row{grid-template-columns:60px minmax(0,1fr) 24px}
+.key{display:flex;flex-wrap:wrap;gap:10px 22px;font-size:13px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;display:inline-block}
+.node{display:flex;align-items:center;gap:10px;background:var(--surface);border:2px solid var(--line);padding:8px 10px;min-height:52px;position:relative}
+.node .n{font-size:15px;font-weight:600}
+.node.child{margin-left:28px}
+.node.child::before{content:"";position:absolute;left:-18px;top:-14px;width:16px;height:40px;border-left:3px solid var(--line);border-bottom:3px solid var(--line)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border:2px solid var(--line)}
+.tabs button{height:44px;border:0;background:var(--surface);font-size:13px;color:var(--muted)}
+.tabs button[aria-pressed=true]{background:#26475b;color:var(--ink);font-weight:700}
+.tier{display:inline-flex;gap:3px} .tier i{width:10px;height:10px;border:2px solid var(--line)} .tier i.on{background:var(--gold);border-color:var(--gold)}
+.panel{background:var(--surface);border:1px solid #23404f;padding:18px;max-width:1190px;margin-top:20px}
+.panel table{border-collapse:collapse;width:100%;font-size:13px}
+.panel td,.panel th{border-bottom:1px solid #23404f;padding:7px 10px 7px 0;text-align:left;vertical-align:top}
+.panel th:first-child{width:145px}
+.selector{display:flex;gap:6px;flex-wrap:wrap}
+.selector button{min-height:44px;padding:4px 9px;background:var(--surface);border:1px solid var(--line);color:var(--muted);font-size:13px;font-weight:600}
+.selector button[aria-pressed=true]{border-color:var(--sky);color:var(--ink);background:var(--raised)}
+.plot-area{position:relative}
+.match-index{position:absolute;inset:0}
+.match-index button{position:absolute;left:var(--x);transform:translateX(-50%);width:44px;height:100%;display:grid;align-content:end;justify-items:center;padding:0;border:0;background:transparent;color:var(--muted);font-size:12px;font-weight:600}
+.match-index button span{min-width:24px;padding:1px 4px;border:1px solid transparent}
+.match-index button[aria-pressed=true] span{border-color:var(--sky);color:var(--ink);background:var(--raised)}
+.chart{width:100%;height:auto;display:block}
+.chart-grid{stroke:var(--line);stroke-width:1}
+.chart-label{fill:var(--muted);font:12px Inter,system-ui,sans-serif}
+.chart-rating{stroke:var(--sky);stroke-width:2.5;fill:none;stroke-linejoin:round}
+.chart-dot{fill:var(--surface);stroke:var(--sky);stroke-width:2}
+.chart-selected{fill:var(--sky);stroke:var(--bg);stroke-width:2}
+.chart-cursor{stroke:var(--muted);stroke-dasharray:3 3}
+.score-timeline input{width:100%;height:44px;margin:0;accent-color:var(--sky);cursor:pointer}
+.score-timeline summary{cursor:pointer}
+.history-list{display:grid;gap:5px;align-content:start;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.history-row{width:100%;min-height:58px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;padding:7px 10px;background:var(--surface);border:2px solid var(--line)}
+.history-row[aria-pressed=true]{border-color:var(--sky)}
+.history-value{text-align:right;font-weight:700}
+.sky{color:var(--sky)}
+.gold{color:var(--gold)}
+.jump-nav{display:flex;flex-wrap:wrap;gap:6px 12px;margin:16px 0 0}
+.jump-nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line);color:var(--sky);text-decoration:none}
+.utility{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:6px 10px;background:var(--surface);border:1px solid var(--line);font-weight:600}
+.utility svg,.tile svg,.lobby-shortcut svg{flex:none}
+.tile{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;background:var(--surface);border:1px solid var(--line);padding:9px 10px;text-align:left}
+.tile span{min-width:0}.tile strong{display:block;font-size:15px}.tile .s{display:block;margin-top:2px}.tile .end{margin-left:auto;text-align:right}.tile[aria-pressed=true]{border-color:var(--sky);background:var(--raised)}
+.tile-art{display:grid;place-items:center;flex:none;width:40px;height:40px;background:#1b3445;color:var(--sky)}
+.option-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.option-grid .tile{align-items:flex-start;flex-direction:column;gap:6px}
+.option-grid .tile .tile-art{width:100%;height:64px}
+.scene-strip{width:100%;height:138px;display:block;background:#153343;flex-shrink:0}
+.mini-labels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;text-align:center}
+.mini-labels span{padding:8px 3px;border:1px solid var(--line);background:var(--surface)}
+.mini-labels strong{display:block;font-size:18px}
+.lobby{isolation:isolate;background:#0a1c27}
+.lobby-scene{position:absolute;inset:0;width:100%;height:100%;z-index:-2}
+.lobby::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#0b1a24 0%,transparent 26%,transparent 63%,#0b1a24 93%);pointer-events:none}
+.lobby-top{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:14px 12px 0;flex:none}
+.lobby-profile{display:flex;align-items:center;text-align:left;min-width:0;gap:8px;padding:5px 8px 5px 5px;background:#0d2331;border:1px solid #507388;min-height:60px}
+.lobby-profile .avatar{width:41px;height:43px;flex:none;background:#264b64;border:1px solid var(--accent,#7095ad)}
+.lobby-profile>span{min-width:0}.lobby-profile strong,.lobby-profile small{display:block}.lobby-profile strong{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lobby-profile small{font-size:12px;color:var(--muted)}
+.lobby-tools{display:flex;align-items:flex-start;gap:6px}.lobby-tools .utility{min-height:44px;font-size:13px;padding-inline:7px}
+.lobby-stage{flex:1;min-height:0;display:grid;grid-template-columns:70px minmax(0,1fr) 70px;align-items:center;padding:0 10px;gap:4px}
+.lobby-rail{display:grid;gap:10px;z-index:1}.lobby-shortcut{display:grid;justify-items:center;align-content:center;gap:4px;width:100%;min-height:62px;background:#0e2635;border:1px solid #507388;border-bottom:3px solid #355a6d;font-size:12px;font-weight:700;padding:4px 2px;line-height:1.15;text-align:center}.lobby-shortcut svg{color:var(--sky)}
+.lobby-hero{position:relative;align-self:stretch;display:grid;place-items:center;min-width:0;min-height:0;pointer-events:none}
+.lobby-hero>svg{display:block;width:min(100%,184px);height:auto;max-height:97%;overflow:visible;filter:drop-shadow(5px 10px 9px #06131b99)}
+.lobby-dock{display:grid;gap:9px;padding:0 12px 17px;flex:none}.lobby-next{display:flex;align-items:center;gap:10px;min-height:55px;padding:8px 10px;background:#0f2534;border:1px solid #355a6d}.lobby-next>svg{flex:none;color:var(--gold)}.lobby-next strong,.lobby-next .s{display:block}.lobby-dock .second{height:auto;border:0}
+.profile-links{display:grid;gap:6px}.profile-links .tile{min-height:44px;padding-block:5px}
+.preview-figure{position:relative;display:grid;place-items:center;min-height:167px;background:linear-gradient(180deg,#193747,#244757 66%,#152f3c 66%);overflow:hidden}
+.preview-figure>svg{height:158px;width:auto;max-width:95%;align-self:end;filter:drop-shadow(4px 4px 5px #07141c)}
+.preview-figure .caption{position:absolute;inset:auto 8px 8px auto;background:var(--bg);border-bottom:2px solid var(--accent,var(--line));padding:3px 6px;font-size:12px}
+.option-grid .tile:disabled,.utility:disabled{cursor:default;color:var(--muted)}
+.choice{display:flex;align-items:center;gap:9px;min-height:44px;padding:7px 9px;background:var(--surface);border:1px solid var(--line)}
+.choice input{width:19px;height:19px;accent-color:var(--sky)}
+.field{display:grid;gap:5px}.field input,.field select{min-width:0;width:100%;min-height:44px;background:var(--surface);color:var(--ink);border:1px solid var(--line);font:inherit;padding:6px 9px}
+.segments{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.segments span{height:10px;background:#0a161e;border:1px solid var(--line)}.segments .done{background:var(--gold);border-color:var(--gold)}
+.rank-table{width:100%;border-collapse:collapse;text-align:left}.rank-table td,.rank-table th{padding:10px 6px;border-bottom:1px solid var(--line)}.rank-table td:last-child,.rank-table th:last-child{text-align:right}.rank-table .self{background:var(--raised);font-weight:700}
+.state-panel{border-color:var(--coral)}
+.status-line{min-height:20px;color:var(--sky)}
+.branch-list{display:grid;gap:8px}.tree-list .node.child{margin-left:0}.tree-list .node.child::before{display:none}
+.hdr .t{min-width:0;overflow-wrap:anywhere}
+.hdr .ic{flex:none}
+#profile-pupr .hdr .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+progress{width:100%;height:12px;accent-color:var(--gold)}
+.tile-art.gold{color:var(--gold)}
+.left-handed #live-stick{left:auto!important;right:20px}
+.left-handed #live-hit{right:auto!important;left:20px}
+.large-text .ph{font-size:16px}.large-text .ph :is(.s,.lbl,.lobby-profile small,.lobby-tools .utility,.lobby-shortcut){font-size:14px}
+.large-text .lobby-stage{grid-template-columns:74px minmax(0,1fr) 74px}
+.reduce-motion .lobby-hero>svg{animation:none}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--sky);outline-offset:-3px}
+svg{display:block}
+@media(max-width:450px){
+  .page{padding:24px 0 40px}
+  .page>h1,.page>h2,.page>.lead,.shot>h3,.shot>p,.panel{margin-inline:12px}
+  .shot>.selector{margin:0 12px 8px}
+  .jump-nav{margin-inline:12px}
+  .panel th:first-child{width:90px}
+}
+@media(max-width:350px){.lobby-stage{grid-template-columns:64px minmax(0,1fr) 64px;padding-inline:8px}.lobby-tools .utility{padding-inline:5px}.lobby-top{padding-inline:8px}.lobby-profile{gap:5px}.lobby-profile .avatar{width:35px}}
+@media(prefers-reduced-motion:no-preference){.lobby-hero>svg{animation:hero-enter .4s ease-out both}@keyframes hero-enter{from{transform:translateY(5px);opacity:.75}to{transform:translateY(0);opacity:1}}}
+</style>
+</head>
+<body>
+
+<!-- shared pixel art -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<symbol id="pl" viewBox="0 0 18 28" shape-rendering="crispEdges">
+  <rect x="5" y="0" width="6" height="6" fill="#c58b5a"/><rect x="5" y="0" width="6" height="2" fill="#2a1c14"/>
+  <rect x="3" y="7" width="10" height="10" fill="currentColor"/>
+  <rect x="13" y="8" width="2" height="6" fill="#c58b5a"/><rect x="13" y="1" width="5" height="7" fill="#f2f6ee"/><rect x="14" y="2" width="3" height="5" fill="#26475b"/>
+  <rect x="4" y="17" width="3" height="8" fill="#16242c"/><rect x="9" y="17" width="3" height="8" fill="#16242c"/>
+  <rect x="3" y="25" width="5" height="3" fill="#f2f6ee"/><rect x="8" y="25" width="5" height="3" fill="#f2f6ee"/>
+</symbol>
+<symbol id="hero" viewBox="0 0 375 210" shape-rendering="crispEdges">
+  <rect width="375" height="210" fill="#12303f"/><rect y="0" width="375" height="78" fill="#0e2632"/>
+  <rect x="0" y="62" width="375" height="16" fill="#1a3d4e"/>
+  <path d="M0 22 L375 34" stroke="#f2f6ee" stroke-width="1"/>
+  <g>
+    <path d="M12 23l10 0-5 13z" fill="#ff9f8c"/><path d="M48 24l10 0-5 13z" fill="#ffd46b"/><path d="M84 25l10 0-5 13z" fill="#84ceff"/>
+    <path d="M120 26l10 0-5 13z" fill="#f2f6ee"/><path d="M156 27l10 0-5 13z" fill="#ff9f8c"/><path d="M192 28l10 0-5 13z" fill="#ffd46b"/>
+    <path d="M228 30l10 0-5 13z" fill="#84ceff"/><path d="M264 31l10 0-5 13z" fill="#f2f6ee"/><path d="M300 32l10 0-5 13z" fill="#ff9f8c"/><path d="M336 33l10 0-5 13z" fill="#ffd46b"/>
+  </g>
+  <polygon points="96,84 279,84 365,210 10,210" fill="#2d78b0"/>
+  <polygon points="96,84 279,84 281,88 94,88" fill="#f2f6ee"/>
+  <polygon points="76,114 299,114 301,118 74,118" fill="#f2f6ee"/>
+  <polygon points="42,164 333,164 336,168 39,168" fill="#f2f6ee"/>
+  <rect x="186" y="84" width="3" height="30" fill="#f2f6ee"/><rect x="186" y="168" width="4" height="42" fill="#f2f6ee"/>
+  <rect x="54" y="128" width="267" height="14" fill="#0f2230" opacity=".85"/><rect x="54" y="126" width="267" height="3" fill="#f2f6ee"/>
+  <rect x="52" y="122" width="3" height="24" fill="#a3b8c2"/><rect x="320" y="122" width="3" height="24" fill="#a3b8c2"/>
+  <rect x="330" y="92" width="34" height="44" fill="#3a2a1e"/><rect x="335" y="86" width="5" height="20" fill="#ffd46b"/><rect x="344" y="86" width="5" height="20" fill="#84ceff"/><rect x="353" y="86" width="5" height="20" fill="#ff9f8c"/>
+</symbol>
+<symbol id="lobby-court" viewBox="0 0 375 667" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="lobby-sky" x2="0" y2="1"><stop stop-color="#143043"/><stop offset="1" stop-color="#477580"/></linearGradient>
+    <linearGradient id="lobby-ground" x2="0" y2="1"><stop stop-color="#296573"/><stop offset="1" stop-color="#102b3c"/></linearGradient>
+    <pattern id="lobby-net" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M0 0h9M0 0v9" stroke="#537581" fill="none"/></pattern>
+  </defs>
+  <rect width="375" height="315" fill="url(#lobby-sky)"/>
+  <path d="M237 80h62v7H237zM284 103h58v4h-58zM35 112h80v4H35z" fill="#85a5a3" opacity=".45"/>
+  <path d="M0 242v-86h47v28h27v-48h56v35h33v-18h38v38h35v-84h45v57h36v-22h58v100z" fill="#234454"/>
+  <path d="M4 183h38v6H4zM80 157h44v7H80zM241 125h33v5h-33zM327 157h42v6h-42z" fill="#52727a"/>
+  <path d="M0 230h375v72H0z" fill="#21444e"/>
+  <path d="M0 229h375v6H0zM0 260h375v3H0z" fill="#659096" opacity=".5"/>
+  <path d="M0 270h375v397H0z" fill="url(#lobby-ground)"/>
+  <path d="M113 271h149l113 218v178H0V489z" fill="#316b85"/>
+  <path d="M111 271h4L0 498v-9zm149 0h4l111 218v9zM81 331h213l2 4H79zm-52 103h317l3 5H26zM0 552h375v7H0zM185 438h4v114h-4z" fill="#96b6b4" opacity=".74"/>
+  <path d="M0 153l375 38" stroke="#c7c6ab" stroke-width="2"/>
+  <path d="M14 155l13 2-8 16zM81 162l14 2-9 16zM152 169l14 2-9 16zM223 177l14 2-9 16zM294 184l14 2-9 16zM352 190l14 2-9 16z" fill="#e3bd73"/>
+  <path d="M47 159l14 2-9 16zM119 166l14 2-9 16zM188 173l14 2-9 16zM258 180l14 2-9 16zM331 188l13 1-8 17z" fill="#cf836e"/>
+  <path d="M0 291h375v33H0z" fill="#173946"/><rect y="294" width="375" height="28" fill="url(#lobby-net)"/><path d="M0 289h375v5H0z" fill="#c1cfc0"/>
+  <path d="M12 280h5v62h-5zM358 280h5v62h-5z" fill="#9eb5ae"/>
+  <path d="M0 423h16v4H0zm331 47h44v4h-44zM28 506h54v3H28zm184 76h43v4h-43zM91 603h25v4H91z" fill="#72a0a1" opacity=".32"/>
+</symbol>
+<symbol id="player-face" viewBox="0 0 32 32" shape-rendering="crispEdges">
+  <path d="M4 30v-4h5l4-5h8l3 5h4v4z" fill="var(--outfit,#408e99)"/>
+  <path d="M10 8h13v3h3v8h-4v5h-9v-3h-3z" fill="#d89869"/>
+  <path d="M6 10V6h4V4h14v2h4v6h-7v2h-5v-2h-3v7H8v-9z" fill="#222631"/>
+  <path d="M19 14h3v2h-3zm5 1h2v2h-2z" fill="#172634"/><path d="M19 19h4v1h-4z" fill="#8b523c"/>
+</symbol>
+<symbol id="lobby-player" viewBox="0 0 76 111" shape-rendering="crispEdges">
+  <ellipse cx="36" cy="103" rx="32" ry="6" fill="#071d29" opacity=".61"/>
+  <path d="M18 64h20v16H33v13h-6v9H9v-6h6v-7h5V79h-2zM37 64h16v12h-4v10h5v9h9v7H45v-4h-5v-9h-5V76h2z" fill="#111f2b"/>
+  <path d="M20 68h31v8h-5v6H35v-5h-5v6H19v-8z" fill="#263950"/>
+  <path d="M20 82h10l-3 12H17zm19 1h10v5h5v8H45v-5h-6z" fill="#b97755"/>
+  <path d="M15 93h13v5h-4v4H10v-4h5zm30 2h10v2h7v5H45z" fill="#dfdbbd"/>
+  <path d="M22 34h27v5h6v12h-5v18H20V52h-6V40h8z" fill="var(--outfit-dark,#2a6578)"/>
+  <path d="M22 35h25v7h5v7h-7v17H23V47h-6v-6h5z" fill="var(--outfit,#408e99)"/>
+  <path d="M23 37h6v6h-5v10h-3v-9h-4v-3h6zm19 13h4v13h-4z" fill="var(--outfit-light,#70b7ad)"/>
+  <path d="M27 45h12v3H27zM26 51h7v2h-7z" fill="#e5cd89"/>
+  <path d="M14 48h8v6h-4v8h7v6H13v-3H9v-6h2v-9h3zm37 1h8v7h5v4h-2v6h-7v-3h-5v-6h-4v-5h5z" fill="#d89869"/>
+  <path d="M65 35h2v13h-2v8h-3V44h3z" fill="#201d24"/>
+  <path d="M60 22h12v3h3v13h-3v4H58v-3h-3V26h5z" fill="#25263a"/>
+  <path d="M61 24h10v3h2v10h-2v3H59v-3h-2v-9h4z" fill="var(--paddle,#b5865e)"/>
+  <path d="M62 27h7v3h-7zm-3 5h11v2H59z" fill="#efc390" opacity=".74"/>
+  <path d="M27 14h18v4h5v8h-3v6h-5v6H30v-5h-4V20h1z" fill="#d89869"/>
+  <path d="M23 17v-5h4V8h18v3h5v3h3v7h-7v-2h-5v4h-7v-2h-4v9h-6v-8h-3v-5z" fill="#202735"/>
+  <path d="M29 10h14v3H29zm-5 5h7v2h-7z" fill="#4f4a4c"/><path d="M37 23h4v3h-4zm9 0h3v3h-3z" fill="#1b2b37"/><path d="M40 31h6v2h-6z" fill="#884a40"/>
+  <path d="M27 32h4v4h-4zM47 51h4v4h-4z" fill="#e9b886"/>
+</symbol>
+<symbol id="back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square"/></symbol>
+<symbol id="chk" viewBox="0 0 16 16"><rect width="16" height="16" fill="#f2f6ee"/><path d="M3 8l3 3 7-7" fill="none" stroke="#0b1a24" stroke-width="2.5"/></symbol>
+<symbol id="box" viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" fill="none" stroke="#a3b8c2" stroke-width="2"/></symbol>
+<symbol id="lock" viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="8" fill="none" stroke="#a3b8c2" stroke-width="2"/><path d="M5 7V5a3 3 0 016 0v2" fill="none" stroke="#a3b8c2" stroke-width="2"/></symbol>
+<symbol id="st-avail" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#f2f6ee" stroke-width="2"/></symbol>
+<symbol id="st-ready" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#84ceff" stroke-width="2"/><path d="M8 2a6 6 0 000 12z" fill="#84ceff"/></symbol>
+<symbol id="st-done" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#f2f6ee"/><path d="M4.5 8.5l2.5 2.5 4.5-5" fill="none" stroke="#0b1a24" stroke-width="2"/></symbol>
+<symbol id="st-hid" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="none" stroke="#a3b8c2" stroke-width="2" stroke-dasharray="3 2"/></symbol>
+<symbol id="icon-locker" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM5 16h14M8 7h8m-8 3h8m7 3h-5" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="icon-practice" viewBox="0 0 24 24"><path d="M3 20l6-6m-3-1 6 6m-1-6 4-8h5v5l-7 5zM5 6h2m-1-1v2" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="icon-today" viewBox="0 0 24 24"><path d="M4 5h16v15H4zM4 9h16M8 3v4m8-4v4m-8 7 3 3 5-5" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="icon-board" viewBox="0 0 24 24"><path d="M4 4h16v13H4zM8 17v5m8-5v5M7 11h10M8 7h2m2 0h2m2 0h1m-9 7h2m2 0h2" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="icon-court" viewBox="0 0 24 24"><path d="M3 5h18v14H3zM12 5v14M7 5v14M17 5v14M3 12h4m10 0h4" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="icon-trophy" viewBox="0 0 24 24"><path d="M7 4h10v7l-3 4h-4l-3-4zM6 6H3v5h4m11-5h3v5h-4m-5 4v5m-5 0h10" stroke="currentColor" stroke-width="2" fill="none"/></symbol>
+<symbol id="icon-badge" viewBox="0 0 24 24"><path d="M6 4h12v13l-6 4-6-4z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 7h2v3h3v2h-3v3h-2v-3H8v-2h3z" fill="currentColor"/></symbol>
+<symbol id="icon-paddle" viewBox="0 0 24 24"><path d="M10 3h8l3 3v6l-3 3h-6l-6 6-3-3 6-6V6z" fill="currentColor"/><path d="M12 7h6v2h-6z" fill="#ffffff" opacity=".45"/></symbol>
+<symbol id="icon-coin" viewBox="0 0 24 24"><path d="M8 3h8l5 5v8l-5 5H8l-5-5V8z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M11 7h2v10h-2z" fill="currentColor"/></symbol>
+<symbol id="icon-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z" fill="currentColor"/></symbol>
+</defs>
+</svg>
+
+<div class="page">
+<h1 class="px">Pixel Pickleball V2 screen mockups</h1>
+<p class="lead">Clickable phone mockups with sample data and pixel art placeholders.</p>
+<nav class="jump-nav" aria-label="Screen groups">
+  <a href="#home">Home</a><a href="#play-chooser">Play</a><a href="#live-match">On court</a><a href="#match-result">Result</a><a href="#profile-pupr">Profile</a><a href="#match-history">Match History</a><a href="#court-board">Courts and setup</a><a href="#locker">Locker and Shop</a><a href="#practice">Practice</a><a href="#settings">Settings</a>
+</nav>
+
+<h2 class="px">1. Home and Play</h2>
+<div class="grid">
+
+<!-- HOME returning -->
+<div class="shot" id="home"><h3 tabindex="-1">Home · returning player</h3><p>The equipped player stands in the middle of the court. The two rails have labeled shortcuts and Play sits in the bottom dock.</p>
+<div class="ph lobby">
+  <svg class="lobby-scene" viewBox="0 0 375 667" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#lobby-court"/></svg>
+  <div class="lobby-top">
+    <button class="lobby-profile" data-jump="profile-pupr" aria-description="Opens Profile"><svg class="avatar" aria-hidden="true"><use href="#player-face"/></svg><span><strong data-player-name>Alex</strong><small>Level 3</small><small class="num">AI PUPR <b data-current-rating>3.18</b></small></span></button>
+    <div class="lobby-tools"><button class="utility" data-jump="courts" aria-label="Court · Barangay Court"><svg width="19" height="19" aria-hidden="true"><use href="#icon-court"/></svg>Court</button><button class="utility" data-jump="settings">Settings</button></div>
+  </div>
+  <div class="lobby-stage">
+    <nav class="lobby-rail" aria-label="Equipment and training"><button class="lobby-shortcut" data-jump="locker"><svg width="24" height="24" aria-hidden="true"><use href="#icon-locker"/></svg>Locker</button><button class="lobby-shortcut" data-jump="practice"><svg width="24" height="24" aria-hidden="true"><use href="#icon-practice"/></svg>Practice</button></nav>
+    <div class="lobby-hero"><svg viewBox="0 0 76 111" role="img" aria-label="Your player in a ready stance with the equipped paddle"><use href="#lobby-player"/></svg></div>
+    <nav class="lobby-rail" aria-label="Goals and court games"><button class="lobby-shortcut" data-jump="today"><svg width="24" height="24" aria-hidden="true"><use href="#icon-today"/></svg>Today</button><button class="lobby-shortcut" data-jump="court-board"><svg width="24" height="24" aria-hidden="true"><use href="#icon-board"/></svg>Court Board</button></nav>
+  </div>
+  <div class="lobby-dock">
+    <div class="lobby-next"><svg width="26" height="26" aria-hidden="true"><use href="#icon-court"/></svg><span><strong>Next court · Covered Club</strong><span class="m s">Unlocks at Level 4</span></span></div>
+    <button class="primary px" data-jump="play-chooser">PLAY</button>
+  </div>
+</div></div>
+
+<!-- HOME new -->
+<div class="shot" id="home-first"><h3 tabindex="-1">Home · first visit</h3><p>The starter look, unrated Profile and first reward tell a new player where to begin.</p>
+<div class="ph lobby" style="--paddle:#6f9fb3">
+  <svg class="lobby-scene" viewBox="0 0 375 667" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#lobby-court"/></svg>
+  <div class="lobby-top">
+    <button class="lobby-profile" data-jump="profile-new"><svg class="avatar" aria-hidden="true"><use href="#player-face"/></svg><span><strong>Profile</strong><small>Unrated</small></span></button>
+    <div class="lobby-tools"><button class="utility" data-jump="courts" aria-label="Court · Barangay Court"><svg width="19" height="19" aria-hidden="true"><use href="#icon-court"/></svg>Court</button><button class="utility" data-jump="settings">Settings</button></div>
+  </div>
+  <div class="lobby-stage">
+    <nav class="lobby-rail" aria-label="Equipment and training"><button class="lobby-shortcut" data-jump="locker" data-locker-state="starter"><svg width="24" height="24" aria-hidden="true"><use href="#icon-locker"/></svg>Locker</button><button class="lobby-shortcut" data-jump="practice"><svg width="24" height="24" aria-hidden="true"><use href="#icon-practice"/></svg>Practice</button></nav>
+    <div class="lobby-hero"><svg viewBox="0 0 76 111" role="img" aria-label="Your player with the starter paddle"><use href="#lobby-player"/></svg></div>
+    <nav class="lobby-rail" aria-label="Goals and court games"><button class="lobby-shortcut" data-jump="today"><svg width="24" height="24" aria-hidden="true"><use href="#icon-today"/></svg>Today</button><button class="lobby-shortcut" data-jump="court-board"><svg width="24" height="24" aria-hidden="true"><use href="#icon-board"/></svg>Court Board</button></nav>
+  </div>
+  <div class="lobby-dock">
+    <div class="lobby-next"><svg width="26" height="26" aria-hidden="true"><use href="#icon-paddle"/></svg><span><strong>Earn the Walnut paddle</strong><span class="m s">Finish your first match, win or lose</span></span></div>
+    <button class="primary px" id="first-play" data-jump="guided-casual" style="font-size:19px;letter-spacing:1px">PLAY YOUR FIRST GAME</button>
+    <button class="second" data-toggle-guidance aria-pressed="false">Skip guidance</button>
+  </div>
+</div></div>
+
+<!-- PLAY CHOOSER -->
+<div class="shot" id="play-chooser"><h3 tabindex="-1">Play chooser</h3><p>Two modes lead. Each card says who you play and whether PUPR moves. The other entries sit below.</p>
+<div class="ph">
+  <div class="hdr"><button class="ic" data-back="home" aria-label="Back to Home"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Play</span></div>
+  <div class="body scroll-body">
+    <button class="card" data-jump="casual-matchup" style="background:var(--raised);min-height:112px">
+      <span class="row"><span class="px" style="font-size:22px;font-weight:700">Casual</span><span class="sp"></span><span class="m s">Last played</span></span>
+      <span>vs AI · assists available</span>
+      <span class="m s">Finish +40 Level XP · PUPR does not move</span></button>
+    <button class="card" data-jump="rated-matchup" data-stakes-open="placed" style="background:var(--raised);min-height:112px">
+      <span class="row"><span class="px" style="font-size:22px;font-weight:700">AI Rated</span><span class="sp"></span><span class="chip">COUNTS FOR PUPR</span></span>
+      <span>vs AI · Real Speed · teams drawn</span>
+      <span class="m s">Finish +60 Level XP · changes AI PUPR</span></button>
+    <span class="lbl" style="margin-top:6px">More ways to play</span>
+    <button class="tile" data-jump="court-board"><strong>Court Board</strong><span class="m s end">Next game with Mara</span></button>
+    <button class="tile" data-jump="custom-match"><strong>Custom Match</strong><span class="m s end">Pick seats and rules</span></button>
+    <button class="tile" data-jump="cup"><strong>Cup</strong><span class="m s end">Semifinal ready</span></button>
+    <button class="tile" data-jump="today"><strong>Today</strong><span class="m s end">Land 5 drops · 2 of 5</span></button>
+    <span class="sp"></span>
+    <button class="second" data-jump="courts" style="display:flex;align-items:center;padding:0 12px;gap:8px"><span class="m">Court</span><span>Barangay Court</span></button>
+  </div>
+</div></div>
+
+<!-- MATCHUP -->
+<div class="shot" id="rated-matchup"><h3 tabindex="-1">Matchup face-off · AI Rated</h3><p>Placement progress or estimated rating stakes appear above a fixed Ready dock while the court loads.</p>
+<div class="selector" role="group" aria-label="Matchup rating state" style="margin-bottom:8px">
+  <button type="button" data-stakes="placement" aria-pressed="true">Placement example</button>
+  <button type="button" data-stakes="placed" aria-pressed="false">Placed example</button>
+  <button type="button" data-load-failure aria-pressed="false">Load failed</button>
+</div>
+<div class="ph">
+  <div class="hdr"><button class="ic" data-back="play-chooser" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="t s m" style="font-weight:500;font-size:13px">Barangay Court · Doubles · Game to 7</span><span class="chip">AI RATED</span></div>
+  <div style="position:relative;height:200px;flex-shrink:0;background:#12303f;overflow:hidden">
+    <svg width="375" height="200" viewBox="0 0 375 200" shape-rendering="crispEdges" aria-hidden="true">
+      <rect width="375" height="200" fill="#0e2632"/><polygon points="0,120 375,96 375,200 0,200" fill="#2d78b0"/>
+      <polygon points="0,150 375,122 375,126 0,154" fill="#f2f6ee"/>
+      <polygon points="178,60 196,56 204,200 172,200" fill="#0f2230"/><polygon points="178,60 196,56 196,60 178,64" fill="#f2f6ee"/>
+    </svg>
+    <svg width="70" height="109" style="position:absolute;left:78px;top:78px;color:#4f8ee0" aria-hidden="true"><use href="#pl"/></svg>
+    <svg width="52" height="81" style="position:absolute;left:22px;top:66px;color:#4f8ee0" aria-hidden="true"><use href="#pl"/></svg>
+    <svg width="70" height="109" style="position:absolute;right:78px;top:70px;color:#e0645a;transform:scaleX(-1)" aria-hidden="true"><use href="#pl"/></svg>
+    <svg width="52" height="81" style="position:absolute;right:22px;top:58px;color:#e0645a;transform:scaleX(-1)" aria-hidden="true"><use href="#pl"/></svg>
+  </div>
+  <div class="body scroll-body" style="gap:10px">
+    <div class="two">
+      <div><span class="lbl">Your team</span><div style="font-size:16px;font-weight:600">You · Mara <span class="m s">AI</span></div><span class="m s">Mara tends to dink and reset.</span></div>
+      <div style="text-align:right"><span class="lbl">Opponents</span><div style="font-size:16px;font-weight:600">Dex <span class="m s">AI</span> · June <span class="m s">AI</span></div><span class="m s">Dex drives and attacks.</span></div>
+    </div>
+    <div class="card" id="stakes-placement">
+      <span class="lbl">AI PUPR placement</span><strong>Match 3 of 5</strong><span class="m s">Your first rating appears after match 5.</span>
+    </div>
+    <div id="stakes-placed" hidden>
+      <div class="two">
+        <div class="card"><span class="lbl">If you win</span><strong class="num" style="font-size:18px">+0.07 to +0.08</strong></div>
+        <div class="card"><span class="lbl">If you lose</span><strong class="num" style="font-size:18px">−0.07 to −0.06</strong></div>
+      </div>
+      <div class="m s" style="margin-top:5px">Estimated AI PUPR change for this lineup</div>
+    </div>
+    <span class="m s">Finish +60 Level XP · +10 for a win</span>
+    <span class="s">Today · Land 5 third-shot drops · 2 of 5</span>
+  </div>
+  <div class="dock">
+    <div id="sample-loading" hidden><div class="row s" style="margin-bottom:4px"><span>Loading court…</span><span class="sp"></span><span class="num m">62%</span></div>
+      <div class="bar" role="progressbar" aria-label="Court loading" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><b style="width:62%;background:var(--sky)"></b></div></div>
+    <span id="sample-load-status" role="status" class="s">Court ready</span>
+    <button class="primary px" id="rated-ready" data-jump="live-match" data-live-mode="AI Rated · Real Speed">READY</button>
+    <button class="primary px" id="rated-retry" data-load-retry hidden>RETRY</button>
+  </div>
+</div></div>
+</div>
+
+<h2 class="px">2. On court</h2>
+<div class="grid">
+
+<!-- HUD -->
+<div class="shot" id="live-match"><h3 tabindex="-1">Live match HUD</h3><p>Ball, score, serve cue and the two controls only. Coach prompts use the marked zone at a dead ball. <a class="sky" href="#match-result">View sample result</a>.</p>
+<div class="ph">
+  <svg width="375" height="667" viewBox="0 0 375 667" shape-rendering="crispEdges" style="position:absolute;inset:0" role="img" aria-label="Court from behind your baseline">
+    <rect width="375" height="667" fill="#12303f"/><rect width="375" height="150" fill="#0e2632"/>
+    <polygon points="104,150 271,150 366,560 9,560" fill="#2d78b0"/>
+    <polygon points="104,150 271,150 272,154 103,154" fill="#f2f6ee"/>
+    <polygon points="76,268 299,268 300,272 75,272" fill="#f2f6ee"/>
+    <polygon points="42,412 333,412 334,417 41,417" fill="#f2f6ee"/>
+    <polygon points="9,556 366,556 366,561 9,561" fill="#f2f6ee"/>
+    <rect x="186" y="150" width="3" height="118" fill="#f2f6ee"/><rect x="185" y="417" width="5" height="140" fill="#f2f6ee"/>
+    <polygon points="104,154 186,154 186,268 77,268" fill="#84ceff" opacity=".28"/>
+    <polygon points="104,154 186,154 186,268 77,268" fill="none" stroke="#84ceff" stroke-width="3" stroke-dasharray="8 5"/>
+    <rect x="52" y="318" width="271" height="26" fill="#0f2230" opacity=".88"/><rect x="52" y="314" width="271" height="5" fill="#f2f6ee"/>
+    <circle cx="248" cy="468" r="7" fill="#d6f23c" shape-rendering="auto"/>
+  </svg>
+  <span style="position:absolute;left:96px;top:196px;font-size:13px;font-weight:700;background:#0b1a24;padding:2px 6px;border:2px solid var(--sky)">Serve here</span>
+  <svg width="26" height="40" style="position:absolute;left:128px;top:158px;color:#e0645a" aria-hidden="true"><use href="#pl"/></svg>
+  <svg width="26" height="40" style="position:absolute;left:226px;top:166px;color:#e0645a" aria-hidden="true"><use href="#pl"/></svg>
+  <svg width="50" height="78" style="position:absolute;left:96px;top:396px;color:#4f8ee0" aria-hidden="true"><use href="#pl"/></svg>
+  <svg width="56" height="87" style="position:absolute;left:236px;top:472px;color:#4f8ee0" aria-hidden="true"><use href="#pl"/></svg>
+  <span style="position:absolute;left:246px;top:562px;font-size:12px;font-weight:700;background:#0b1a24;padding:1px 6px">YOU</span>
+  <!-- score -->
+  <div style="position:absolute;left:16px;top:12px;display:flex;align-items:stretch;background:#0b1a24;border:2px solid var(--line)">
+    <span style="padding:6px 10px;display:flex;flex-direction:column;align-items:center"><span class="lbl" style="font-size:12px">You</span><span class="px num" style="font-size:28px;line-height:1">4</span></span>
+    <span style="padding:6px 10px;display:flex;flex-direction:column;align-items:center;border-left:2px solid var(--line)"><span class="lbl" style="font-size:12px">Opp</span><span class="px num" style="font-size:28px;line-height:1">3</span></span>
+    <span style="padding:6px 10px;display:flex;flex-direction:column;justify-content:center;border-left:2px solid var(--line);font-size:12px"><span style="font-weight:700">Your serve</span><span class="m">Server 2</span></span>
+  </div>
+  <button class="ic" data-jump="pause" aria-label="Pause" style="position:absolute;right:16px;top:12px;background:#0b1a24"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14" fill="currentColor"/><rect x="11" y="2" width="4" height="14" fill="currentColor"/></svg></button>
+  <span class="chip" id="live-mode" style="position:absolute;left:16px;top:76px;background:#0b1a24">AI RATED · REAL SPEED</span>
+  <div style="position:absolute;left:16px;right:16px;top:106px;height:36px;border:2px dashed var(--muted);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--muted);background:rgba(11,26,36,.6)">coach prompt zone · dead ball only · never in Rated</div>
+  <div id="live-stick" aria-label="Move stick" style="position:absolute;left:20px;bottom:24px;width:104px;height:104px;border-radius:50%;border:3px solid rgba(242,246,238,.55);background:rgba(11,26,36,.45)"><div style="position:absolute;left:30px;top:30px;width:38px;height:38px;border-radius:50%;background:rgba(242,246,238,.75)"></div></div>
+  <button class="px" id="live-hit" style="position:absolute;right:20px;bottom:30px;width:92px;height:92px;border-radius:50%;background:var(--lime);color:#0b1a24;border:3px solid #0b1a24;font-size:24px;font-weight:700;box-shadow:0 5px 0 var(--lime-d)">HIT</button>
+</div></div>
+
+<!-- PAUSE -->
+<div class="shot" id="pause"><h3 tabindex="-1">Pause</h3><p>Resume leads. Leaving a Rated game states the cost before the tap. The match behind is frozen.</p>
+<div class="ph" style="background:#081219">
+  <div class="body" style="padding:72px 24px 24px;gap:12px">
+    <span class="px" style="font-size:30px;font-weight:700">Paused</span>
+    <span class="m">AI Rated · Barangay Court · You 4, Opponents 3</span>
+    <span class="sp" style="flex:0 0 12px"></span>
+    <button class="primary px" data-back="live-match">RESUME</button>
+    <span class="sp" style="flex:0 0 8px"></span>
+    <button class="second" data-jump="settings">Settings</button>
+    <button class="second" data-jump="replay">Watch last rally</button>
+    <span class="sp"></span>
+    <div class="card" id="rated-leave" style="border-color:var(--coral)"><span class="lbl" style="color:var(--coral)">Leaving counts as a loss</span>
+      <span>The first serve has started. A Rated loss changes PUPR and awards zero completion XP.</span></div>
+    <button class="second" data-jump="home" style="border-color:var(--coral)">Leave match</button>
+  </div>
+</div></div>
+</div>
+
+<h2 class="px">3. After the match</h2>
+<div class="grid">
+
+<!-- RESULT -->
+<div class="shot" id="match-result"><h3 tabindex="-1">Result · placement example</h3><p>Score, placement and earned XP come first. The timeline lives under View Stats.</p>
+<div class="ph">
+  <div class="body" style="padding-top:20px;gap:10px">
+    <div class="row" style="align-items:flex-end"><div><div class="px" style="font-size:38px;font-weight:700;line-height:1">WIN</div><span class="m s">AI Rated · You + Mara vs Dex + June</span></div><span class="sp"></span><span class="px num" style="font-size:38px;font-weight:700;line-height:1">7–5</span></div>
+
+    <div class="two">
+      <div class="card"><span class="lbl">Placement</span><span style="font-size:18px;font-weight:700">3 of 5 done</span><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span></div>
+      <div class="card"><span class="lbl">Level XP</span><span class="num" style="font-size:18px;font-weight:700">+70</span><span class="m s num">60 finish + 10 win</span></div>
+    </div>
+
+    <div>
+      <div class="row s" style="margin-bottom:4px"><span>Level 3</span><span class="sp"></span><span class="num m">260 of 300 XP</span></div>
+      <div class="bar" role="img" aria-label="Level 3 progress: 190 XP before this game, 70 added, 300 needed"><b style="flex:190;background:var(--muted)"></b><b style="flex:70;background:var(--gold)"></b><b style="flex:40"></b></div>
+      <div class="row s" style="margin-top:4px"><span class="key"><span><i class="sw" style="background:var(--muted)"></i>Before</span><span><i class="sw" style="background:var(--gold)"></i>This game</span></span><span class="sp"></span><span>Level 4 opens Covered Club Court</span></div>
+    </div>
+
+    <div class="card" style="flex-direction:row;align-items:center"><div style="flex:1"><span class="lbl">Timing to work on</span><div>9 of 40 graded swings were late.</div></div><button class="second" data-jump="drills" style="padding:0 12px;height:44px">Try timing drill</button></div>
+    <span class="sp"></span>
+    <div class="row s" style="justify-content:space-between"><button class="second" data-jump="match-stats" style="border:0;height:44px;padding:0 4px">View stats</button><button class="second" data-jump="replay" style="border:0;height:44px;padding:0 4px">Watch replay</button><button class="second" data-jump="home" style="border:0;height:44px;padding:0 4px">Home</button></div>
+    <button class="primary px" data-jump="rated-matchup" data-stakes-open="placement">PLAY AGAIN</button>
+  </div>
+</div></div>
+
+<!-- VIEW STATS -->
+<div class="shot" id="match-stats"><h3 tabindex="-1">View Stats · your timing</h3><p>Direct labels and counts show how often each timing grade appeared. The scoring timeline and miss outcomes each get their own view.</p>
+<div class="ph">
+  <div class="hdr"><button class="ic" id="stats-back" aria-label="Back to Result" data-back="match-result"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Match stats</span></div>
+  <div class="body scroll-body" style="gap:10px">
+    <div class="card" style="gap:8px">
+      <div class="row"><span class="lbl">Your timing</span><span class="sp"></span><span class="m s">40 graded swings</span></div>
+      <div><span class="big num">25</span> <span>of 40 on time</span></div>
+      <span class="m s">On time is Good plus Perfect. Each bar is a share of all 40 graded swings.</span>
+      <div class="hbar timing-row"><span>Perfect</span><span class="bar" aria-hidden="true"><b style="width:27.5%;background:var(--t-perfect)"></b></span><b class="num">11</b></div>
+      <div class="hbar timing-row"><span>Good</span><span class="bar" aria-hidden="true"><b style="width:35%;background:var(--t-good)"></b></span><b class="num">14</b></div>
+      <div class="hbar timing-row"><span>Early</span><span class="bar" aria-hidden="true"><b style="width:15%;background:var(--t-early)"></b></span><b class="num">6</b></div>
+      <div class="hbar timing-row"><span>Late</span><span class="bar" aria-hidden="true"><b style="width:22.5%;background:var(--t-late)"></b></span><b class="num">9</b></div>
+    </div>
+
+    <div class="card" style="gap:7px">
+      <div class="row"><span class="lbl">Your recorded misses</span><span class="sp"></span><span class="m s">5 misses</span></div>
+      <div class="hbar"><span>Into the net</span><span><span class="b" style="display:block;width:100%"></span></span><b class="num">2</b></div>
+      <div class="hbar"><span>Out</span><span><span class="b" style="display:block;width:50%"></span></span><b class="num">1</b></div>
+      <div class="hbar"><span>Early swing</span><span><span class="b" style="display:block;width:50%"></span></span><b class="num">1</b></div>
+      <div class="hbar"><span>Late swing</span><span><span class="b" style="display:block;width:50%"></span></span><b class="num">1</b></div>
+    </div>
+
+    <details class="card score-timeline">
+      <summary>Score timeline · 12 points</summary>
+      <svg class="chart" viewBox="0 0 320 88" role="img" aria-label="Score difference after each scoring point. You won the last two points from 5–5.">
+        <line x1="48" y1="44" x2="309" y2="44" class="chart-grid"/>
+        <path id="score-trace" class="chart-rating"/>
+        <line id="score-cursor" y1="9" y2="77" class="chart-cursor"/>
+        <circle id="score-point" r="5" class="chart-selected"/>
+        <text x="0" y="18" class="chart-label">Ahead</text><text x="0" y="48" class="chart-label">Tied</text><text x="0" y="77" class="chart-label">Behind</text>
+      </svg>
+      <input id="scoring-point" type="range" min="0" max="12" value="12" aria-label="Scoring point">
+      <output for="scoring-point" id="score-readout" class="s num">Point 12 of 12 · 7–5 · You win</output>
+    </details>
+    <div class="card" style="border-style:dashed"><span class="lbl">Timing by shot</span><span class="m s">This match has overall timing. Shot breakdowns need a grade linked to each recorded shot.</span></div>
+  </div>
+  <div class="dock"><button class="second" data-jump="drills">Try timing drill</button></div>
+</div></div>
+
+<!-- SHOT TREE -->
+<div class="shot" id="shot-tree"><h3 tabindex="-1">Shot Tree · Kitchen branch</h3><p>Each state has its own shape and a word, so it never rests on colour. Mastery is three pips. Locked shots still open. The key sits at the bottom of the screen.</p>
+<div class="ph">
+  <div class="hdr"><button class="ic" data-back="practice" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Shot Tree</span><button class="second" data-tree-list aria-pressed="false" style="height:44px;padding:0 12px">List</button></div>
+  <div class="body" style="gap:10px">
+    <div class="tabs" role="group" aria-label="Shot branch"><button data-tree-branch="Serve" aria-pressed="false">Serve</button><button data-tree-branch="Baseline" aria-pressed="false">Baseline</button><button data-tree-branch="Kitchen" aria-pressed="true">Kitchen</button><button data-tree-branch="Hands" aria-pressed="false">Hands</button></div>
+    <div class="branch-list" id="kitchen-shots">
+    <button data-jump="shot-viewer" data-shot="Dink" class="node"><svg width="20" height="20"><use href="#st-done"/></svg><span style="flex:1"><span class="n">Dink</span><br><span class="m s">Learned · 88 landed</span></span><span class="tier" aria-label="Mastery: silver"><i class="on"></i><i class="on"></i><i></i></span></button>
+    <button data-jump="shot-viewer" data-shot="Roll Dink" class="node child" style="border-color:var(--sky)"><svg width="20" height="20"><use href="#st-ready"/></svg><span style="flex:1"><span class="n">Roll Dink</span><br><span class="m s">Ready to learn · 6 of 10 in matches</span></span><span class="s" style="font-weight:700">Trial</span></button>
+    <button data-jump="shot-viewer" data-shot="Slice Dink" class="node child"><svg width="20" height="20"><use href="#lock"/></svg><span style="flex:1"><span class="n">Slice Dink</span><br><span class="m s">Locked · pass its trial or land it in matches</span></span></button>
+    <button data-jump="shot-viewer" data-shot="Dink Volley" class="node child"><svg width="20" height="20"><use href="#st-avail"/></svg><span style="flex:1"><span class="n">Dink Volley</span><br><span class="m s">Available · 2 of 10 in matches</span></span></button>
+    <div class="node child" style="border-style:dashed"><svg width="20" height="20"><use href="#st-hid"/></svg><span style="flex:1"><span class="n m">Hidden shot</span><br><span class="m s">A soft ball that drops just past the net</span></span></div>
+    </div>
+    <div class="branch-list" id="other-shots" hidden></div>
+    <span class="sp"></span>
+    <div class="card" style="gap:8px"><span class="lbl">Key</span>
+      <div class="key"><span><svg width="16" height="16"><use href="#st-avail"/></svg>Available</span><span><svg width="16" height="16"><use href="#st-ready"/></svg>Ready to learn</span><span><svg width="16" height="16"><use href="#st-done"/></svg>Learned</span><span><svg width="16" height="16"><use href="#lock"/></svg>Locked</span><span><svg width="16" height="16"><use href="#st-hid"/></svg>Hidden</span>
+      <span><span class="tier"><i class="on"></i><i></i><i></i></span>Bronze</span><span><span class="tier"><i class="on"></i><i class="on"></i><i></i></span>Silver</span><span><span class="tier"><i class="on"></i><i class="on"></i><i class="on"></i></span>Gold</span></div></div>
+  </div>
+</div></div>
+
+<!-- READINESS -->
+<div class="shot" id="online-readiness"><h3 tabindex="-1">Profile · Online Readiness with the rating ruler</h3><p>One ruler puts your rating, the AI regulars, the online minimum and the AI ceiling on the same scale. The checklist names the one missing step.</p>
+<div class="ph">
+  <div class="hdr"><button class="ic" data-back="profile-pupr" aria-label="Back to Profile"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Online Readiness</span></div>
+  <div class="body" style="gap:10px">
+    <div class="card" style="gap:4px">
+      <div class="row"><span class="lbl">AI PUPR</span><span class="sp"></span><span class="m s">Provisional · 9 rated games</span></div>
+      <div><span class="big num">3.18</span> <span class="m num">· 0.07 below the online minimum</span></div>
+      <svg class="chart" viewBox="0 0 327 112" role="img" aria-label="Rating scale from 2.00 to 5.00. You 3.18. AI regulars at 2.50, 3.00 and 3.50. Online minimum 3.25. AI ceiling 5.00.">
+        <rect x="8" y="50" width="300" height="10" fill="#0a161e" stroke="#355a6d" stroke-width="2"/>
+        <rect x="9" y="51" width="117" height="8" fill="#a3b8c2"/>
+        <g fill="#0b1a24" stroke="#f2f6ee" stroke-width="2"><circle cx="58" cy="55" r="5"/><circle cx="108" cy="55" r="5"/><circle cx="158" cy="55" r="5"/></g>
+        <line x1="133" y1="40" x2="133" y2="84" stroke="#84ceff" stroke-width="2" stroke-dasharray="4 3"/>
+        <line x1="308" y1="30" x2="308" y2="66" stroke="#f2f6ee" stroke-width="2"/>
+        <path d="M126 46l-6-10h12z" fill="#f2f6ee"/>
+        <g font-size="12" fill="#f2f6ee" font-family="Inter,system-ui,sans-serif">
+          <text x="126" y="28" text-anchor="middle" font-weight="700">You 3.18</text>
+          <text x="308" y="24" text-anchor="end">AI ceiling 5.00</text>
+          <text x="137" y="98" fill="#84ceff" font-weight="700">Online minimum 3.25</text>
+          <g fill="#a3b8c2"><text x="8" y="78">2.00</text><text x="58" y="78" text-anchor="middle">2.50</text><text x="108" y="78" text-anchor="middle">3.00</text><text x="162" y="78" text-anchor="middle">3.50</text>
+          <text x="8" y="110">Circles: AI regulars</text></g>
+        </g>
+      </svg>
+    </div>
+
+    <span class="lbl">To play online</span>
+    <div class="card" style="gap:0;padding:4px 12px">
+      <div class="row" style="min-height:44px"><svg width="18" height="18"><use href="#chk"/></svg><span style="flex:1">Rule lessons</span><span class="m s">Done</span></div>
+      <div class="row" style="min-height:44px;border-top:1px solid var(--line)"><svg width="18" height="18"><use href="#chk"/></svg><span style="flex:1">One Real Speed win</span><span class="m s">Done</span></div>
+      <div class="row" style="min-height:44px;border-top:1px solid var(--line)"><svg width="18" height="18"><use href="#chk"/></svg><span style="flex:1">5 placement games</span><span class="m s">Done</span></div>
+      <div class="row" style="min-height:48px;border-top:1px solid var(--line)"><svg width="18" height="18"><use href="#box"/></svg><span style="flex:1;font-weight:700">AI PUPR 3.25 or higher</span><span class="s num">3.18</span></div>
+    </div>
+    <div class="card"><span class="lbl">Timing · last 5 AI Rated games</span><span>11 of 24 graded swings were late.</span></div>
+    <span class="m s">Online play is not open in this beta.</span>
+    <span class="sp"></span>
+    <div class="two"><button class="primary px" data-jump="drills" style="height:48px;font-size:16px;letter-spacing:1px;box-shadow:0 4px 0 var(--lime-d)">PRACTISE TIMING</button><button class="second" data-jump="rated-matchup" data-stakes-open="placed">Play AI Rated</button></div>
+  </div>
+</div></div>
+</div>
+
+<h2 class="px">4. Profile and match history</h2>
+<div class="grid">
+  <div class="shot" id="profile-pupr"><h3 tabindex="-1">Profile · AI PUPR by match</h3><p>Select a rated match to see what moved your rating. The first point is the placement reveal.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home" aria-label="Back to Home"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Profile · <span data-player-name>Alex</span></span><button class="utility" data-jump="edit-profile">Edit Profile</button></div>
+      <div class="body scroll-body" style="gap:10px">
+        <div class="card">
+          <div class="row"><span class="lbl">Current AI PUPR</span><span class="sp"></span><span class="m s">Provisional</span></div>
+          <div class="row"><strong class="big num" id="pupr-current">3.18</strong><span class="m s">9 rated matches</span></div>
+        </div>
+        <div class="card">
+          <div class="row"><span class="lbl">Rating trend</span><span class="sp"></span><span class="m s">Since placement</span></div>
+          <div class="plot-area">
+            <svg class="chart" viewBox="0 0 320 152" role="img" id="pupr-plot" aria-label="AI PUPR by rated match"></svg>
+            <div class="match-index" role="group" aria-label="Inspect an AI Rated match" id="pupr-matches"></div>
+          </div>
+          <div class="m s" style="text-align:center">Rated match number</div>
+        </div>
+        <div class="card" id="pupr-selection" aria-live="polite"></div>
+        <div class="profile-links" aria-label="Profile destinations">
+          <button class="tile" data-jump="locker"><strong>Locker</strong><span class="m s end">Equipped look</span></button>
+          <button class="tile" data-jump="shot-tree"><strong>Shot Tree</strong><span class="m s end">Shot mastery</span></button>
+          <button class="tile" data-jump="badges"><strong>Badges</strong><span class="m s end">2 earned</span></button>
+          <button class="tile" data-jump="online-readiness"><strong>Online Readiness</strong><span class="m s end">3 of 4 checks</span></button>
+          <button class="tile" data-jump="leaderboards"><strong>Leaderboards</strong><span class="m s end">Preview</span></button>
+        </div>
+      </div>
+      <div class="dock"><button type="button" class="second" data-jump="match-history">View match history</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="match-history"><h3 tabindex="-1">Match history · results and details</h3><p>Filter by mode and pick a result. The trend and rated results share the same sample records.</p>
+    <div class="ph">
+      <div class="hdr"><button type="button" class="ic" data-back="profile-pupr" aria-label="Back to Profile"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Match History</span></div>
+      <div class="body" style="gap:9px">
+        <div class="selector" role="group" aria-label="Match history filter">
+          <button type="button" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" data-filter="rated" aria-pressed="false">AI Rated</button>
+          <button type="button" data-filter="casual" aria-pressed="false">Casual</button>
+        </div>
+        <div class="card" id="history-detail" aria-live="polite"></div>
+        <span class="m s" id="history-count" aria-live="polite"></span>
+        <div class="history-list" id="history-list" role="group" aria-label="Recent matches"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<h2 class="px">5. Courts, events and setup</h2>
+<div class="grid">
+  <div class="shot" id="court-board"><h3 tabindex="-1">Court Board</h3><p>See who is on court, set the rotation and join the next lineup.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Court Board</span><button class="utility" data-jump="courts">Courts</button></div>
+      <svg class="scene-strip" viewBox="0 0 375 210" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Barangay Court"><use href="#hero"/></svg>
+      <div class="body scroll-body">
+        <div class="card"><span class="lbl">Next game · Casual doubles</span><strong>You + Mara vs Dex + June</strong><span class="m s">Barangay Court · Game to 7 · Level XP</span></div>
+        <div class="selector" role="group" aria-label="Court rotation"><button data-rotation="split" aria-pressed="true">Split</button><button data-rotation="challenge" aria-pressed="false">Challenge</button></div>
+        <span class="m" id="rotation-note">Winning partners split for the next game.</span>
+        <div class="card"><span class="lbl">Paddle rack · next four</span><div class="mini-labels" style="grid-template-columns:repeat(4,1fr)"><span>You</span><span>Mara</span><span>Dex</span><span>June</span></div></div>
+      </div>
+      <div class="dock"><button class="primary px" data-jump="casual-matchup" data-match-source="board">JOIN NEXT GAME</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="courts"><h3 tabindex="-1">Courts</h3><p>Each venue card gives its availability or the exact unlock.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Courts</span></div>
+      <div class="body scroll-body">
+        <button class="tile" data-jump="court-detail" data-court-preview="barangay"><span class="tile-art"><svg width="24" height="24" aria-hidden="true"><use href="#icon-court"/></svg></span><span><strong>Barangay Court</strong><span class="m s">Outdoor · Current</span></span></button>
+        <button class="tile" data-jump="court-detail" data-court-preview="covered"><span class="tile-art"><svg width="21" height="21" aria-hidden="true"><use href="#lock"/></svg></span><span><strong>Covered Club Court</strong><span class="m s">Indoor · Unlocks at Level 4</span></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot" id="court-detail"><h3 tabindex="-1">Court Detail</h3><p>Preview the venue and check the unlock before changing courts.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="courts" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Court Detail</span></div>
+      <svg class="scene-strip" viewBox="0 0 375 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#hero"/><g id="covered-roof" hidden><path d="M0 0h375v39H0zm0 14l185 49L375 14v8L185 74 0 22z" fill="#5f8190"/><path d="M19 25h12v184H19zM344 25h12v184h-12z" fill="#9ab5ba"/></g></svg>
+      <div class="body scroll-body">
+        <div class="card"><span id="court-state" class="lbl">Unlocks at Level 4</span><strong id="court-name" class="px big">Covered Club Court</strong><span id="court-description" class="m">An indoor court with roof lights and covered stands.</span></div>
+        <div class="card" id="court-unlock"><span class="lbl">Venue unlock</span><span id="court-level-progress">Current Level 3 · Unlocks at 4</span><progress id="court-level-bar" value="3" max="4" aria-label="Level required for court"></progress></div>
+      </div>
+      <div class="dock"><button id="court-select" class="primary px" disabled>UNLOCKS AT LEVEL 4</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="custom-match"><h3 tabindex="-1">Custom Match</h3><p>Choose Singles or Doubles, then tap a seat to see its AI options.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="play-chooser" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Custom Match</span></div>
+      <div class="body scroll-body">
+        <div class="selector" role="group" aria-label="Match format"><button data-format="Singles" aria-pressed="false">Singles</button><button data-format="Doubles" aria-pressed="true">Doubles</button></div>
+        <div class="card"><span class="lbl">Casual · earns Level XP</span><span>Choose a lineup and options for this game.</span></div>
+        <span class="lbl">Your side</span>
+        <button class="tile" data-jump="bot-picker" data-seat="partner"><span><strong>Partner</strong><span class="m s" data-seat-name="partner">Mara · AI</span></span><span class="end sky">Choose</span></button>
+        <span class="lbl">Opponents</span>
+        <button class="tile" data-jump="bot-picker" data-seat="opponent"><span><strong>Opponent 1</strong><span class="m s" data-seat-name="opponent">Dex · AI</span></span><span class="end sky">Choose</span></button>
+        <button class="tile" data-jump="bot-picker" data-seat="opponent2"><span><strong>Opponent 2</strong><span class="m s" data-seat-name="opponent2">June · AI</span></span><span class="end sky">Choose</span></button>
+        <button class="tile" data-jump="courts"><strong>Court</strong><span class="end m s">Barangay Court</span></button>
+        <details class="card"><summary>Options</summary><label class="field">Game to<select id="custom-length"><option>7</option><option>11</option></select></label><label class="choice"><input id="custom-assists" type="checkbox" checked>Timing assists</label></details>
+      </div>
+      <div class="dock"><button class="primary px" data-jump="casual-matchup" data-match-source="custom">SEE MATCHUP</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="bot-picker"><h3 tabindex="-1">Choose a bot</h3><p>Style and difficulty help you choose a partner or opponent for one seat.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="custom-match" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t" id="bot-role">Choose partner</span></div>
+      <div class="body scroll-body">
+        <div class="preview-figure" id="bot-portrait" style="--outfit:#9889bc;--outfit-dark:#5c5b82;--outfit-light:#c8b7d4"><svg viewBox="0 0 76 111" aria-hidden="true"><use href="#lobby-player"/></svg><span class="caption">AI regular</span></div>
+        <div class="card"><strong id="bot-name">Mara</strong><span id="bot-style" class="sky">Patient Dinker · Intermediate</span><span id="bot-tendency" class="m">Tends to dink and reset when a rally slows down.</span></div>
+        <div class="selector" role="group" aria-label="Available bots"><button data-bot="Auto" aria-pressed="false">Auto</button><button data-bot="Mara" aria-pressed="true">Mara</button><button data-bot="Dex" aria-pressed="false">Dex</button><button data-bot="June" aria-pressed="false">June</button></div>
+        <span class="m s">Players in another seat are unavailable here. Auto fills open seats.</span>
+      </div>
+      <div class="dock"><button class="primary px" data-bot-apply id="bot-apply">CHOOSE MARA</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="casual-matchup"><h3 tabindex="-1">Matchup · Casual and Custom</h3><p>Preview the named lineup, assists and XP before Ready.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="play-chooser" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t" id="casual-title">Casual</span><span class="chip">LEVEL XP</span></div>
+      <svg class="scene-strip" viewBox="0 0 375 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#hero"/></svg>
+      <div class="body scroll-body">
+        <div class="card"><span class="lbl" id="casual-rules">Barangay Court · Doubles · Game to 7</span><strong id="casual-lineup">You + Mara vs Dex + June</strong><span class="m s" id="casual-assists">Timing assists on · AI teammates and opponents</span></div>
+        <div class="card"><span class="lbl">Match rewards</span><strong class="gold">+40 Level XP on completion</strong><span class="m s">+10 for a win · PUPR stays the same</span></div>
+      </div>
+      <div class="dock"><span class="m s">Court ready</span><button class="primary px" data-jump="live-match" data-live-mode="Casual · Level XP">READY</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="today"><h3 tabindex="-1">Today</h3><p>The challenge shows the goal, current count and eligible matches.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Today</span></div>
+      <div class="body scroll-body">
+        <div class="card"><svg class="gold" width="26" height="26" aria-hidden="true"><use href="#icon-today"/></svg><span class="lbl">Daily challenge</span><strong>Land 5 third-shot drops</strong><div id="goal-steps" class="segments" role="img" aria-label="2 of 5"><span class="done"></span><span class="done"></span><span></span><span></span><span></span></div><span class="num" id="goal-count">2 of 5 landed</span><span class="m">Eligible in Casual and AI Rated</span></div>
+        <div class="card"><span class="lbl">First win</span><strong>Win one eligible game</strong><span class="m">Your bonus appears on Result.</span></div>
+      </div>
+      <div class="dock"><button class="primary px" data-jump="casual-matchup" data-match-source="casual">PLAY CASUAL</button><button class="second" data-jump="rated-matchup" data-stakes-open="placed">Play AI Rated</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="cup"><h3 tabindex="-1">Cup</h3><p>Start from the next match. The bracket shows which rounds are complete.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="play-chooser" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Barangay Cup</span></div>
+      <div class="body scroll-body">
+        <div class="card"><svg class="gold" width="30" height="30" aria-hidden="true"><use href="#icon-trophy"/></svg><span class="lbl">Next · Semifinal</span><strong>You + Mara vs Dex + June</strong><span class="m">Doubles · Game to 7 · Barangay Court</span></div>
+        <div class="card"><span class="lbl">Bracket</span><div class="tile"><span><strong>Quarterfinal</strong><span class="m s">Won 7–4</span></span></div><div class="tile"><span><strong>Semifinal</strong><span class="sky s">Ready</span></span></div><div class="tile"><span><strong>Final</strong><span class="m s">Win the semifinal to advance</span></span></div></div>
+      </div>
+      <div class="dock"><button class="primary px" data-jump="casual-matchup" data-match-source="cup">PLAY NEXT ROUND</button></div>
+    </div>
+  </div>
+</div>
+
+<h2 class="px">6. Locker and Shop</h2>
+<div class="grid">
+  <div class="shot" id="locker"><h3 tabindex="-1">Locker · preview and equip</h3><p>Preview a paddle or outfit on the same pose used by Home. Equip applies the look.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Locker</span><button class="utility" data-jump="shop">Shop preview</button></div>
+      <div class="body scroll-body">
+        <div class="preview-figure" id="locker-figure"><svg viewBox="0 0 76 111" role="img" aria-label="Selected outfit and paddle on your player"><use href="#lobby-player"/></svg><span class="caption" id="locker-preview-state">Equipped</span></div>
+        <div class="selector" role="group" aria-label="Locker category"><button data-locker-tab="Paddle" aria-pressed="true">Paddle</button><button data-locker-tab="Outfit" aria-pressed="false">Outfit</button><button data-locker-tab="Character" aria-pressed="false">Character</button><button data-locker-tab="Accent" aria-pressed="false">Accent</button></div>
+        <div class="option-grid" id="locker-options"></div>
+        <div class="card"><strong id="locker-item-title">Walnut</strong><span id="locker-item-note" class="m s">Earned after finishing one match.</span></div>
+      </div>
+      <div class="dock"><button class="primary px" id="locker-equip" data-equip disabled>EQUIPPED</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="shop"><h3 tabindex="-1">Shop · future concept</h3><p>The featured item uses the same preview as Locker. The wallet appears once the shop ships.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="locker" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Shop</span><span class="utility gold"><svg width="18" height="18" aria-hidden="true"><use href="#icon-coin"/></svg><span class="num" data-wallet>340</span> coins</span></div>
+      <div class="body scroll-body">
+        <div class="preview-figure" style="--outfit:#a8655b;--outfit-dark:#643e53;--outfit-light:#d89976"><svg viewBox="0 0 76 111" aria-hidden="true"><use href="#lobby-player"/></svg></div>
+        <div class="card"><span class="lbl">Featured outfit</span><strong>Sunset Club</strong><span class="m">Terracotta warm-up jersey · Outfit</span></div>
+        <button class="tile" data-jump="shop-item"><span><strong>Sunset Club</strong><span class="m s">Preview item</span></span><span id="shop-price" class="gold end">180 coins</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot" id="shop-item"><h3 tabindex="-1">Shop item and confirmation</h3><p>Show the exact price and resulting balance before the sample purchase.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="shop" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Sunset Club</span></div>
+      <div class="body scroll-body">
+        <div class="preview-figure" style="--outfit:#a8655b;--outfit-dark:#643e53;--outfit-light:#d89976"><svg viewBox="0 0 76 111" role="img" aria-label="Sunset Club jersey preview"><use href="#lobby-player"/></svg></div>
+        <div class="card"><span class="lbl">Outfit · appearance</span><strong>Sunset Club jersey</strong><span class="m">Wear it in Home, Matchup and on court.</span></div>
+        <div class="mini-labels" id="shop-confirm" hidden><span><strong class="num" data-wallet>340</strong>Balance</span><span><strong class="num">180</strong>Price</span><span><strong class="num">160</strong>After purchase</span></div>
+        <span class="status-line" id="purchase-status" role="status"></span>
+        <button class="second" id="cancel-purchase" data-purchase="cancel" hidden>Cancel</button>
+      </div>
+      <div class="dock"><button class="primary px" data-purchase="review" id="purchase-button">BUY FOR 180 COINS</button></div>
+    </div>
+  </div>
+</div>
+
+<h2 class="px">7. Practice and onboarding</h2>
+<div class="grid">
+  <div class="shot" id="guided-casual"><h3 tabindex="-1">Guided Casual · first ball</h3><p>One tip appears at a moment when the player can use it.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home-first" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">First game</span></div>
+      <svg class="scene-strip" style="height:240px" viewBox="0 0 375 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#hero"/></svg>
+      <div class="body scroll-body"><div class="card"><span class="lbl" id="guide-step">Movement</span><strong id="guide-tip">Move the stick to get behind the ball.</strong></div><div class="row"><button class="second" data-jump="casual-matchup" style="flex:1">Skip guidance</button></div></div>
+      <div class="dock"><button class="primary px" data-guide-next id="guide-next">PREVIEW NEXT TIP</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="practice"><h3 tabindex="-1">Practice</h3><p>Open the Shot Tree or pick something specific to learn.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Practice</span></div>
+      <svg class="scene-strip" viewBox="0 0 375 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#hero"/><path d="M129 166Q182 46 254 112" fill="none" stroke="#ffd46b" stroke-width="4" stroke-dasharray="6 5"/><circle cx="254" cy="112" r="6" fill="#ffd46b"/></svg>
+      <div class="body scroll-body">
+        <button class="tile" data-jump="shot-tree"><span class="tile-art"><svg width="24" height="24" aria-hidden="true"><use href="#icon-practice"/></svg></span><span><strong>Shot Tree</strong><span class="m s">Explore, learn and master shots</span></span></button>
+        <button class="tile" data-jump="lesson" data-lesson="Controls"><span><strong>Controls</strong><span class="m s">Movement, aim and contact</span></span></button>
+        <button class="tile" data-jump="lesson" data-lesson="Rules"><span><strong>Rules</strong><span class="m s">Serve, two bounces and the kitchen</span></span></button>
+        <button class="tile" data-jump="drills"><span><strong>Drills</strong><span class="m s">Timing, return or soft game</span></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot" id="lesson"><h3 tabindex="-1">Controls and Rules lessons</h3><p>One skill or rule per card, with a way to try it on court.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="practice" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t" id="lesson-title">Controls</span></div>
+      <div class="body scroll-body" id="lesson-list"><div class="card"><strong>Move the stick</strong><span class="m">Get behind the ball before you swing.</span></div><div class="card"><strong>Time your hit</strong><span class="m">Tap Hit as the ball reaches you.</span></div></div>
+      <div class="dock"><button class="primary px" data-jump="guided-casual">TRY ON COURT</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="drills"><h3 tabindex="-1">Drills</h3><p>Choose a drill by the skill it helps you improve.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="practice" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Drills</span></div>
+      <div class="body scroll-body">
+        <button class="tile" data-jump="auto-feed" data-feed="Timing"><span><strong>Timing</strong><span class="m s">Repeat a predictable feed and work on late swings</span></span></button>
+        <button class="tile" data-jump="auto-feed" data-feed="Deep Return"><span><strong>Return</strong><span class="m s">Aim a deep return into the back half</span></span></button>
+        <button class="tile" data-jump="shot-viewer" data-shot="Roll Dink"><span><strong>Soft Game</strong><span class="m s">Learn the Roll Dink, then try the feed</span></span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot" id="shot-viewer"><h3 tabindex="-1">Shot Viewer</h3><p>See the shot, its conditions and a way to practise it.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="shot-tree" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t" id="shot-title">Roll Dink</span></div>
+      <div class="body scroll-body">
+        <svg class="scene-strip" viewBox="0 0 375 210" role="img" aria-label="Illustrative shot arc"><use href="#hero"/><path id="demo-trajectory" d="M180 179Q188 72 243 120" fill="none" stroke="#ffd46b" stroke-width="4" stroke-dasharray="6 5"/><circle id="demo-ball" cx="243" cy="120" r="6" fill="#ffd46b"/></svg>
+        <div class="selector" role="group" aria-label="Demo playback"><button data-watch-demo>Watch</button><button data-demo-speed="1×" aria-pressed="true">1×</button><button data-demo-speed="¼×" aria-pressed="false">¼×</button></div>
+        <div class="card"><span class="lbl">When to use</span><strong id="shot-condition">A reachable ball at the kitchen</strong><span class="m" id="shot-input">Meet the ball in front and guide it low over the net.</span></div>
+        <div class="card" id="shot-progress"><span class="lbl">Match progress</span><strong>6 of 10 landed</strong><progress value="6" max="10" aria-label="Roll Dink mastery progress"></progress></div>
+        <button class="second" id="start-shot-trial" data-jump="auto-feed" data-feed-trial>Start Trial</button>
+      </div>
+      <div class="dock"><button class="primary px" data-jump="auto-feed">TRY IT</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="auto-feed"><h3 tabindex="-1">Auto Feed · practice launcher</h3><p>Auto repeats the feed. Manual lets you request each ball.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="shot-viewer" aria-label="Done, go back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t" id="feed-title">Roll Dink Feed</span></div>
+      <svg class="scene-strip" viewBox="0 0 375 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><use href="#hero"/></svg>
+      <div class="body scroll-body">
+        <div class="selector" role="group" aria-label="Ball feed mode"><button data-feed-mode="Auto" aria-pressed="true">Auto</button><button data-feed-mode="Manual" aria-pressed="false">Manual</button></div>
+        <div class="card"><span class="lbl">Launcher</span><strong id="feed-status" role="status">Ready to feed</strong><span class="m s">Demo counters record feeds. Match timing would require the real shot.</span></div>
+        <div class="mini-labels"><span><strong id="feed-count">0</strong>Fed</span><span><strong>—</strong>On time</span><span><strong>—</strong>Landed</span></div>
+      </div>
+      <div class="dock"><button class="primary px" id="feed-action" data-feed-action>START FEED</button><button class="second" data-back="shot-viewer">Done</button></div>
+    </div>
+  </div>
+</div>
+
+<h2 class="px">8. Profile, rewards and records</h2>
+<div class="grid">
+  <div class="shot" id="profile-new"><h3 tabindex="-1">Profile · first visit</h3><p>An unrated player sees the placement path and an empty history.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home-first" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Profile</span></div>
+      <div class="body scroll-body">
+        <div class="preview-figure" style="--paddle:#6f9fb3"><svg viewBox="0 0 76 111" aria-hidden="true"><use href="#lobby-player"/></svg></div>
+        <div class="card"><span class="lbl">AI PUPR</span><strong>Unrated · 0 of 5 placements</strong><span class="m">Your first rating appears after five AI Rated games.</span></div>
+        <div class="card"><strong>Match History</strong><span class="m">Finished games will appear here.</span></div>
+        <button class="tile" data-jump="locker" data-locker-state="starter"><strong>Locker</strong><span class="end m s">Starter kit</span></button>
+      </div>
+      <div class="dock"><button class="primary px" data-jump="guided-casual">PLAY FIRST GAME</button><button class="second" data-jump="rated-matchup" data-stakes-open="first">See AI Rated</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="edit-profile"><h3 tabindex="-1">Edit Profile</h3><p>Save a display name and see it on Home.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="profile-pupr" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Edit Profile</span></div>
+      <div class="body scroll-body"><label class="field">Display name<input id="profile-name-input" type="text" maxlength="24" value="Alex" autocomplete="off"></label><button class="tile" data-jump="locker"><strong>Change your look</strong><span class="end m s">Locker</span></button></div>
+      <div class="dock"><button data-save-name class="primary px">SAVE PROFILE</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="badges"><h3 tabindex="-1">Badges</h3><p>Each badge shows its earned or locked state and opens its requirement.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="profile-pupr" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Badges</span></div>
+      <div class="body scroll-body"><div class="option-grid">
+        <button class="tile" data-jump="badge-detail" data-badge="First Match"><span class="tile-art gold"><svg width="31" height="31" aria-hidden="true"><use href="#icon-badge"/></svg></span><span><strong>First Match</strong><span class="m s">Earned</span></span></button>
+        <button class="tile" data-jump="badge-detail" data-badge="Placed"><span class="tile-art gold"><svg width="31" height="31" aria-hidden="true"><use href="#icon-badge"/></svg></span><span><strong>Placed</strong><span class="m s">Earned</span></span></button>
+        <button class="tile" data-jump="badge-detail" data-badge="Soft Hands"><span class="tile-art"><svg width="27" height="27" aria-hidden="true"><use href="#lock"/></svg></span><span><strong>Soft Hands</strong><span class="m s">6 of 10</span></span></button>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="shot" id="badge-detail"><h3 tabindex="-1">Badge Detail</h3><p>See how the badge is earned and how far you have to go.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="badges" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t" id="badge-title">Soft Hands</span></div>
+      <div class="body scroll-body"><div class="card"><svg class="gold" width="70" height="70" aria-hidden="true"><use href="#icon-badge"/></svg><span class="lbl" id="badge-state">Locked · 6 of 10</span><strong id="badge-rule">Land 10 Roll Dinks in matches.</strong></div></div>
+      <div class="dock"><button class="second" data-jump="shot-tree">View Shot Tree</button></div>
+    </div>
+  </div>
+
+  <div class="shot" id="leaderboards"><h3 tabindex="-1">Leaderboards · future concept</h3><p>Compare by scope, with a labeled rating source and an offline state.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="profile-pupr" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Leaderboards</span></div>
+      <div class="body scroll-body">
+        <div class="selector" role="group" aria-label="Leaderboard scope"><button data-board-scope="Friends" aria-pressed="true">Friends</button><button data-board-scope="World" aria-pressed="false">World</button><button data-board-scope="Offline" aria-pressed="false">Offline example</button></div>
+        <div id="board-online" class="card"><span class="lbl">Sample · AI PUPR</span><table class="rank-table"><thead><tr><th scope="col">Rank</th><th scope="col">Player</th><th scope="col">Rating</th></tr></thead><tbody id="leaderboard-rows"></tbody></table></div>
+        <div class="card state-panel" id="board-offline" hidden><strong>Leaderboard unavailable</strong><span class="m">Connect to refresh rankings. Local AI play is available.</span><button class="second" data-board-scope="Friends">Retry preview</button></div>
+      </div>
+      <div class="dock" id="leaderboard-own"><div class="row"><strong>You</strong><span class="sp"></span><span class="sky num" id="leaderboard-rank">#3 · 3.18</span></div></div>
+    </div>
+  </div>
+
+  <div class="shot" id="reward-reveal"><h3 tabindex="-1">First reward · reveal sequence</h3><p>Step through score, XP, unlock and the equip action. Skip goes straight to the unlock.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home-first" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">First Finish</span></div>
+      <div class="body scroll-body"><div class="preview-figure"><svg class="gold" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-paddle"/></svg></div><div class="card"><span class="lbl" id="reward-step">1 of 4 · Score</span><strong id="reward-title">First match finished · 7–5</strong><span class="m" id="reward-detail">A win or loss earns the first-finish reward.</span></div></div>
+      <div class="dock"><button class="primary px" data-reward-step data-locker-state="starter" data-locker-item="Walnut" id="reward-next">CONTINUE</button><button class="second" data-reward-skip id="reward-skip">Skip reveal</button></div>
+    </div>
+  </div>
+</div>
+
+<h2 class="px">9. Settings and replay</h2>
+<div class="grid">
+  <div class="shot" id="settings"><h3 tabindex="-1">Settings</h3><p>Control layout and accessibility are close. Pose Editor is inside beta tools.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="home" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Settings</span></div>
+      <div class="body scroll-body">
+        <details class="card" open><summary>Controls</summary><label class="choice"><input id="left-handed" type="checkbox">Left-handed layout</label><label class="choice"><input type="checkbox" checked>Casual guidance</label></details>
+        <details class="card"><summary>Accessibility</summary><label class="choice"><input id="larger-text" type="checkbox">Larger text</label><label class="choice"><input id="reduce-motion" type="checkbox">Reduced motion</label></details>
+        <details class="card"><summary>Audio</summary><label class="field">Match sounds<input type="range" min="0" max="100" value="80"></label></details>
+        <details class="card"><summary>Video</summary><label class="field">Court effects<select><option>Standard</option><option>Low</option></select></label></details>
+        <details class="card"><summary>About</summary><span class="m">Pixel Pickleball · beta interface preview</span></details>
+        <button class="tile" data-jump="developer-tools"><strong>Developer Tools</strong><span class="m s end">Beta only</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot" id="developer-tools"><h3 tabindex="-1">Developer Tools · beta only</h3><p>Beta tooling has a route from Settings and stays out of the player menu.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="settings" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Developer Tools</span></div>
+      <div class="body scroll-body">
+        <details class="card"><summary>Pose Editor</summary><span class="m">Opens the beta editor in the game.</span></details>
+        <details class="card"><summary>Send Report</summary><span class="m">The game shows what the report includes and asks for consent before sending.</span></details>
+      </div>
+    </div>
+  </div>
+
+  <div class="shot" id="replay"><h3 tabindex="-1">Replay Viewer</h3><p>Keep the rally in view and return to Pause or Result.</p>
+    <div class="ph">
+      <div class="hdr"><button class="ic" data-back="match-result" aria-label="Back"><svg width="20" height="20"><use href="#back"/></svg></button><span class="px t">Replay</span></div>
+      <div class="body scroll-body">
+        <svg class="scene-strip" style="height:300px" viewBox="0 0 375 210" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Replay still of Barangay Court"><use href="#hero"/></svg>
+        <label class="field">Rally position<input id="replay-slider" type="range" min="0" max="14" value="0"></label><output class="num s" id="replay-time" for="replay-slider">0:00 / 0:14</output>
+        <span class="m s">Replay still preview. Save and Share follow phone verification.</span>
+      </div>
+      <div class="dock"><button data-back="match-result" class="second">Done</button></div>
+    </div>
+  </div>
+</div>
+
+<h2 class="px">10. Data and visual rules</h2>
+<div class="panel">
+<table>
+<tr><th>Rule</th><th>What it means on screen</th></tr>
+<tr><td>Lime</td><td><span class="sw" style="background:var(--lime)"></span> Only the one main action on a screen (Play, Ready, Resume, Hit). Never a label, a score or a rating.</td></tr>
+<tr><td>Gold</td><td><span class="sw" style="background:var(--gold)"></span> Only something just earned: the XP this game added, mastery pips.</td></tr>
+<tr><td>Sky</td><td><span class="sw" style="background:var(--sky)"></span> Information and thresholds: mode chip, serve box, online minimum, ready to learn.</td></tr>
+<tr><td>Coral</td><td><span class="sw" style="background:var(--coral)"></span> Only a warning with a cost: leaving a Rated match.</td></tr>
+<tr><td>PUPR trend</td><td>One point per placed AI Rated result. Start at the placement reveal. Label the vertical rating scale and the rated match number. Show the selected match’s score, rating change, and XP separately.</td></tr>
+<tr><td>Timing chart</td><td>Label Perfect, Good, Early and Late directly. Say how many swings were graded. Use the same denominator across the timing bars. Leave the shot filter unavailable until grades are tied to shots.</td></tr>
+<tr><td>Comparison</td><td>Show the mode, time window and sample size. Use ordered count bars for shot mix or miss causes, a court plot for recorded landings, and a labeled trend for comparable matches.</td></tr>
+<tr><td>Numbers</td><td>Sans, fixed-width digits, a real minus sign, and always a count or a sample size beside a share.</td></tr>
+<tr><td>Type</td><td>Pixel font for short headings and the main button. Sans for everything a player reads or compares. Nothing under 12 px; explanations at 14 px.</td></tr>
+<tr><td>Boxes</td><td>One raised surface per screen for the thing to look at first. Secondary actions are plain rows or text buttons.</td></tr>
+</table>
+</div>
+<p class="lead" style="margin-top:16px">The roadmap also includes human matchmaking, reconnect, restore, and later economy and event flows. Those screens follow their service and rollout milestones.</p>
+</div>
+<script>
+  (() => {
+    // Illustrative fixtures. Rating and XP are snapshots from the same example match.
+    const matches = [
+      {id:"r1", mode:"rated", number:1, date:"24 Nov", score:[3,7], xp:60},
+      {id:"r2", mode:"rated", number:2, date:"24 Nov", score:[7,4], xp:70},
+      {id:"r3", mode:"rated", number:3, date:"24 Nov", score:[7,5], xp:70, stats:true},
+      {id:"r4", mode:"rated", number:4, date:"25 Nov", score:[4,7], xp:60},
+      {id:"r5", mode:"rated", number:5, date:"25 Nov", score:[7,5], xp:70, rating:304},
+      {id:"c1", mode:"casual", date:"25 Nov", score:[5,7], xp:40},
+      {id:"r6", mode:"rated", number:6, date:"26 Nov", score:[7,4], xp:70, rating:312},
+      {id:"r7", mode:"rated", number:7, date:"26 Nov", score:[4,7], xp:60, rating:307},
+      {id:"r8", mode:"rated", number:8, date:"26 Nov", score:[7,3], xp:70, rating:323},
+      {id:"c2", mode:"casual", date:"27 Nov", score:[7,5], xp:50},
+      {id:"r9", mode:"rated", number:9, date:"27 Nov", score:[5,7], xp:60, rating:318},
+    ];
+    const ratedPoints = matches.filter(match => match.rating !== undefined);
+    const byId = new Map(matches.map(match => [match.id, match]));
+    const cursors = new Map(ratedPoints.map((match, index) => [match.id, index]));
+    const fmtRating = value => (value / 100).toFixed(2);
+    const fmtDelta = value => value === 0 ? "0.00" : `${value > 0 ? "+" : "−"}${fmtRating(Math.abs(value))}`;
+    const modeLabel = match => match.mode === "rated" ? "AI Rated" : "Casual";
+    const result = match => match.score[0] > match.score[1] ? "Win" : "Loss";
+    const scenario = match => match.mode === "casual" ? "Casual" : match.number <= 5 ? `Placement ${match.number} of 5` : `AI Rated match ${match.number}`;
+    let filter = "all";
+    let historyMatch = ratedPoints.at(-1);
+    let chartMatch = historyMatch;
+    const scoringPoints = [[0, 0]];
+    for (const yourPoint of [true, false, false, true, true, false, true, false, false, true, true, true]) {
+      const [you, them] = scoringPoints.at(-1);
+      scoringPoints.push(yourPoint ? [you + 1, them] : [you, them + 1]);
+    }
+    const scoreSlider = document.getElementById("scoring-point");
+    const scoreX = index => 48 + index * (261 / (scoringPoints.length - 1));
+    const scoreY = ([you, them]) => 44 - (you - them) * 14;
+    document.getElementById("score-trace").setAttribute("d", scoringPoints.map((score, index) =>
+      index === 0 ? `M${scoreX(index)},${scoreY(score)}` : `H${scoreX(index)} V${scoreY(score)}`).join(" "));
+
+    function renderScoringPoint() {
+      const index = Number(scoreSlider.value);
+      const score = scoringPoints[index];
+      const point = document.getElementById("score-point");
+      const cursor = document.getElementById("score-cursor");
+      point.setAttribute("cx", scoreX(index));
+      point.setAttribute("cy", scoreY(score));
+      cursor.setAttribute("x1", scoreX(index));
+      cursor.setAttribute("x2", scoreX(index));
+      const event = index === 0 ? "Start" : index === scoringPoints.length - 1 ? "You win" : score[0] > scoringPoints[index - 1][0] ? "Your team scores" : "Opponents score";
+      const readout = `Point ${index} of ${scoringPoints.length - 1} · ${score.join("–")} · ${event}`;
+      scoreSlider.setAttribute("aria-valuetext", readout);
+      document.getElementById("score-readout").textContent = readout;
+    }
+
+    scoreSlider.addEventListener("input", renderScoringPoint);
+
+    function ratingText(match) {
+      if (match.mode === "casual") return "Level XP only";
+      if (match.rating === undefined) return "Placement in progress";
+      const index = cursors.get(match.id);
+      if (index === 0) return `First PUPR ${fmtRating(match.rating)}`;
+      return `${fmtDelta(match.rating - ratedPoints[index - 1].rating)} PUPR`;
+    }
+
+    function matchDetail(match) {
+      const previous = ratedPoints[cursors.get(match.id) - 1];
+      const change = previous ? `${fmtRating(previous.rating)} → ${fmtRating(match.rating)} AI PUPR · ${ratingText(match)}` : ratingText(match);
+      return `<span class="lbl">${scenario(match)} · ${match.date}</span>` +
+        `<strong>${result(match)} · <span class="num">${match.score.join("–")}</span></strong>` +
+        `<span class="sky num">${change}</span><span class="m s">+${match.xp} Level XP · Barangay Court</span>`;
+    }
+
+    function renderPlot() {
+      const x = index => 47 + index * (252 / (ratedPoints.length - 1));
+      const y = rating => 124 - (rating - 300) * (108 / 30);
+      const ticks = [300, 310, 320, 330].map(rating =>
+        `<line x1="47" x2="299" y1="${y(rating)}" y2="${y(rating)}" class="chart-grid"/>` +
+        `<text x="40" y="${y(rating) + 4}" text-anchor="end" class="chart-label">${fmtRating(rating)}</text>`).join("");
+      const line = ratedPoints.map((match, i) => `${x(i)},${y(match.rating)}`).join(" ");
+      const dots = ratedPoints.map((match, i) => `<circle cx="${x(i)}" cy="${y(match.rating)}" r="${match === chartMatch ? 7 : 4}" class="${match === chartMatch ? "chart-selected" : "chart-dot"}"/>`).join("");
+      const plot = document.getElementById("pupr-plot");
+      plot.setAttribute("aria-label", `AI PUPR by rated match. ${ratedPoints.map(match => `Match ${match.number}: ${fmtRating(match.rating)}`).join(". ")}.`);
+      plot.innerHTML = `${ticks}<polyline points="${line}" class="chart-rating"/>${dots}`;
+      document.getElementById("pupr-current").textContent = fmtRating(ratedPoints.at(-1).rating);
+      document.getElementById("pupr-matches").innerHTML = ratedPoints.map((match, i) =>
+        `<button type="button" style="--x:${x(i) / 3.2}%" data-history-match="${match.id}" data-pick-from="plot" aria-label="Match ${match.number}, AI PUPR ${fmtRating(match.rating)}" aria-pressed="${match === chartMatch}"><span>${match.number}</span></button>`).join("");
+      document.getElementById("pupr-selection").innerHTML = matchDetail(chartMatch);
+    }
+
+    function renderHistory() {
+      const visible = matches.slice().reverse().filter(match => filter === "all" || match.mode === filter);
+      document.getElementById("history-detail").innerHTML = matchDetail(historyMatch) +
+        (historyMatch.stats ? '<button type="button" class="second" data-jump="match-stats">View stats</button>' : '');
+      document.getElementById("history-count").textContent = `${visible.length} ${visible.length === 1 ? "match" : "matches"} · newest first`;
+      document.getElementById("history-list").innerHTML = visible.map(match =>
+        `<button type="button" class="history-row" data-history-match="${match.id}" data-pick-from="history" aria-pressed="${match === historyMatch}">` +
+        `<span><strong>${result(match)} · <span class="num">${match.score.join("–")}</span></strong><br><span class="m s">${modeLabel(match)} · ${match.date}</span></span>` +
+        `<span class="history-value sky s num">${match.mode === "casual" ? `+${match.xp} Level XP` : ratingText(match)}</span></button>`).join("");
+      for (const button of document.querySelectorAll("[data-filter]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.filter === filter));
+      }
+    }
+
+    function selectMatch(match) {
+      historyMatch = match;
+      if (match.rating !== undefined) chartMatch = match;
+      if (filter !== "all" && filter !== match.mode) filter = "all";
+      renderPlot();
+      renderHistory();
+    }
+
+    const el = id => document.getElementById(id);
+    const setText = (id, value) => { el(id).textContent = value; };
+    const mark = (key, value) => {
+      for (const option of document.querySelectorAll(`[data-${key}][aria-pressed]`)) {
+        option.setAttribute("aria-pressed", String(option.getAttribute(`data-${key}`) === value));
+      }
+    };
+    const origins = new Map();
+
+    function showScreen(id, focus) {
+      const target = el(id);
+      target.scrollIntoView({block:"start"});
+      (focus?.isConnected ? focus : target.querySelector("h3")).focus({preventScroll:true});
+    }
+
+    function goBack(button, fallback = button.dataset.back) {
+      const from = button.closest(".shot").id;
+      const origin = origins.get(from);
+      origins.delete(from);
+      if (from === "auto-feed") stopFeed();
+      if (from === "locker") renderLocker();
+      if (from === "shop-item" && !purchased) renderPurchase("review");
+      showScreen(origin?.id ?? fallback, origin?.button);
+    }
+
+    function openStakes(state) {
+      mark("stakes", state === "placed" ? "placed" : "placement");
+      el("stakes-placed").hidden = state !== "placed";
+      el("stakes-placement").hidden = state === "placed";
+      el("stakes-placement").querySelector("strong").textContent = state === "first" ? "Match 1 of 5" : "Match 3 of 5";
+    }
+
+    let retryTimer;
+    function renderLoad(state) {
+      const failure = state === "failed";
+      el("sample-loading").hidden = state !== "loading";
+      el("rated-ready").hidden = state !== "ready";
+      el("rated-retry").hidden = !failure;
+      setText("sample-load-status", failure ? "Court couldn’t load. Your lineup is saved." : state === "loading" ? "Retrying court load" : "Court ready");
+      document.querySelector("[data-load-failure]").setAttribute("aria-pressed", String(failure));
+    }
+
+    const botRoster = {
+      Auto: ["Automatic", "Fill this seat from the remaining AI regulars.", "#408e99"],
+      Mara: ["Patient Dinker · Intermediate", "Tends to dink and reset when a rally slows down.", "#9889bc"],
+      Dex: ["Power Attacker · Advanced", "Prefers hard drives and looks to attack higher balls.", "#b56565"],
+      June: ["All-Rounder · Intermediate", "Mixes drives and soft shots as the rally changes.", "#568fbc"],
+    };
+    const drafts = {Singles:{opponent:"Dex"}, Doubles:{partner:"Mara", opponent:"Dex", opponent2:"June"}};
+    let format = "Doubles";
+    let seat = "partner";
+    let bot = "Mara";
+
+    function renderBot(name) {
+      bot = name;
+      const [style, tendency, colour] = botRoster[bot];
+      setText("bot-name", bot);
+      setText("bot-style", style);
+      setText("bot-tendency", tendency);
+      setText("bot-apply", `CHOOSE ${bot.toUpperCase()}`);
+      el("bot-portrait").style.setProperty("--outfit", colour);
+      mark("bot", bot);
+      const taken = Object.entries(drafts[format]).filter(([slot]) => slot !== seat).map(([, value]) => value);
+      for (const option of el("bot-picker").querySelectorAll("[data-bot]")) {
+        const name = option.dataset.bot;
+        option.disabled = name !== "Auto" && taken.includes(name);
+      }
+    }
+
+    function renderDraft() {
+      mark("format", format);
+      for (const control of el("custom-match").querySelectorAll("[data-seat]")) {
+        const slot = control.dataset.seat;
+        control.hidden = !(slot in drafts[format]);
+        const selection = drafts[format][slot];
+        control.querySelector("[data-seat-name]").textContent = !selection || selection === "Auto" ? "Auto fill" : selection + " · AI";
+      }
+      el("custom-match").querySelector("[data-seat=partner]").previousElementSibling.hidden = format === "Singles";
+    }
+
+    function showCasual(source) {
+      const custom = source === "custom";
+      const mode = custom ? "Custom · Casual" : source === "cup" ? "Cup · Semifinal" : "Casual";
+      const modeFormat = custom ? format : "Doubles";
+      const matchLength = custom ? el("custom-length").value : "7";
+      const seats = {...drafts[modeFormat]};
+      const available = Object.keys(botRoster).slice(1).filter(name => !Object.values(seats).includes(name));
+      for (const slot of Object.keys(seats)) if (seats[slot] === "Auto") seats[slot] = available.shift();
+      const lineup = modeFormat === "Singles" ? `You vs ${seats.opponent}` : `You + ${seats.partner} vs ${seats.opponent} + ${seats.opponent2}`;
+      setText("casual-title", mode);
+      setText("casual-rules", `Barangay Court · ${modeFormat} · Game to ${matchLength}`);
+      setText("casual-lineup", custom ? lineup : "You + Mara vs Dex + June");
+      setText("casual-assists", custom && !el("custom-assists").checked ? "Timing assists off · AI opponents" : "Timing assists on · AI lineup");
+    }
+
+    let courtLevel = 3;
+    function renderCourt(venue) {
+      const covered = venue === "covered";
+      el("covered-roof").hidden = !covered;
+      el("court-unlock").hidden = !covered;
+      el("court-select").disabled = covered;
+      el("court-select").dataset.back = "courts";
+      setText("court-select", covered ? "UNLOCKS AT LEVEL 4" : "KEEP CURRENT COURT");
+      setText("court-state", covered ? "Unlocks at Level 4" : "Current court");
+      setText("court-name", covered ? "Covered Club Court" : "Barangay Court");
+      setText("court-description", covered ? "An indoor court with roof lights and covered stands." : "An outdoor court with painted lines, bunting and local regulars.");
+      setText("court-level-progress", `Current Level ${courtLevel} · Unlocks at 4`);
+      el("court-level-bar").value = courtLevel;
+    }
+
+    function renderToday(firstVisit) {
+      const count = firstVisit ? 0 : 2;
+      const steps = el("goal-steps");
+      steps.setAttribute("aria-label", `${count} of 5`);
+      for (const [index, goal] of [...steps.children].entries()) goal.classList.toggle("done", index < count);
+      setText("goal-count", `${count} of 5 landed`);
+      el("today").querySelector("[data-stakes-open]").dataset.stakesOpen = firstVisit ? "first" : "placed";
+    }
+
+    const gear = {
+      Paddle: {
+        Classic: {note:"Starter paddle", colours:{"--paddle":"#6f9fb3"}},
+        Walnut: {note:"Earned after finishing one match", colours:{"--paddle":"#b5865e"}},
+      },
+      Outfit: {
+        Court: {note:"Starter outfit", colours:{}},
+        "Night League": {note:"Owned · sample reward", colours:{"--outfit":"#9180bb", "--outfit-dark":"#574568", "--outfit-light":"#cab2db"}},
+        "Sunset Club": {note:"From the Shop preview", colours:{"--outfit":"#a8655b", "--outfit-dark":"#643e53", "--outfit-light":"#d89976"}},
+      },
+      Character: {Alex:{note:"Starter player", colours:{}}},
+      Accent: {
+        Sky: {note:"Starter accent", colours:{"--accent":"#7095ad"}},
+        Gold: {note:"Owned · sample reward", colours:{"--accent":"#ffd46b"}},
+      },
+    };
+    const defaultEquipment = {Paddle:"Classic", Outfit:"Court", Character:"Alex", Accent:"Sky"};
+    const equipment = {starter:{...defaultEquipment}, returning:{...defaultEquipment, Paddle:"Walnut"}};
+    const gearMarks = {Paddle:"icon-paddle", Outfit:"icon-locker", Character:"player-face", Accent:"icon-badge"};
+    let lockerSave = "returning";
+    let category = "Paddle";
+    let item = "Walnut";
+    let purchased = false;
+    let firstRewardEarned = false;
+    const ownsItem = name => (name !== "Sunset Club" || purchased) &&
+      (lockerSave !== "starter" || name === "Walnut" && firstRewardEarned || !["Walnut","Night League","Gold"].includes(name));
+    const colourKeys = [...new Set(Object.values(gear).flatMap(items => Object.values(items).flatMap(entry => Object.keys(entry.colours))))];
+
+    function applyLook(target, selections) {
+      for (const key of colourKeys) target.style.removeProperty(key);
+      for (const [section, name] of Object.entries(selections)) {
+        for (const [key, colour] of Object.entries(gear[section][name].colours)) target.style.setProperty(key, colour);
+      }
+    }
+
+    function renderLocker(preview = equipment[lockerSave][category]) {
+      item = preview;
+      const equipped = equipment[lockerSave][category];
+      const accessible = ownsItem(item);
+      mark("locker-tab", category);
+      el("locker-options").innerHTML = Object.keys(gear[category]).map(name => {
+        const state = name === equipped ? "Equipped" : ownsItem(name) ? "Owned" : "Locked";
+        const swatch = Object.values(gear[category][name].colours)[0] ?? "var(--sky)";
+        return `<button class="tile" data-gear="${name}" aria-pressed="${name === item}"><span class="tile-art" style="color:${swatch}"><svg width="34" height="34" aria-hidden="true"><use href="#${gearMarks[category]}"/></svg></span><span><strong>${name}</strong><span class="m s">${state}</span></span></button>`;
+      }).join("");
+      setText("locker-item-title", item);
+      setText("locker-item-note", !accessible && item === "Walnut" ? "Finish your first match to unlock Walnut." : gear[category][item].note);
+      setText("locker-preview-state", item === equipped ? "Equipped" : "Preview");
+      setText("locker-equip", item === equipped ? "EQUIPPED" : accessible ? "EQUIP" : "LOCKED");
+      el("locker-equip").disabled = item === equipped || !accessible;
+      applyLook(el("locker-figure"), {...equipment[lockerSave], [category]:item});
+    }
+
+    function renderPurchase(action) {
+      if (action === "confirm") purchased = true;
+      const reviewing = action === "review" || action === "cancel";
+      el("shop-confirm").hidden = reviewing || purchased;
+      el("cancel-purchase").hidden = reviewing || purchased;
+      const control = el("purchase-button");
+      control.dataset.purchase = purchased ? "locker" : reviewing ? "quote" : "confirm";
+      setText("purchase-button", purchased ? "VIEW IN LOCKER" : reviewing ? "BUY FOR 180 COINS" : "CONFIRM PURCHASE");
+      setText("purchase-status", purchased ? "Owned · 160 coins remaining" : "");
+      setText("shop-price", purchased ? "Owned" : "180 coins");
+      for (const balance of document.querySelectorAll("[data-wallet]")) balance.textContent = purchased ? "160" : "340";
+    }
+
+    const shots = {
+      Dink:["A low ball near the kitchen", "Guide it softly over the net."],
+      "Roll Dink":["A reachable ball at the kitchen", "Meet the ball in front and guide it low over the net."],
+      "Slice Dink":["A reachable ball near the kitchen", "Use the slice demo to see the contact and landing area."],
+      "Dink Volley":["Take the ball before the bounce", "Volley from outside the kitchen line."],
+      Serve:["Start the point from behind the baseline", "Aim at the diagonal service box."],
+      "Deep Return":["A reachable serve after the bounce", "Aim the return into the back half."],
+      Drive:["A reachable ball from the baseline", "Use the drive demo to see the contact and target."],
+      Drop:["A third ball from the baseline", "Aim to land it softly in the kitchen."],
+      "Punch Volley":["A reachable volley outside the kitchen", "Use a short stroke and choose a target."],
+      Reset:["A fast ball in transition", "Soften the contact to drop the pace."],
+    };
+    const branches = {Serve:["Serve","Deep Return"], Baseline:["Drive","Drop"], Hands:["Punch Volley","Reset"]};
+    let shot = "Roll Dink";
+    let demoSpeed = "1×";
+    let demoFrame;
+
+    function playDemo() {
+      cancelAnimationFrame(demoFrame);
+      if (el("reduce-motion").checked || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const trajectory = el("demo-trajectory");
+      const length = trajectory.getTotalLength();
+      const duration = demoSpeed === "1×" ? 520 : 2080;
+      const start = performance.now();
+      const tick = now => {
+        const progress = Math.min((now - start) / duration, 1);
+        const point = trajectory.getPointAtLength(length * progress);
+        el("demo-ball").setAttribute("cx", point.x);
+        el("demo-ball").setAttribute("cy", point.y);
+        if (progress < 1) demoFrame = requestAnimationFrame(tick);
+      };
+      demoFrame = requestAnimationFrame(tick);
+    }
+
+    let feedMode = "Auto";
+    let feedCount = 0;
+    let feedTimer;
+    function stopFeed() {
+      clearInterval(feedTimer);
+      feedTimer = undefined;
+      setText("feed-status", feedCount ? "Feed paused" : "Ready to feed");
+      setText("feed-action", feedMode === "Auto" ? feedCount ? "RESUME FEED" : "START FEED" : "NEXT BALL");
+    }
+
+    function addBall() {
+      setText("feed-count", ++feedCount);
+      setText("feed-status", feedMode === "Auto" ? "Auto feed running" : `Ball ${feedCount} fed`);
+    }
+
+    const guide = [
+      ["Movement", "Move the stick to get behind the ball."],
+      ["First reachable ball", "Tap Hit as the ball reaches you."],
+      ["First serve", "Aim across the net into the diagonal box."],
+      ["Between points", "Let the return bounce before the serving team volleys."],
+    ];
+    const reward = [
+      ["Score", "First match finished · 7–5", "A win or loss earns the first-finish reward."],
+      ["Level XP", "+50 Level XP", "40 for finishing and 10 for winning."],
+      ["Unlock", "Walnut paddle unlocked", "You can use it as soon as you equip it."],
+      ["Equip", "Try your new paddle", "Open Locker to preview and equip Walnut."],
+    ];
+    const badgeDetails = {
+      "First Match":["Earned", "Finish one match in an eligible mode."],
+      Placed:["Earned", "Complete five AI Rated placements."],
+      "Soft Hands":["Locked · 6 of 10", "Land 10 Roll Dinks in matches."],
+    };
+    const ranks = {
+      Friends:[[1,"Nico","3.62"],[2,"Inez","3.43"],[3,"You","3.18"],[4,"Mar","3.07"]],
+      World:[[1,"Lina","4.83"],[2,"Kiko","4.79"],[3,"Aya","4.71"]],
+    };
+    let guideStep = 0;
+    let rewardStep = 0;
+    function renderGuide() {
+      setText("guide-step", guide[guideStep][0]);
+      setText("guide-tip", guide[guideStep][1]);
+      setText("guide-next", guideStep === guide.length - 1 ? "PREVIEW FIRST RESULT" : "PREVIEW NEXT TIP");
+    }
+
+    function renderReward() {
+      const [stage, title, detail] = reward[rewardStep];
+      setText("reward-step", `${rewardStep + 1} of ${reward.length} · ${stage}`);
+      setText("reward-title", title);
+      setText("reward-detail", detail);
+      setText("reward-next", rewardStep === reward.length - 1 ? "PREVIEW WALNUT IN LOCKER" : "CONTINUE");
+      el("reward-skip").hidden = rewardStep >= reward.length - 2;
+    }
+
+    function renderLeaderboard(scope) {
+      mark("board-scope", scope);
+      const offline = scope === "Offline";
+      el("board-online").hidden = offline;
+      el("board-offline").hidden = !offline;
+      el("leaderboard-own").hidden = offline;
+      if (offline) return;
+      el("leaderboard-rows").innerHTML = ranks[scope].map(([rank,name,rating]) =>
+        `<tr${name === "You" ? ' class="self"' : ""}><td class="num">${rank}</td><td>${name}</td><td class="num">${rating}</td></tr>`).join("");
+      setText("leaderboard-rank", scope === "World" ? "#214 · 3.18" : "#3 · 3.18");
+    }
+
+    function openScreen(button, destination = button.dataset.jump) {
+      const from = button.closest(".shot").id;
+      const data = button.dataset;
+      if (from === "auto-feed") stopFeed();
+      origins.set(destination, {id:from, button});
+      if (data.stakesOpen) openStakes(data.stakesOpen);
+      if (destination === "casual-matchup") showCasual(data.matchSource);
+      if (destination === "rated-matchup") {
+        clearTimeout(retryTimer);
+        renderLoad("ready");
+      }
+      if (data.liveMode) {
+        setText("live-mode", data.liveMode.toUpperCase());
+        el("rated-leave").hidden = !data.liveMode.startsWith("AI Rated");
+      }
+      if (destination === "courts") courtLevel = from === "home-first" ? 1 : 3;
+      if (data.courtPreview) renderCourt(data.courtPreview);
+      if (destination === "today") renderToday(from === "home-first");
+      if (data.seat) {
+        seat = data.seat;
+        setText("bot-role", seat === "partner" ? "Choose partner" : `Choose opponent ${seat === "opponent" ? 1 : 2}`);
+        renderBot(drafts[format][seat]);
+      }
+      if (destination === "locker") {
+        lockerSave = data.lockerState === "starter" ? "starter" : "returning";
+        category = data.lockerTabOpen ?? "Paddle";
+        renderLocker(data.lockerItem);
+      }
+      if (destination === "edit-profile") el("profile-name-input").value = document.querySelector("[data-player-name]").textContent;
+      if (data.lesson) {
+        setText("lesson-title", data.lesson);
+        el("lesson-list").innerHTML = data.lesson === "Rules" ?
+          '<div class="card"><strong>Two bounces</strong><span class="m">Let the serve and return bounce before a volley.</span></div><div class="card"><strong>The kitchen</strong><span class="m">Volley from outside the non-volley zone.</span></div>' :
+          '<div class="card"><strong>Move the stick</strong><span class="m">Get behind the ball before you swing.</span></div><div class="card"><strong>Time your hit</strong><span class="m">Tap Hit as the ball reaches you.</span></div>';
+      }
+      if (data.shot) {
+        shot = data.shot;
+        setText("shot-title", shot);
+        setText("shot-condition", shots[shot][0]);
+        setText("shot-input", shots[shot][1]);
+        el("shot-progress").hidden = shot !== "Roll Dink";
+        el("start-shot-trial").hidden = shot !== "Roll Dink";
+      }
+      if (destination === "auto-feed") {
+        const title = data.feed ?? shot;
+        setText("feed-title", title + ("feedTrial" in data ? " Trial" : " Feed"));
+        feedCount = 0;
+        setText("feed-count", 0);
+        stopFeed();
+      }
+      if (data.badge) {
+        setText("badge-title", data.badge);
+        setText("badge-state", badgeDetails[data.badge][0]);
+        setText("badge-rule", badgeDetails[data.badge][1]);
+      }
+      if (destination === "guided-casual") {
+        guideStep = 0;
+        renderGuide();
+      }
+      if (destination === "reward-reveal") {
+        firstRewardEarned = true;
+        rewardStep = 0;
+        renderReward();
+      }
+      if (destination === "match-stats") {
+        const back = el("stats-back");
+        back.setAttribute("aria-label", from === "match-history" ? "Back to Match History" : "Back to Result");
+      }
+      showScreen(destination);
+    }
+
+    const previewActions = {
+      toggleGuidance(button) {
+        const skip = button.getAttribute("aria-pressed") === "false";
+        button.setAttribute("aria-pressed", String(skip));
+        button.textContent = skip ? "Enable guidance" : "Skip guidance";
+        el("first-play").dataset.jump = skip ? "casual-matchup" : "guided-casual";
+      },
+      loadFailure(button) {
+        clearTimeout(retryTimer);
+        renderLoad(button.getAttribute("aria-pressed") === "true" ? "ready" : "failed");
+      },
+      loadRetry() {
+        renderLoad("loading");
+        retryTimer = setTimeout(() => {
+          renderLoad("ready");
+          el("rated-ready").focus({preventScroll:true});
+        }, 500);
+      },
+      rotation(_, value) {
+        mark("rotation", value);
+        setText("rotation-note", value === "split" ? "Winning partners split for the next game." : "Winners stay as a team · Current reign 2 · Best 4");
+      },
+      format(_, value) {
+        format = value;
+        renderDraft();
+      },
+      bot(_, value) { renderBot(value); },
+      botApply(button) {
+        drafts[format][seat] = bot;
+        renderDraft();
+        goBack(button, "custom-match");
+      },
+      lockerTab(_, value) {
+        category = value;
+        renderLocker();
+      },
+      gear(_, value) {
+        renderLocker(value);
+        el("locker-options").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      },
+      equip() {
+        equipment[lockerSave][category] = item;
+        applyLook(document.querySelector(`#${lockerSave === "starter" ? "home-first" : "home"} .lobby`), equipment[lockerSave]);
+        renderLocker();
+        el("locker-options").querySelector('[aria-pressed="true"]').focus({preventScroll:true});
+      },
+      purchase(button, action) {
+        if (action === "locker") {
+          button.dataset.lockerTabOpen = "Outfit";
+          button.dataset.lockerItem = "Sunset Club";
+          openScreen(button, "locker");
+        } else renderPurchase(action);
+      },
+      saveName(button) {
+        const name = el("profile-name-input").value.trim() || "Alex";
+        for (const label of document.querySelectorAll("[data-player-name]")) label.textContent = name;
+        goBack(button, "profile-pupr");
+      },
+      treeList(button) {
+        const list = el("shot-tree").classList.toggle("tree-list");
+        button.textContent = list ? "Tree" : "List";
+        button.setAttribute("aria-pressed", String(list));
+      },
+      treeBranch(_, value) {
+        mark("tree-branch", value);
+        const kitchen = value === "Kitchen";
+        el("kitchen-shots").hidden = !kitchen;
+        el("other-shots").hidden = kitchen;
+        el("other-shots").innerHTML = kitchen ? "" : branches[value].map(name =>
+          `<button class="node child" data-jump="shot-viewer" data-shot="${name}"><svg width="20" height="20" aria-hidden="true"><use href="#st-avail"/></svg><span>${name}</span></button>`).join("");
+      },
+      demoSpeed(_, value) {
+        demoSpeed = value;
+        mark("demo-speed", value);
+      },
+      watchDemo() { playDemo(); },
+      feedMode(_, value) {
+        feedMode = value;
+        mark("feed-mode", value);
+        stopFeed();
+      },
+      feedAction() {
+        if (feedMode === "Manual") addBall();
+        else if (feedTimer) stopFeed();
+        else {
+          addBall();
+          setText("feed-action", "PAUSE FEED");
+          feedTimer = setInterval(addBall, 1800);
+        }
+      },
+      guideNext(button) {
+        if (guideStep === guide.length - 1) openScreen(button, "reward-reveal");
+        else {
+          guideStep++;
+          renderGuide();
+        }
+      },
+      rewardStep(button) {
+        if (rewardStep === reward.length - 1) openScreen(button, "locker");
+        else {
+          rewardStep++;
+          renderReward();
+        }
+      },
+      rewardSkip() {
+        rewardStep = reward.length - 2;
+        renderReward();
+        el("reward-next").focus();
+      },
+      boardScope(_, value) { renderLeaderboard(value); },
+    };
+
+    document.addEventListener("click", event => {
+      const button = event.target.closest("button");
+      if (!button) return;
+      const {jump, stakes, historyMatch: matchId, filter: nextFilter} = button.dataset;
+      if (jump) {
+        openScreen(button);
+      } else if (button.dataset.back) {
+        goBack(button);
+      } else if (stakes) {
+        openStakes(stakes);
+      } else if (matchId) {
+        const origin = button.dataset.pickFrom;
+        selectMatch(byId.get(matchId));
+        document.querySelector(`[data-history-match="${matchId}"][data-pick-from="${origin}"]`)?.focus({preventScroll:true});
+      } else if (nextFilter) {
+        filter = nextFilter;
+        if (filter === "all" || historyMatch.mode === filter) renderHistory();
+        else selectMatch(matches.findLast(match => match.mode === filter));
+      } else {
+        const entry = Object.entries(button.dataset).find(([name]) => Object.hasOwn(previewActions, name));
+        if (entry) previewActions[entry[0]](button, entry[1]);
+      }
+    });
+    for (const [id, className] of [["left-handed","left-handed"],["larger-text","large-text"],["reduce-motion","reduce-motion"]]) {
+      el(id).addEventListener("change", event => document.body.classList.toggle(className, event.target.checked));
+    }
+    el("replay-slider").addEventListener("input", event => setText("replay-time", `0:${event.target.value.padStart(2, "0")} / 0:14`));
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && feedTimer) stopFeed();
+    }).observe(el("auto-feed"));
+    document.querySelector("[data-current-rating]").textContent = fmtRating(ratedPoints.at(-1).rating);
+    renderLocker();
+    renderPurchase("review");
+    renderLeaderboard("Friends");
+    renderPlot();
+    renderHistory();
+    renderScoringPoint();
+  })();
+</script>
+</body>
+</html>

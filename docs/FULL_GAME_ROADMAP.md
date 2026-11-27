@@ -4,7 +4,8 @@ Written 2026-11-26, cut down 2026-11-27. The road from Beta 1 to a full mobile g
 people in it: the gate after each stage, what to measure, the risks, and a backlog of everything
 that is not in the small game.
 
-- What to build, and in what order: `docs/GAME_INTERFACE_UPDATE.md` (the one build plan).
+- Active V2 production and design sequence: [V2 Master Plan](GAME_INTERFACE_PLAN_V2.md#build-order-and-gates).
+- Original Stage 1–5 implementation sequence: [Game Interface Update](GAME_INTERFACE_UPDATE.md).
 - Rules and decisions: `docs/NORTH_STAR.md`.
 - Look, performance and gameplay: `docs/ROADMAP.md`.
 - The long first version of this file (review, comparisons with other games, the full open play
@@ -37,6 +38,8 @@ the smallest open play court.
 
 A stage is finished when its gate is read, not when its code is done. Write the number in the
 last column.
+
+The stage numbers below refer to the original Stage 1–5 build. The [V2 milestones](GAME_INTERFACE_PLAN_V2.md#build-order-and-gates) describe the follow-up work, and the V2 phone beta supplies evidence for these release gates.
 
 | Phase | Stage in the build plan | Gate | Read |
 |---|---|---|---|
@@ -160,11 +163,11 @@ when" is true. Fuller notes on each are in `docs/archive/2026-11-27/`.
 4. **Launch month, hours a week, and a size for each stage.**
 5. **The minimum iPhone** (named and tested in Stage 1).
 6. **A cap on PUPR earned against AI,** for example 5.0, with more only from people.
-7. **When open play becomes the home screen.** Recommended: after Stage 2's checks.
+7. **What opens when a player returns.** V2 tests the hero lobby with Court Board one tap away. Review the returning entry after partner and lineup checks. [V2 decisions](GAME_INTERFACE_PLAN_V2.md#decisions-to-review)
 
 ## How to use this file
 
-- Build from `docs/GAME_INTERFACE_UPDATE.md`; come here for gates, risks and the backlog.
+- Build the V2 interface from the [V2 Master Plan](GAME_INTERFACE_PLAN_V2.md). Use this roadmap for release gates, risks and the backlog.
 - When a decision is answered, move it to `docs/NORTH_STAR.md` as Decided, with the date.
 - Before adding anything new, count: the launch holds 18 systems. Something comes in only if
   something else goes out or its "back when" is true.

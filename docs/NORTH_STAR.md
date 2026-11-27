@@ -294,7 +294,7 @@ anything that stops people playing when they want to.
 Designed with the developer on 2026-11-26, simplified on 2026-11-27 after an audit counted 35
 systems across the plans. This section keeps the decisions and rules only.
 
-- Screens and build order: `docs/GAME_INTERFACE_UPDATE.md` (the one plan to build from).
+- Active UI and design sequence: [V2 Master Plan](GAME_INTERFACE_PLAN_V2.md). The [Game Interface Update](GAME_INTERFACE_UPDATE.md) records the original Stage 1–5 plan.
 - Gates, risks and everything parked: `docs/FULL_GAME_ROADMAP.md`.
 - The full text this section replaced: `docs/archive/2026-11-27/NORTH_STAR.md`.
 - Design canvas (the earlier, larger plan; not redrawn):
@@ -308,9 +308,10 @@ systems across the plans. This section keeps the decisions and rules only.
   lessons, and saved progress.
 - **Only three things are built before beta data:** Beta 1 with a play log, the controls
   lesson, and the smallest open play court.
-- **Open play is the main way to play:** a court of AI regulars, a paddle rack, a partner drawn
-  at random each game. It becomes the home screen once partner quality and the change of
-  line-up between games are checked.
+- **Open play is the main way to play:** a court of AI regulars, a paddle rack and a partner
+  drawn at random each game. V2 tests the hero lobby with Court Board one tap away. Review
+  the returning-player landing after partner quality and lineup variety are checked. See
+  the [V2 decisions](GAME_INTERFACE_PLAN_V2.md#decisions-to-review).
 - **No currency at launch,** as "How it earns" already says: Level opens looks. Coins come with
   the first store.
 - **Moved to after launch, still decided to exist:** the capsule machine and Style of the week.
@@ -334,9 +335,10 @@ systems across the plans. This section keeps the decisions and rules only.
 - **Cups against AI and King of the Court at launch.** In the small game: one tournament format
   with the open play cast, and King of the Court as open play's challenge-court rule.
 - **No paid gacha.**
-- **Online gates:** rule lessons (kitchen, two-bounce, scoring), a Real speed qualifier (win
-  once against Medium AI), five placement games. Never gated on shot unlocks, level, time played
-  or anything bought. Online itself comes after launch.
+- **Online Rated gates:** rule lessons (kitchen, two-bounce, scoring), a Real Speed qualifier
+  (win once against Medium AI), five AI placement games and a minimum AI PUPR. The threshold
+  needs AI beta calibration. Leave eligibility independent of shot unlocks, level, time played
+  and purchases. Online itself comes after launch. See [V2 readiness](GAME_INTERFACE_PLAN_V2.md#offline-ceiling-and-online-readiness).
 
 ### Rules (Recommended)
 

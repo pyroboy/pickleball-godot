@@ -1,8 +1,8 @@
 # Game Interface Update
 
-Written 2026-11-26, simplified 2026-11-27. **This is the one plan to build from.** It describes
-the small game: its screens, how they connect, the rules every screen follows and the order to
-build them in.
+Written 2026-11-26, simplified 2026-11-27. This is the original Stage 1–5 implementation plan.
+Use the [V2 Master Plan](GAME_INTERFACE_PLAN_V2.md) for the active interface, screen design and
+next beta build order.
 
 - The decisions behind it: `docs/NORTH_STAR.md`, section "Game systems".
 - Gates between stages, risks and everything parked: `docs/FULL_GAME_ROADMAP.md`.
