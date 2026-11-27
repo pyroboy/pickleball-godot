@@ -35,7 +35,7 @@ const double VEL_ZERO_SQ = 0.0005 * 0.0005;
 const double TICK_JUMP_SQ = 1.5 * 1.5;
 const double TICK_TURN_MIN = 0.3;
 const double TICK_FAST_SQ = 0.03 * 0.03; // a corner moved this far in the tick: the soft blur pass must be drawn (the solid pass leaves the blurred edges to it; under the shader's own threshold at any strength)
-const int STATIC_STRIDE = 16;
+const int STATIC_STRIDE = 17;   // + crop_bottom (the chest card ends at the waist split; 0 = full cell)
 const double DEG = 57.29577951308232;
 
 // Twin of pixel_card_rig.gd layer_depth(): a card's depth in front of the torso plane after the
@@ -53,6 +53,7 @@ inline double layer_depth(int code, double rel, double side_w) {
 		case 5: return lerp_d(rel, MAX(rel, 0.052), near);
 		case 7: return rel + 0.016 * side_w;
 		case 8: return rel + 0.02 * side_w;
+		case 9: return CLAMP(rel, -0.012, -0.004);   // waist: over the shorts, under the chest
 	}
 	return rel;
 }
@@ -104,6 +105,7 @@ void PickleCards::setup(const PackedFloat64Array &p_statics, const PackedFloat64
 		c.bias = v[13];
 		c.var_start = (int)v[14];
 		c.var_count = (int)v[15];
+		c.crop_bottom = v[16];
 		cards[i] = c;
 	}
 	variants = p_variants;
@@ -477,7 +479,8 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 		const real_t x0 = (real_t)(-c.anchor_x * xs);
 		const real_t x1 = (real_t)((cell_x - c.anchor_x) * xs);
 		const real_t y0 = (real_t)((0.0 - c.anchor_y) * ys);
-		const real_t y1 = (real_t)((cell_y - c.anchor_y) * ys);
+		const double bottom_texel = c.crop_bottom > 0.0 ? c.crop_bottom : cell_y;   // twin: pixel_card_rig.gd bottom_texel
+		const real_t y1 = (real_t)((bottom_texel - c.anchor_y) * ys);
 		const int v = i * 4;
 		vt[v] = origin_a + x * x0 - up_dir * y0;
 		vt[v + 1] = origin_a + x * x1 - up_dir * y0;
@@ -486,7 +489,7 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 		const double u0 = (double)k * cell_x / tex_w;
 		const double u1 = ((double)k + 1.0) * cell_x / tex_w;
 		const double v0 = ((double)row * cell_y + 0.0) / tex_h;
-		const double v1 = ((double)row + 1.0) * cell_y / tex_h;
+		const double v1 = ((double)row * cell_y + bottom_texel) / tex_h;
 		float *q = at + v * ATTR_STRIDE;
 		// Another drawing has its own size and anchor: this tick shows it as it is.
 		if (p_tick_mode && (!Math::is_equal_approx((double)q[0], u0) || !Math::is_equal_approx((double)q[1], v0) || !Math::is_equal_approx((double)q[2 * ATTR_STRIDE + 1], v1))) {

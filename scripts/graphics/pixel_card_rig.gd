@@ -121,7 +121,8 @@ const FIRST_PERSON_MIN_TALL: = 0.3
 ## hand over its own upper arm and the head's edge; far forearms and hands, shins and shoes keep
 ## their real depth (an arm reaching across the body stays in front), with the old small side
 ## nudge on shins and shoes. Native twin: native/src/pickle_cards.cpp layer_depth().
-const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8}
+const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8, "waist": 9}
+const LAYER_WAIST: = Vector2(-0.012, -0.004)   # the waist: over the shorts, under the chest
 const LAYER_HEAD: = 0.05       # m in front of the torso plane, at least
 const LAYER_SHORTS: = -0.015   # m in front, at most (behind the shirt)
 const LAYER_THIGH: = -0.03     # at most (behind the shorts)
@@ -132,6 +133,24 @@ const LAYER_FORE_NEAR: = 0.048 # near forearm: at least (over its upper arm)
 const LAYER_HAND_NEAR: = 0.052 # near hand: at least
 const LAYER_SIDE_NUDGE: = {7: 0.016, 8: 0.02}   # shins, shoes: the old near/far nudge
 const LAYER_THIGH_NUDGE: = 0.012
+## Waist card (user, 2026-11-27: torso bends were destructive on the one rigid torso card).
+## The torso drawing is split at WAIST_SPLIT texels: the chest card keeps the part above (it
+## follows the torso joint as before) and a waist card draws the part below as a limb from the
+## chest's split line (WaistTop) down to the shirt's hem as the hips carry it (WaistBottom). In a
+## match the torso joint sits 0.402 m up the hip joint's axis on average with the same up (probe,
+## 2026-11-27), and the hem (texel 34) is 0.392 m below the torso joint, so the hem rides
+## WAIST_HIP_LIFT up the hips' axis: upright, the two cards draw exactly the old torso; in a bend
+## the waist stretches between chest and hips instead of the whole torso swinging off the shorts.
+## The two points are the rig's own nodes (nothing is added under BodyPivot). First person keeps
+## the one torso card (the waist is hidden and the chest not cropped).
+const WAIST_SPLIT: = 26.0      # texels down the torso cell where the chest ends and the waist starts
+const WAIST_END: = 34.0        # the hem: the bottom edge of the torso drawing
+const WAIST_HIP_LIFT: = 0.010  # metres up the hips' axis from the hip joint to the hem
+var _waist_top: Node3D
+var _waist_bottom: Node3D
+var _waist_torso: Node3D
+var _waist_hips: Node3D
+
 ## Joint smoothing: each limb's width at its far joint, as a share of its width at its own joint
 ## (pixel_card_body.gdshaderinc limb_rows). Tilted (axial) drawings use their part's.
 const LIMB_TAPER: = {"upper_arm": 0.9, "forearm": 0.75, "thigh": 0.85, "shin": 0.75}
@@ -366,6 +385,7 @@ func _ready() -> void:
 	_shoe_nodes.clear()
 	_add("head", head, null, false, meta, "head")
 	_add("torso", torso, null, false, meta, "torso")
+	_add_waist(torso, hips, meta)
 	_add("shorts", hips if hips else _player.body_pivot, null, false, meta, "body")
 	for side in [["right", false], ["left", true]]:
 		var arm: Node3D = _player.get(side[0] + "_arm_node")
@@ -423,6 +443,40 @@ static var debug_shoes_with_body := false   # tools: draw shoes from the body's 
 var _shoe_nodes: Array = []      # the two foot joints, in card order (their own view cells)
 var _shoe_cells: Array[int] = [0, 0]
 
+## The waist card and its two points (see WAIST_SPLIT); the torso card above becomes the chest.
+func _add_waist(torso: Node3D, hips: Node3D, meta: Dictionary) -> void:
+	if torso == null or hips == null or _cards.is_empty() or _cards[-1].part != "torso": return
+	var chest: Dictionary = _cards[-1]
+	var info: Dictionary = meta.parts.torso
+	if float(info.anchor[1]) >= WAIST_SPLIT: return
+	_waist_torso = torso
+	_waist_hips = hips
+	_waist_top = Node3D.new()
+	_waist_top.name = "WaistTop"
+	_waist_bottom = Node3D.new()
+	_waist_bottom.name = "WaistBottom"
+	for n in [_waist_top, _waist_bottom]:
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every frame from drawn joints
+		add_child(n)
+	chest["crop_bottom"] = WAIST_SPLIT
+	_cards.append({"shoe": -1, "part": "waist", "a": _waist_top, "b": _waist_bottom, "prev": null, "mirror": false,
+		"row": int(info.row), "low_row": -1, "top_row": -1, "view": 0,
+		"variants": [[0.0, int(info.row), WAIST_END - WAIST_SPLIT]], "hand_variants": {}, "axial": 0.0,
+		"grip_row": -1, "reach_row": -1, "cup_row": -1, "detail": 1.0, "root": null, "arm": null, "side": 0,
+		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), WAIST_SPLIT), "end": Vector2(float(info.anchor[0]), WAIST_END),
+		"limb": true, "facing": "torso", "crop_bottom": 0.0})
+
+## The waist's two points from the drawn torso and hips (motion deltas included): top on the
+## chest's split line, bottom at the hem as the hips carry it.
+func _place_waist() -> void:
+	if _waist_top == null: return
+	var s: float = float(_grid.get("meters_per_texel", 0.028))
+	var anchor_y: float = float(_grid.parts.torso.anchor[1]) if _grid.has("parts") else 20.0
+	var t: Transform3D = _xf(_waist_torso)
+	var h: Transform3D = _xf(_waist_hips)
+	_waist_top.global_position = t.origin - t.basis.y.normalized() * (WAIST_SPLIT - anchor_y) * s
+	_waist_bottom.global_position = h.origin + h.basis.y.normalized() * WAIST_HIP_LIFT
+
 func _add(part: String, a: Node3D, b: Node3D, mirror: bool, meta: Dictionary, facing: String, prev: Node3D = null, root: Node3D = null, arm = null) -> void:
 	if a == null or not meta.parts.has(part): return
 	var info: Dictionary = meta.parts[part]
@@ -457,7 +511,7 @@ func _add(part: String, a: Node3D, b: Node3D, mirror: bool, meta: Dictionary, fa
 		"grip_row": extra.call("_grip"), "reach_row": extra.call("_reach"), "cup_row": extra.call("_cup"), "detail": float(info.get("detail", 1.0)),
 		"root": root, "arm": arm, "side": 1 if root != null else 0, "hand_state": HAND_OPEN,
 		"anchor": Vector2(info.anchor[0], info.anchor[1]), "end": Vector2(info.end[0], info.end[1]) if info.has("end") else Vector2.ZERO,
-		"limb": info.has("end") and b != null, "facing": facing})
+		"limb": info.has("end") and b != null, "facing": facing, "crop_bottom": 0.0})
 
 # ------------------------------------------------------------------ atlas + mesh
 
@@ -891,6 +945,7 @@ static func layer_depth(code: int, rel: float, side_w: float) -> float:
 		4: return lerpf(rel, maxf(rel, LAYER_FORE_NEAR), near)
 		5: return lerpf(rel, maxf(rel, LAYER_HAND_NEAR), near)
 		7, 8: return rel + float(LAYER_SIDE_NUDGE[code]) * side_w
+		9: return clampf(rel, LAYER_WAIST.x, LAYER_WAIST.y)
 	return rel
 
 func _native_cards():
@@ -913,7 +968,7 @@ func _native_cards():
 		statics.append_array([1.0 if c.limb else 0.0, 1.0 if c.prev != null else 0.0, 1.0 if c.part == "hand" else 0.0,
 			1.0 if c.mirror else 0.0, (3.0 + float(c.shoe)) if int(c.shoe) >= 0 else (2.0 if c.facing == "head" else (1.0 if c.facing == "torso" else 0.0)), float(c.side),
 			c.anchor.x, c.anchor.y, c.end.y, float(c.detail), float(c.row), float(c.low_row), float(c.top_row),
-			float(LAYER_CODE.get(c.part, 0)), float(first), float(variants.size() / 3 - first)])
+			float(LAYER_CODE.get(c.part, 0)), float(first), float(variants.size() / 3 - first), float(c.crop_bottom)])
 	_native_params.resize(25)
 	_native_hands.resize(_cards.size())
 	_native_hands.fill(-1)
@@ -1079,6 +1134,7 @@ func _draw_cards(delta: float) -> void:
 	_update_paddle_arm()
 	var _mt: = Time.get_ticks_usec()
 	_motion.update(delta, _swing_active, _paddle_arm)
+	_place_waist()
 	if first_person:
 		var head_mesh: Node3D = _player.body_pivot.get_node_or_null("TorsoMesh/HeadMesh")
 		if head_mesh != null:
@@ -1238,7 +1294,7 @@ func _draw_cards(delta: float) -> void:
 		built += 1
 		cards_drawn += 1
 		if record_drawn: drawn["%s%d" % [c.part, 1 if c.mirror else 0]] = a
-		if first_person and c.part in FIRST_PERSON_HIDDEN:
+		if first_person and (c.part in FIRST_PERSON_HIDDEN or c.part == "waist"):
 			# Collapsed to a point: nothing drawn, the vertex layout stays the same.
 			var hidden_v: int = i * 4
 			for corner in 4: _verts[hidden_v + corner] = a
@@ -1369,7 +1425,8 @@ func _draw_cards(delta: float) -> void:
 		var x1: float = (cell.x - anchor.x) * xs
 		var top_texel: float = anchor.y + crop * limb_texels if crop > 0.0 else 0.0
 		var y0: float = (top_texel - anchor.y) * ys
-		var y1: float = (cell.y - anchor.y) * ys
+		var bottom_texel: float = cell.y if (first_person or float(c.crop_bottom) <= 0.0) else float(c.crop_bottom)   # the chest ends at the waist split
+		var y1: float = (bottom_texel - anchor.y) * ys
 		var v: int = i * 4
 		_verts[v] = origin_a + x * x0 - up_dir * y0
 		_verts[v + 1] = origin_a + x * x1 - up_dir * y0
@@ -1378,7 +1435,7 @@ func _draw_cards(delta: float) -> void:
 		var u0: float = float(k) * cell.x / tex_w
 		var u1: float = (float(k) + 1.0) * cell.x / tex_w
 		var v0: float = (float(row) * cell.y + top_texel) / tex_h
-		var v1: float = (float(row) + 1.0) * cell.y / tex_h
+		var v1: float = (float(row) * cell.y + bottom_texel) / tex_h
 		_uvs[v] = Vector2(u0, v0)
 		_uvs[v + 1] = Vector2(u1, v0)
 		_uvs[v + 2] = Vector2(u1, v1)

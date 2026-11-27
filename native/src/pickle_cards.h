@@ -27,6 +27,7 @@ class PickleCards : public RefCounted {
 		double anchor_x = 0.0, anchor_y = 0.0, end_y = 0.0, detail = 1.0, bias = 0.0;
 		int row = 0, low_row = -1, top_row = -1;
 		int var_start = 0, var_count = 0;
+		double crop_bottom = 0.0;   // the chest card ends here (texels), 0 = full cell
 		// Kept between builds (the script keeps these in the card's dictionary).
 		int view = 0;
 		double axial = 0.0;
