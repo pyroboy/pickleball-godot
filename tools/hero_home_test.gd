@@ -69,6 +69,8 @@ func _run() -> void:
 	_check(HeroHome.goal_text({"games": 0}) == HeroHome.WORDS.goal_first, "goal: fresh profile -> first game")
 	var played: String = HeroHome.goal_text({"games": 3, "level": 1, "xp": 20, "xp_needed": 100})
 	_check(not played.is_empty() and played != HeroHome.WORDS.goal_first, "goal: played profile names a next step (%s)" % played)
+	var gv: Dictionary = HeroHome.goal_view({"games": 3, "level": 1, "xp": 20, "xp_needed": 100})
+	_check(absf(float(gv.xp) - 0.2) < 0.001 and not str(gv.sub).is_empty(), "goal: XP share and sub line (%s)" % gv.sub)
 	_remove_dir(TEST_ROOT)
 	print("HERO HOME  %d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
@@ -96,11 +98,17 @@ func _layout_checks(size: Vector2i) -> void:
 	var ver: Label = hero.get_node("Version")
 	_check(ver.visible and ver.text == HeroHome.version_text() and ver.text.contains(str(preload("res://scripts/build_info.gd").BUILD)), tag + ": version and build shown (%s)" % ver.text)
 	_check(safe.encloses(ver.get_global_rect()), tag + ": version line inside the safe area")
-	for n in ["Goal", "Court", "Version"]:
+	for n in ["Goal", "GoalSub", "Court", "Version"]:
 		var l: Label = hero.get_node(n)
 		_check(float(l.get_theme_font_size("font_size")) / pt >= 14.0, "%s: %s text at least 14 pt" % [tag, n])
+	for n in ["Locker", "Practice", "CourtBoard", "Settings", "Play"]:
+		_check((hero.get_node(n) as Button).icon != null, "%s: %s has its pixel icon" % [tag, n])
+	_check((hero.get_node("GoalIcon") as TextureRect).texture != null and (hero.get_node("CourtIcon") as TextureRect).texture != null, tag + ": goal card and court label have icons")
+	var card: Control = hero.get_node("GoalCard")
+	for n in ["Goal", "GoalSub", "GoalIcon"]:
+		_check(card.get_global_rect().grow(1.0).encloses((hero.get_node(n) as Control).get_global_rect()), "%s: %s inside the goal card" % [tag, n])
 	var play: Button = hero.play_button()
-	var goal: Label = hero.get_node("Goal")
+	var goal: Control = hero.get_node("GoalCard")
 	_check(play.size.x >= safe.size.x * 0.8, tag + ": PLAY spans the width")
 	_check(goal.get_global_rect().end.y <= play.get_global_rect().position.y + 0.5, tag + ": goal line above PLAY")
 	var stage: Control = hero.get("stage")
