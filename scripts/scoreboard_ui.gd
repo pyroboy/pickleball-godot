@@ -76,7 +76,7 @@ func show_rally_result(winner: int, side_out: bool, complete: bool = false) -> v
 	# under it says what changed. The score pill already shows the score.
 	var owner: String = _hud.team_name(winner)
 	var other: String = _hud.team_name(1 - winner) if winner in [0, 1] else ""
-	var color: Color = UiTheme.TEAM_BLUE if winner == 0 else UiTheme.TEAM_RED
+	var color: Color = UiTheme.team_colour(0 if winner == 0 else 1)
 	var plural: bool = owner not in ["You", "Opponents"]   # "Your team serves", "Opponents serve"
 	var pvp: bool = _game.get("pvp_mode") == true
 	var headline: String = ("POINT %s!" % owner.to_upper()) if pvp else ("YOUR POINT!" if winner == 0 else "THEIR POINT")

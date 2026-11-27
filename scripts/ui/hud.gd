@@ -354,8 +354,8 @@ func _build_panels() -> void :
 func _build_labels() -> void :
 	_match_label = _label("SINGLES  /  FIRST TO 11", 13, UiTheme.MUTED, true)
 	_match_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_blue_label = _label("YOU · BLUE", 14, UiTheme.BLUE, true)
-	_red_label = _label("AI · RED", 14, UiTheme.RED, true)
+	_blue_label = _label("YOU · BLUE", 14, UiTheme.team_text_colour(0), true)
+	_red_label = _label("AI · RED", 14, UiTheme.team_text_colour(1), true)
 	_red_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	score = _label("0   :   0", 40, UiTheme.INK, true)
 	score.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -477,7 +477,7 @@ func _team_label_text(team: int) -> String:
 	return owner + ("\n" if _portrait else " · ") + ("BLUE" if team == 0 else "RED")
 
 ## headline_color is the banner's fill (team blue / red, gold for a second server).
-func show_rally_result(headline: String, detail: String, headline_color: Color = UiTheme.TEAM_BLUE) -> void:
+func show_rally_result(headline: String, detail: String, headline_color: Color = UiTheme.team_colour(0)) -> void:
 	_rally_headline.text = headline
 	_rally_detail.text = detail
 	# The reason (show_fault -> set_rally_reason) arrives BEFORE this call: keep it on
@@ -629,7 +629,9 @@ func _build_toolbar() -> void :
 	var settings: Node = get_node_or_null("/root/Settings")
 	if settings != null and settings.has_signal("settings_changed"):
 		settings.settings_changed.connect(func(key: String, _value: Variant) -> void:
-			if key in ["video.photo_button", "video.rally_record"]: _place_photo_button())
+			if key in ["video.photo_button", "video.rally_record"]: _place_photo_button()
+			elif key == "gameplay.left_handed": _place_photo_button.call_deferred()   # after the pads re-lay out
+			elif key == UiTheme.TEAM_COLOURS_KEY: _apply_team_text_colours())
 	_place_photo_button.call_deferred()
 	_debug_toolbar = GridContainer.new()
 	_debug_toolbar.columns = 3
@@ -856,7 +858,7 @@ func _apply_match_context(server: int, rally_active: bool) -> void :
 			_serve_label.text = "%s %s · %s SIDE" % [who, "SERVE" if who == "YOU" else "SERVES", side]
 		else:
 			_serve_label.text += " · %s" % side
-	_serve_label.add_theme_color_override("font_color", UiTheme.BLUE if server == 0 else UiTheme.RED)
+	_serve_label.add_theme_color_override("font_color", UiTheme.team_text_colour(0 if server == 0 else 1))
 	if practice: _serve_label.text = "PRACTICE · NO SCORE"
 	if complete: _serve_label.text = "MATCH OVER"
 	_refresh_pill()
@@ -964,12 +966,18 @@ func _place_photo_button() -> void:
 	var touch = game.get("mobile_controls") if game != null else null
 	var size: Vector2
 	var at: Vector2
+	var mirrored: bool = false
 	if touch != null and is_instance_valid(touch) and bool(touch.get("enabled")):
+		mirrored = bool(touch.get("left_handed"))
 		var pad: Vector2 = touch.get("_charge_center")
 		var reach: float = float(touch.get("_charge_radius"))
 		size = Vector2.ONE * roundf(reach * 1.0)
-		at = pad + Vector2(reach * 0.75, -reach * 1.95) - size * 0.5
-		at.x = minf(at.x, get_viewport().get_visible_rect().size.x - size.x - 4.0)
+		if mirrored:   # left-handed: above and to the left of the HIT pad, kept off the left edge
+			at = pad + Vector2(-reach * 0.75, -reach * 1.95) - size * 0.5
+			at.x = maxf(at.x, MobileLayout.safe_rect(get_viewport()).position.x + 4.0)
+		else:
+			at = pad + Vector2(reach * 0.75, -reach * 1.95) - size * 0.5
+			at.x = minf(at.x, get_viewport().get_visible_rect().size.x - size.x - 4.0)
 	else:
 		var bar: Rect2 = _toolbar.get_global_rect()
 		var like: Vector2 = _pause_button.size if _pause_button != null and _pause_button.size.x > 1.0 else Vector2(100, 44)
@@ -990,10 +998,16 @@ func _place_photo_button() -> void:
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]: _rec_button.add_theme_color_override(state, rec_color)
 	_save_rally_button.custom_minimum_size = Vector2(roundf(size.x * 2.7), _rec_button.size.y)
 	_save_rally_button.size = _save_rally_button.custom_minimum_size
-	_save_rally_button.global_position = (_rec_button.global_position - Vector2(_save_rally_button.size.x + gap, 0.0)).round()
+	if mirrored: _save_rally_button.global_position = (_rec_button.global_position + Vector2(_rec_button.size.x + gap, 0.0)).round()
+	else: _save_rally_button.global_position = (_rec_button.global_position - Vector2(_save_rally_button.size.x + gap, 0.0)).round()
 	_save_rally_button.add_theme_font_size_override("font_size", maxi(roundi(_rec_button.size.y * 0.38), 12))
 	for button in [_rec_button, _save_rally_button]:
 		if game != null and "extra_touch_buttons" in game and not game.extra_touch_buttons.has(button): game.extra_touch_buttons.append(button)
+
+## Team words keep their team colour (video.team_colours; the serve label is set per point).
+func _apply_team_text_colours() -> void:
+	if _blue_label != null: _blue_label.add_theme_color_override("font_color", UiTheme.team_text_colour(0))
+	if _red_label != null: _red_label.add_theme_color_override("font_color", UiTheme.team_text_colour(1))
 
 func _toggle_rally_record() -> void:
 	var settings: Node = get_node_or_null("/root/Settings")
@@ -1265,8 +1279,7 @@ func _restore_desktop_fonts() -> void :
 	_serve_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_blue_label.text = _team_label_text(0)
 	_red_label.text = _team_label_text(1)
-	_blue_label.add_theme_color_override("font_color", UiTheme.BLUE)
-	_red_label.add_theme_color_override("font_color", UiTheme.RED)
+	_apply_team_text_colours()
 	_guide_button.text = "Guide"
 	_pause_button.text = "Pause"
 	for icon in _toolbar_icons: icon.hide()

@@ -27,6 +27,49 @@ const KIT_GOLD: = Color("f5d060")    # ball, serve, charge, winners
 const PLUM_RED: = Color("a3352f")    # deep red ribbons ("SIDE OUT", went against you)
 const KIT_GREEN: = Color("6cd096")
 
+# Team colours (Stage 5, docs/CONTROLS_PLAN.md rules 4 and 10). Setting video.team_colours:
+# 0 = today's blue / red (exactly the constants above and the card accents), 1 = colour-blind
+# safe: Okabe-Ito sky blue against vermillion (fills), lighter tints of the same for words on the
+# dark panel, sky blue against orange for the card accents. Checked by tools/team_colours_test.gd
+# (Machado 2009 protan / deutan / tritan, OKLab distance). The colour only helps: every team
+# colour on screen has its words beside it (YOUR TEAM / OPPONENTS, YOU · BLUE).
+const TEAM_COLOURS_KEY: = "video.team_colours"
+const TEAM_COLOURS_TODAY: = 0
+const TEAM_COLOURS_SAFE: = 1
+const TEAM_FILL_SAFE: = [Color("56b4e9"), Color("d55e00")]
+const TEAM_TEXT_SAFE: = [Color("74c0f8"), Color("f08a50")]
+## Card accents today: scripts/graphics/pixel_card_rig.gd ACCENT_DISPLAY (blue -> teal, red -> orange).
+const TEAM_ACCENT_TODAY: = [Color(0.13, 0.78, 0.72), Color(0.97, 0.5, 0.06)]
+const TEAM_ACCENT_SAFE: = [Color("56b4e9"), Color("e69f00")]
+
+## The team colours setting in effect: 0 today, 1 colour-blind safe. Without a ready Settings
+## autoload (tool scripts, before it loads) it is 0, today's colours.
+static func team_colours_mode() -> int:
+	var loop: MainLoop = Engine.get_main_loop()
+	var root: Node = (loop as SceneTree).root if loop is SceneTree else null
+	var settings: Node = root.get_node_or_null("Settings") if root != null else null
+	if settings == null or not settings.is_node_ready() or not settings.has_method("get_value"): return TEAM_COLOURS_TODAY
+	var value: Variant = settings.call("get_value", TEAM_COLOURS_KEY, TEAM_COLOURS_TODAY)
+	if typeof(value) not in [TYPE_INT, TYPE_FLOAT, TYPE_BOOL]: return TEAM_COLOURS_TODAY
+	return clampi(int(value), TEAM_COLOURS_TODAY, TEAM_COLOURS_SAFE)
+
+## Team fill (banners, badges, card edges). mode -1 reads the setting.
+static func team_colour(team: int, mode: int = -1) -> Color:
+	if mode < 0: mode = team_colours_mode()
+	if mode == TEAM_COLOURS_SAFE: return TEAM_FILL_SAFE[1 if team == 1 else 0]
+	return TEAM_RED if team == 1 else TEAM_BLUE
+
+## Team words on the dark panel (the serve label, team headings).
+static func team_text_colour(team: int, mode: int = -1) -> Color:
+	if mode < 0: mode = team_colours_mode()
+	if mode == TEAM_COLOURS_SAFE: return TEAM_TEXT_SAFE[1 if team == 1 else 0]
+	return RED if team == 1 else BLUE
+
+## The players' card accent (partner and second opponent).
+static func team_accent(team: int, mode: int = -1) -> Color:
+	if mode < 0: mode = team_colours_mode()
+	return (TEAM_ACCENT_SAFE if mode == TEAM_COLOURS_SAFE else TEAM_ACCENT_TODAY)[1 if team == 1 else 0]
+
 const PIXEL_FONT_PATH: = "res://assets/fonts/arjo_pixel.fnt"
 const PIXEL_UNIT: = 9        # the pixel font's native size; display sizes are whole multiples
 const BEVEL: = 5

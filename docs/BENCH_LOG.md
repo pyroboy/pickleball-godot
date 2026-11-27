@@ -2819,3 +2819,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. The swarm base reference (logs/bench_swarm_base.pose.jsonl and base2) is no longer on disk, so pose_diff ran against the stage finals s1_final, s2_final and s3_final (each logged IDENTICAL to swarm_base): IDENTICAL within 1.00 mm against all three, max 0.000 mm. swarm/integration at ba834e3 with all eleven Stage 4 packages merged and every new switch at its default (gameplay.shot_locks off, interface.court_home off, court rule Split, Rec court) plays exactly as the base. Budget: scoped tick 2.65 ms (budget 3, OK); worst tick mean 7.7 / p90 8.0 ms (over 6 ms, as on the base: not raised). Serial run under the team lock. Stop here: one deterministic seed answers it; no bisect needed.
+
+## 2026-11-27 09:02 · s5acc_off · bench
+- Objective: s5-accessibility: with gameplay.left_handed and video.team_colours off, does all-AI play stay identical to the swarm base?
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. 0 script errors (also the match-load compile check for every changed match script: mobile_controls, hud, scoreboard_ui, doubles_identity_cues, pixel_card_rig, game_ui_theme). pose_diff against the swarm reference (scratchpad ref/bench_swarm_base.pose.jsonl, seed 1, 60 s, Easy): IDENTICAL within 1.00 mm; points 3 (ball_in_net 2, body_hit 1) / serves 4 / rally 7.0 s as the base. Budget: scoped tick 2.67 ms (budget 3, OK); worst tick mean 7.7 / p90 8.4 ms (over 6 ms, as on the base: not raised); draw.mobile_controls 0.28 ms. Serial run under the team lock. Stop: one deterministic seed answers it.
+
+## 2026-11-27 09:03 · s5acc_on · bench
+- Objective: s5-accessibility: with gameplay.left_handed on, does all-AI play move (hits, misses, faults, rally length)? expected IDENTICAL: the all-AI bench never shows the touch controls
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. Nothing moved: pose_diff against the same swarm reference IDENTICAL within 1.00 mm, so hits and contacts are the same; points 3 (ball_in_net 2, body_hit 1), serves 4, faults at the hit 0, rally 7.0 s, all as the off run. As expected: the switch moves only the touch pads and the PHOTO / REC buttons, and the all-AI bench sends no touches (aim reads the stick only through mobile_controls.aim_direction, unchanged). video.team_colours has no bench pin (it is a video.* key, visual only) and is checked by tools/team_colours_test.gd and tools/left_handed_test.gd. Budget: scoped tick 2.67 ms (budget 3, OK); worst tick mean 7.5 / p90 8.4 ms (over 6 ms, as on the base: not raised); draw.mobile_controls 0.30 ms. Serial run under the team lock. Stop: one deterministic seed answers it.
