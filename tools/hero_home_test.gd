@@ -6,7 +6,8 @@ extends SceneTree
 ##   Locker, Practice, Court Board, goal line, PLAY;
 ## - every button inside the safe area, at least 44 x 44 pt; goal and court text at least 14 pt;
 ##   PLAY spans the width and sits under the goal line; rails do not overlap the hero or the dock;
-## - the court scene is behind it with the hero player and its card rig; it runs while Home is
+## - the court scene is behind it with the hero player and its card rig, standing (head 1.4-1.9 m,
+##   feet on the court); it runs while Home is
 ##   on top and stops (live off) while another screen is open, and runs again after Back;
 ## - one tap each: Profile opens You, Locker opens the Locker, Settings opens Settings, Court
 ##   Board opens the board; Practice opens its sheet, and Shot Book there opens You; Back
@@ -104,6 +105,13 @@ func _layout_checks(size: Vector2i) -> void:
 	var court = hero.get("court")
 	_check(court != null and court.get("hero") != null, tag + ": court scene with the hero player")
 	_check(court != null and court.rig() != null, tag + ": the hero's card rig attached")
+	if court != null and court.rig() != null:
+		# Standing on the court, not folded into it (a root at y 0 put the head near 0.5 m).
+		var p = court.hero
+		var head_y: float = court.rig()._xf(p.body_pivot.get_node("TorsoMesh/HeadMesh")).origin.y
+		var foot_y: float = minf(court.rig()._xf(p.left_leg_node.foot_pivot).origin.y, court.rig()._xf(p.right_leg_node.foot_pivot).origin.y)
+		_check(head_y > 1.4 and head_y < 1.9, "%s: hero standing, head at %.2f m" % [tag, head_y])
+		_check(foot_y > 0.0 and foot_y < 0.25, "%s: hero feet on the court (%.2f m)" % [tag, foot_y])
 	_check(court != null and court.is_live(), tag + ": court live while Home is on top")
 	_check(_title.get_node_or_null("MenuBallScene") == null, tag + ": no second court (old menu backdrop not built)")
 

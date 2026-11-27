@@ -12,8 +12,12 @@ extends SubViewportContainer
 const MenuBallScene := preload("res://scripts/ui/menu_ball_scene.gd")
 const PostureLib := preload("res://scripts/posture_library.gd")
 
-const READY_POSE_ID := 20               # posture_library.gd READY
-const HERO_SPOT := Vector3(0.9, 0.0, 2.9)   # near court, between the kitchen line and the baseline
+const READY_POSE_ID := -1   # -1: the player's own standing build. 20 (posture_library.gd READY) leans
+                            # the head ~15 cm toward the camera; standing keeps it over the hips
+const HERO_SPOT := Vector3(0.9, 1.0, 2.9)   # near court, between the kitchen line and the baseline;
+                                            # y 1.0 is the player root height a match uses (game.gd setup),
+                                            # at 0 the legs fold into the floor
+const FLOOR_Y := 0.075                      # the court surface (menu_ball_scene.gd _floor_y)
 const BODY_CENTRE := 0.95               # m above the floor framed at the rect's centre
 const FRAME_HEIGHT_M := 2.25            # body plus head room and feet, fitted to the rect height
 const VIEW_YAW := 0.5                   # rad: three-quarter (0 = straight in front of the hero)
@@ -142,7 +146,7 @@ func _build_hero() -> void:
 func _pose_ready() -> void:
 	if not is_instance_valid(hero): return
 	_disable_simulation(hero)   # again after BodyBuilder's deferred wiring (as mobile_pose_preview.gd)
-	var ready_pose = PostureLib.instance().get_def(READY_POSE_ID)
+	var ready_pose = PostureLib.instance().get_def(READY_POSE_ID) if READY_POSE_ID >= 0 else null
 	if ready_pose != null:
 		hero.posture.transition_pose_blend = ready_pose
 		hero.posture.force_posture_update(ready_pose)
@@ -170,7 +174,7 @@ func _aim() -> void:
 	var rect := _frame if _frame.size.y > 1.0 else Rect2(Vector2.ZERO, size)
 	var t := tan(deg_to_rad(FOV) * 0.5)
 	var dist := FRAME_HEIGHT_M * size.y / (2.0 * t * maxf(1.0, rect.size.y))
-	var centre := HERO_SPOT + Vector3(0.0, BODY_CENTRE, 0.0)
+	var centre := Vector3(HERO_SPOT.x, FLOOR_Y + BODY_CENTRE, HERO_SPOT.z)
 	var dir := Vector3(sin(VIEW_YAW), 0.0, cos(VIEW_YAW))
 	_cam.position = centre + dir * dist + Vector3.UP * VIEW_HEIGHT
 	_cam.look_at(centre, Vector3.UP)
