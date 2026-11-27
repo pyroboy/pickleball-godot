@@ -55,6 +55,8 @@ inline double layer_depth(int code, double rel, double side_w) {
 		case 8: return rel + 0.02 * side_w;
 		case 9: return CLAMP(rel, -0.012, -0.004);   // waist: over the shorts, under the chest
 		case 10: return CLAMP(rel, -0.012, -0.006);  // neck: behind the collar and the chin
+		case 11: return lerp_d(CLAMP(rel, -0.019, -0.005), CLAMP(rel, 0.046, 0.047), near);   // shoulder joint
+		case 12: return rel + 0.02 * side_w + 0.01;   // knee joint
 	}
 	return rel;
 }
@@ -487,8 +489,10 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 		vt[v + 1] = origin_a + x * x1 - up_dir * y0;
 		vt[v + 2] = origin_a + x * x1 - up_dir * y1;
 		vt[v + 3] = origin_a + x * x0 - up_dir * y1;
-		const double u0 = (double)k * cell_x / tex_w;
-		const double u1 = ((double)k + 1.0) * cell_x / tex_w;
+		// Joint cards (layer codes 11, 12) are marked in u for the shader (twin: pixel_card_rig.gd).
+		const double mark = (int)c.bias >= 11 ? 4.0 * (1.0 + c.crop_bottom + 64.0 * c.anchor_y) : 0.0;
+		const double u0 = (double)k * cell_x / tex_w + mark;
+		const double u1 = ((double)k + 1.0) * cell_x / tex_w + mark;
 		const double v0 = ((double)row * cell_y + 0.0) / tex_h;
 		const double v1 = ((double)row * cell_y + bottom_texel) / tex_h;
 		float *q = at + v * ATTR_STRIDE;

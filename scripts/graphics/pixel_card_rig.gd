@@ -121,7 +121,7 @@ const FIRST_PERSON_MIN_TALL: = 0.3
 ## hand over its own upper arm and the head's edge; far forearms and hands, shins and shoes keep
 ## their real depth (an arm reaching across the body stays in front), with the old small side
 ## nudge on shins and shoes. Native twin: native/src/pickle_cards.cpp layer_depth().
-const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8, "waist": 9, "neck": 10}
+const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8, "waist": 9, "neck": 10, "shoulder_joint": 11, "knee_joint": 12}
 const LAYER_NECK: = Vector2(-0.012, -0.006)    # the neck: behind the collar and the chin
 const LAYER_WAIST: = Vector2(-0.012, -0.004)   # the waist: over the shorts, under the chest
 const LAYER_HEAD: = 0.05       # m in front of the torso plane, at least
@@ -153,6 +153,19 @@ const WAIST_HIP_LIFT: = 0.010  # metres up the hips' axis from the hip joint to 
 const NECK_CHIN: = 4.0         # texels below the head joint, along the head's axis (the chin)
 const NECK_COLLAR: = 6.0       # texels above the torso joint, along its axis (inside the collar)
 const NECK_ART: = Vector2(8.0, 12.0)   # forearm drawing rows used (anchor .. crop)
+## Joint cards (user, 2026-11-27: a piece between shoulder and torso, and a knee piece): short
+## rounded patches over a joint, drawn from a few rows of the limb art there and marked in their
+## UV (u + 4 * (1 + art_to + 64 * art_from)) so the shader rounds them as one patch and leaves the
+## limb table (taper, caps) alone. Shoulder: from between the shoulder and the neck base to
+## JOINT_SHOULDER_DOWN texels down the arm, the top of the upper-arm drawing (sleeve or skin), so
+## the chest and the shoulder blade flow into the arm. Knee: JOINT_KNEE_REACH texels up the thigh
+## and down the shin, the top of the shin drawing. Their ends are the rig's own nodes.
+const JOINT_SHOULDER_IN: = 0.2       # share of the way from the shoulder to the neck base
+const JOINT_SHOULDER_DOWN: = 3.0      # texels down the arm
+const JOINT_SHOULDER_ART: = Vector2(8.0, 11.0)
+const JOINT_KNEE_REACH: = 2.5
+const JOINT_KNEE_ART: = Vector2(8.0, 13.0)
+var _joints: Array = []   # [card part, top node, bottom node, kind ("shoulder" / "knee"), limb node]
 var _neck_top: Node3D
 var _neck_bottom: Node3D
 var _neck_head: Node3D
@@ -166,7 +179,9 @@ var _waist_hips: Node3D
 const LIMB_TAPER: = {"upper_arm": 0.9, "forearm": 0.75, "thigh": 0.85, "shin": 0.75}
 ## Rounded caps past the joints (shader JOINT_CAP): 1 = at the part's own joint, 2 = at the far one.
 ## Shoulder, elbow, hip and knee are capped; the wrist and ankle are not (the hand / shoe sits there).
-const LIMB_CAPS: = {"upper_arm": 3, "forearm": 1, "thigh": 3, "shin": 1}
+## User, 2026-11-27: "the limbs should not be rounded ... they should be cards": no caps; joints
+## are covered by joint cards instead (JOINT_*). Kept as a table for experiments.
+const LIMB_CAPS: = {"upper_arm": 0, "forearm": 0, "thigh": 0, "shin": 0}
 ## Texels of a limb drawing left out right below its own joint: the upper arm starts this far down
 ## so its top sits under the torso's own shoulder (chest in front, shoulder blade behind) instead
 ## of rising above the shoulder line (user, 2026-11-27).
@@ -404,6 +419,9 @@ func _ready() -> void:
 	_add("torso", torso, null, false, meta, "torso")
 	_add_waist(torso, hips, meta)
 	_add_neck(head, torso, meta)
+	for side_name in ["right", "left"]:
+		_add_joint("shoulder", _player.get(side_name + "_arm_node"), meta)
+		_add_joint("knee", _player.get(side_name + "_leg_node"), meta)
 	_add("shorts", hips if hips else _player.body_pivot, null, false, meta, "body")
 	for side in [["right", false], ["left", true]]:
 		var arm: Node3D = _player.get(side[0] + "_arm_node")
@@ -504,6 +522,47 @@ func _add_neck(head: Node3D, torso: Node3D, meta: Dictionary) -> void:
 		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), NECK_ART.x), "end": Vector2(float(info.anchor[0]), NECK_ART.y),
 		"limb": true, "facing": "torso", "crop_bottom": NECK_ART.y})
 
+## A joint card for one arm ("shoulder") or leg ("knee").
+func _add_joint(kind: String, limb, meta: Dictionary) -> void:
+	if limb == null: return
+	var art_part: String = "upper_arm" if kind == "shoulder" else "shin"
+	var root: Node3D = limb.get("upper_pivot") if kind == "shoulder" else limb.get("thigh_pivot")
+	if root == null or not meta.parts.has(art_part): return
+	var info: Dictionary = meta.parts[art_part]
+	var art: Vector2 = JOINT_SHOULDER_ART if kind == "shoulder" else JOINT_KNEE_ART
+	var top := Node3D.new()
+	var bottom := Node3D.new()
+	top.name = "%sJointTop%d" % [kind.capitalize(), _joints.size()]
+	bottom.name = "%sJointBottom%d" % [kind.capitalize(), _joints.size()]
+	for n in [top, bottom]:
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(n)
+	var part: String = kind + "_joint"
+	_cards.append({"shoe": -1, "part": part, "a": top, "b": bottom, "prev": null, "mirror": false,
+		"row": int(info.row), "low_row": -1, "top_row": -1, "view": 0,
+		"variants": [[0.0, int(info.row), art.y - art.x]], "hand_variants": {}, "axial": 0.0,
+		"grip_row": -1, "reach_row": -1, "cup_row": -1, "detail": 1.0, "root": root, "arm": null, "side": 1,
+		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), art.x), "end": Vector2(float(info.anchor[0]), art.y),
+		"limb": true, "facing": "body", "crop_bottom": art.y, "joint_art": art})
+	_joints.append([part, top, bottom, kind, limb])
+
+## The joint cards' ends from the drawn joints (motion deltas included).
+func _place_joints(t: Transform3D, s: float) -> void:
+	var neck_base: Vector3 = t.origin + t.basis.y.normalized() * NECK_COLLAR * s
+	for j in _joints:
+		var limb = j[4]
+		if j[3] == "shoulder":
+			var sh: Vector3 = _xf(limb.upper_pivot).origin
+			var el: Vector3 = _xf(limb.forearm_pivot).origin
+			j[1].global_position = sh.lerp(neck_base, JOINT_SHOULDER_IN)
+			j[2].global_position = sh + (el - sh).normalized() * JOINT_SHOULDER_DOWN * s
+		else:
+			var hip: Vector3 = _xf(limb.thigh_pivot).origin
+			var knee: Vector3 = _xf(limb.shin_pivot).origin
+			var ankle: Vector3 = _xf(limb.foot_pivot).origin
+			j[1].global_position = knee + (hip - knee).normalized() * JOINT_KNEE_REACH * s
+			j[2].global_position = knee + (ankle - knee).normalized() * JOINT_KNEE_REACH * s
+
 ## The waist's two points from the drawn torso and hips (motion deltas included): top on the
 ## chest's split line, bottom at the hem as the hips carry it.
 func _place_waist() -> void:
@@ -515,6 +574,7 @@ func _place_waist() -> void:
 		var h: Transform3D = _xf(_waist_hips)
 		_waist_top.global_position = t.origin - t.basis.y.normalized() * (WAIST_SPLIT - anchor_y) * s
 		_waist_bottom.global_position = h.origin + h.basis.y.normalized() * WAIST_HIP_LIFT
+	if not _joints.is_empty(): _place_joints(t, s)
 	if _neck_top != null:
 		var hd: Transform3D = _xf(_neck_head)
 		_neck_top.global_position = hd.origin - hd.basis.y.normalized() * NECK_CHIN * s
@@ -627,6 +687,7 @@ func _build_mesh(tex_path: String, other_path: String, meta: Dictionary) -> void
 	_card_param("atlas_px", _atlas_px)
 	_card_param("cell_uv", Vector2(float(meta.cell[0]) / _atlas_px.x, float(meta.cell[1]) / _atlas_px.y))
 	_card_param("limb_rows", limb_rows(meta))   # joint smoothing (taper, rounded ends)
+	_card_param("near_cell_tx", float(meta.cell[1]))   # joint card rows are in near-grid texels
 	if meta.parts.has("shoe"):
 		var shoe_row: float = float(meta.parts.shoe.row)
 		_card_param("shoe_rows", Vector3(shoe_row, float(meta.parts.shoe_low.row) if meta.parts.has("shoe_low") else shoe_row, float(meta.parts.shoe_top.row) if meta.parts.has("shoe_top") else shoe_row))
@@ -990,6 +1051,8 @@ static func layer_depth(code: int, rel: float, side_w: float) -> float:
 		7, 8: return rel + float(LAYER_SIDE_NUDGE[code]) * side_w
 		9: return clampf(rel, LAYER_WAIST.x, LAYER_WAIST.y)
 		10: return clampf(rel, LAYER_NECK.x, LAYER_NECK.y)
+		11: return lerpf(clampf(rel, -0.019, -0.005), clampf(rel, 0.046, 0.047), near)   # shoulder joint: over the upper arm and torso (near), behind the torso (far)
+		12: return rel + 0.02 * side_w + 0.01   # knee joint: just over its own leg
 	return rel
 
 func _native_cards():
@@ -1338,7 +1401,7 @@ func _draw_cards(delta: float) -> void:
 		built += 1
 		cards_drawn += 1
 		if record_drawn: drawn["%s%d" % [c.part, 1 if c.mirror else 0]] = a
-		if first_person and (c.part in FIRST_PERSON_HIDDEN or c.part == "waist" or c.part == "neck"):
+		if first_person and (c.part in FIRST_PERSON_HIDDEN or c.part in ["waist", "neck", "shoulder_joint", "knee_joint"]):
 			# Collapsed to a point: nothing drawn, the vertex layout stays the same.
 			var hidden_v: int = i * 4
 			for corner in 4: _verts[hidden_v + corner] = a
@@ -1478,6 +1541,10 @@ func _draw_cards(delta: float) -> void:
 		_verts[v + 3] = origin_a + x * x0 - up_dir * y1
 		var u0: float = float(k) * cell.x / tex_w
 		var u1: float = (float(k) + 1.0) * cell.x / tex_w
+		if c.has("joint_art"):   # joint card: marked in u for the shader (see JOINT_SHOULDER_IN)
+			var mark: float = 4.0 * (1.0 + float(c.joint_art.y) + 64.0 * float(c.joint_art.x))
+			u0 += mark
+			u1 += mark
 		var v0: float = (float(row) * cell.y + top_texel) / tex_h
 		var v1: float = (float(row) * cell.y + bottom_texel) / tex_h
 		_uvs[v] = Vector2(u0, v0)

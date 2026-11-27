@@ -52,6 +52,7 @@ const float SUN_BAND = 2.0;
 // narrows by sampling the art wider (edge columns drop out in steps, as hand-drawn pixel art
 // tapers), and each end carries on past its joint as a rounded cap (a capsule limb).
 uniform vec4 limb_rows[48];
+uniform float near_cell_tx = 40.0;   // texels down a cell of the near grid (joint card rows are in these)
 const float JOINT_CAP = 1.5;   // texels of rounded cap past a capped joint (limb_rows.w: caps 1 = own joint, 2 = far joint, 3 = both; + 10 x texels dropped below the own joint)
 varying vec3 tick_motion;                         // this corner's move this tick, view space, metres
 
@@ -99,9 +100,19 @@ vec3 accent(vec3 rgb, vec2 uv) {
 
 void fragment() {
 	vec2 uv = UV;
+	// A joint card (pixel_card_rig.gd JOINT_*) carries u + 4 * (1 + art_to + 64 * art_from): its own
+	// art rows, rounded as one patch at both ends, no taper, whatever the limb table says.
+	bool joint_card = UV.x >= 3.5;
+	vec4 joint_rows = vec4(0.0);
+	if (joint_card) {
+		float n = floor(UV.x / 4.0);
+		float code = n - 1.0;
+		uv.x -= 4.0 * n;
+		joint_rows = vec4(floor(code / 64.0) / near_cell_tx, mod(code, 64.0) / near_cell_tx, 1.0, 0.0);   // flat: its rows as drawn
+	}
 	vec2 cell_at = floor(uv / cell_uv);
 	int limb_row = int(cell_at.y);
-	vec4 limb = (limb_row >= 0 && limb_row < 48) ? limb_rows[limb_row] : vec4(0.0);
+	vec4 limb = joint_card ? joint_rows : ((limb_row >= 0 && limb_row < 48) ? limb_rows[limb_row] : vec4(0.0));
 	if (limb.z > 0.0) {
 		// Capsule limb: the drawing between its two joints, tapered, plus a rounded cap of
 		// JOINT_CAP texels past each joint (the first / last art row carried on, narrowing as a

@@ -68,19 +68,22 @@ bool grown(vec2 uv, float reach) {
 }
 
 void fragment() {
+	// Joint cards carry a mark in u (pixel_card_body.gdshaderinc): the atlas UV without it.
+	vec2 suv = UV;
+	if (suv.x >= 3.5) suv.x -= 4.0 * floor(suv.x / 4.0);
 	if (cast < 0.5) discard;
 	float cover = 1.0;
 #ifdef SOFT_EDGE
 	// Only outside the solid shadow: the lens rim and the motion trail.
-	if ((soften <= 0.0 && smear <= 0.0) || grown(UV, grow)) discard;
-	vec2 cell_id = floor(UV / cell_uv);
+	if ((soften <= 0.0 && smear <= 0.0) || grown(suv, grow)) discard;
+	vec2 cell_id = floor(suv / cell_uv);
 	cover = 0.0;
 	if (soften > 0.0) {
 		// How much of a ring `soften` texels out is shadow.
 		float hits = 0.0;
 		for (int k = 0; k < 8; k++) {
 			float turn = float(k) * 0.7853982;
-			vec2 at = UV + vec2(cos(turn), sin(turn)) * (0.5 + soften) / atlas_px;
+			vec2 at = suv + vec2(cos(turn), sin(turn)) * (0.5 + soften) / atlas_px;
 			if (casts(at, cell_id)) hits += 1.0;
 		}
 		cover = hits / 8.0;
@@ -98,7 +101,7 @@ void fragment() {
 				vec2 along = moved / texels / atlas_px;
 				float shaded = 0.0;
 				for (int k = 0; k < 6; k++) {
-					if (casts(UV + along * (trail * (float(k) + 0.5) / 6.0), cell_id)) shaded += 1.0;
+					if (casts(suv + along * (trail * (float(k) + 0.5) / 6.0), cell_id)) shaded += 1.0;
 				}
 				cover = max(cover, shaded / 6.0);
 			}
@@ -106,7 +109,7 @@ void fragment() {
 	}
 	if (cover < 0.05) discard;
 #else
-	if (!grown(UV, grow)) discard;
+	if (!grown(suv, grow)) discard;
 #endif
 	float mask = 0.0;
 	if (has_mask) {
