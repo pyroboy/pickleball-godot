@@ -53,3 +53,10 @@ Scratch only (not committed): `scratch/m0-build-provenance/{tree,out,out2,profil
 ## Art hand-off
 
 None.
+
+## Review fixes (doc-only, no code, no test applies)
+
+- BUILD_PROVENANCE.md: recipe step 1 now archives `swarm/v2-integration` from the integration worktree only, and records its `rev-parse` as the build commit.
+- Step 6 (import) now runs under `bin/with_lock.sh`, like steps 7 and 8.
+- "What the export holds" now records the sha256 of both iOS static libraries (libgodot-cpp `417dd379...1276`, libpickle_native `f04d53aa...5976`); the lead re-hashes both, the commit and the pck on the final tree.
+- Hand-off: at final build time the lead also re-hashes both libraries and records `rev-parse swarm/v2-integration`.

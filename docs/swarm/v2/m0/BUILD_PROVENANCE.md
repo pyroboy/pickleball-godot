@@ -79,7 +79,8 @@ Proved on 2026-11-27 from `swarm/v2-integration` `eaca85b` content, under the te
 `G` = `$HOME/Documents/Codex/2026-10-15/task/duos-integration/toolchain/Godot.app/Contents/MacOS/Godot`.
 
 1. **Scratch copy.** `mkdir -p $S/tree $S/out $S/profile`, then
-   `git -C <integration or package worktree> archive HEAD | tar -x -C $S/tree`.
+   `git -C /Users/arjomagno/Documents/github-repos/pickleball-godot-v2 archive swarm/v2-integration | tar -x -C $S/tree`
+   (always the integration branch, never a package worktree). Record `git -C /Users/arjomagno/Documents/github-repos/pickleball-godot-v2 rev-parse swarm/v2-integration` as the build's commit (`eaca85b573d53c72a8140bee1b1e90fe4b87e768` when proved).
 2. **Import cache.** `cp -R <integration worktree>/.godot $S/tree/.godot`.
 3. **Native libraries.** `native/` is tracked except `native/bin/libgodot-cpp.ios.xcframework/` (gitignored). Copy it:
    `cp -R /Users/arjomagno/Documents/github-repos/pickleball-godot/native/bin/libgodot-cpp.ios.xcframework $S/tree/native/bin/`.
@@ -93,7 +94,7 @@ Proved on 2026-11-27 from `swarm/v2-integration` `eaca85b` content, under the te
    the scratch copy after the bump.
 6. **Import (new step found here).** `*.import` files are gitignored, so a `git archive` has none and the first run fails
    with "no resource loaders" for `.wav`, `.png` and the pixel font. Run once, under the lock:
-   `perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --import` (4.8 s with the copied cache; writes 55 `.import` files and `.godot/extension_list.cfg` = `res://native/pickle_native.gdextension`).
+   `bin/with_lock.sh perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --import` (4.8 s with the copied cache; writes 55 `.import` files and `.godot/extension_list.cfg` = `res://native/pickle_native.gdextension`).
 7. **60 s autoplay, script errors.**
    `bin/with_lock.sh perl -e 'alarm 600; exec @ARGV' "$G" --headless --path $S/tree --fixed-fps 60 --quit-after 3600 res://scenes/game.tscn -- --mobile-runtime --autoplay --doubles --seed=1 --pin-settings --profile-root=$S/profile`
    Result: exit 0, 10.4 s wall, 0 lines matching `script error|parse error|error:` other than the usual
@@ -118,11 +119,13 @@ Proved on 2026-11-27 from `swarm/v2-integration` `eaca85b` content, under the te
 | Shaders stored | 32 `*.gdshader` lines stored (plus `.gdshaderinc` files), e.g. `ball_soft`, `card_shadow_soft`, `pixel_card_soft`, `paddle_blur` |
 | Files stored in the pck | 1,118 "Storing File" lines; sorted list `$S/pck_files.txt`, sha1 of that list `36ee38bf4c8dd4009b1762aee35303da823941b7` |
 | `PixelPickleball.pck` | 8,375,724 bytes, sha256 `a72ad3bccec6822c09f394b175e4503a87b0d20d4445f257beba8a730ba74f8c` |
+| `libgodot-cpp.ios.xcframework` (gitignored, copied from the main checkout; linked by xcodebuild, not in the pck) | sha256 of `ios-arm64/libgodot-cpp.ios.template_release.arm64.a`: `417dd379032a3b8b5469eec3f38e25f3ff3481221625a12960bad8a5cfc31276` |
+| `libpickle_native.ios.xcframework` (tracked; linked, not in the pck) | sha256 of `ios-arm64/libpickle_native.ios.a`: `f04d53aad99981920cbdf62ab652d8dc542caf59bd72d333603c3b2747c45976` |
 | Repeatable | a second export of the same tree gave the identical pck sha256 |
 | Xcode settings | `MARKETING_VERSION 0.3.28`, `CURRENT_PROJECT_VERSION 31`, `PRODUCT_BUNDLE_IDENTIFIER com.arjomagno.arjostylepickleball.ios`, `DEVELOPMENT_TEAM R5TBVBKJR4` (scratch only), `IPHONEOS_DEPLOYMENT_TARGET 15.0`, display name "Pixel Pickleball" |
 
-The pck hash is for the content of `eaca85b`; any package merged later changes it. The lead records the hash again on
-the final tree.
+The pck hash is for the content of `eaca85b`; any package merged later changes it. The lead records the pck hash, the commit and both library hashes again on
+the final tree (rebuilding the native libraries in the main checkout changes the binary without changing the pck).
 
 ## 4. Not covered
 
