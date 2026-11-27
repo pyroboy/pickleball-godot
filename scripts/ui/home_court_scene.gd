@@ -5,12 +5,15 @@ extends SubViewportContainer
 ## player standing on the near court facing the camera, the net and the far court behind.
 ## The hero is its own player in this scene's own world (never a match player): the card rig draws
 ## the equipped look and plays the game's standing idle (card_expressions.gd: looks around,
-## fidgets, stays upright) because no match is around.
+## fidgets, stays upright) because no match is around. Between stretches of that idle it plays
+## Home-only acts (hero_acts.gd): looking at you, crossed arms, a hand on the hip, a ball dribble,
+## a paddle toss.
 ## Cost: one court and one card rig, drawn at half resolution like the old menu backdrop.
 ## `set_live(false)` (another screen on top, loading) stops the world and keeps the last frame.
 
 const MenuBallScene := preload("res://scripts/ui/menu_ball_scene.gd")
 const PostureLib := preload("res://scripts/posture_library.gd")
+const HeroActs := preload("res://scripts/ui/hero_acts.gd")
 
 const READY_POSE_ID := -1   # -1: the player's own standing build. 20 (posture_library.gd READY) leans
                             # the head ~15 cm toward the camera; standing keeps it over the hips
@@ -31,6 +34,7 @@ var _court: Node3D
 var hero: Node3D
 var _holder: Node3D   # the hero, its card rig and its paddle skin (they attach beside the player)
 var _rig: Node
+var acts: RefCounted   # hero_acts.gd: the poses between the idle stretches (crossed arms, dribble ...)
 var _frame := Rect2()
 var _live := true
 
@@ -141,7 +145,16 @@ func _build_hero() -> void:
 	hero.setup(0, {"left": -10.0, "right": 10.0, "top": -10.0, "bottom": 10.0}, Color("3985d9"), HERO_SPOT, false, 0, 0, 1)
 	hero.global_position = HERO_SPOT
 	_disable_simulation(hero)
+	acts = HeroActs.new()
+	acts.setup(_holder, _cam)
+	set_process(true)   # until the rig's motion layer exists and the acts hook into it
 	call_deferred("_pose_ready")
+
+func _process(_delta: float) -> void:
+	var r := rig()
+	if r == null or r.get("_motion") == null: return
+	r._motion.post_hook = acts.apply
+	set_process(false)
 
 func _pose_ready() -> void:
 	if not is_instance_valid(hero): return

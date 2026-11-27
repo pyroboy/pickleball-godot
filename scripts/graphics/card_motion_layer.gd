@@ -115,6 +115,10 @@ var _hang_origin: = Vector3.ZERO   # the paddle's grip as gameplay has it
 var _hang_hand: Node3D = null
 var grip_slip: = 0.0           # m the hanging paddle would have sat off the hand without _reseat_paddle (bench)
 var _prev_pos: = Vector3.INF
+## Home only (scripts/ui/hero_acts.gd): called as post_hook.call(self, delta) after every other
+## motion, so the Home hero's acts can reshape the deltas and the paddle aim. Empty in matches:
+## nothing there calls it, so match motion is unchanged.
+var post_hook: Callable = Callable()
 var _dir: = Vector3.ZERO      # smoothed horizontal travel direction (unit or zero)
 
 func _init(rig) -> void:
@@ -183,6 +187,7 @@ func update(delta: float, swinging: bool, paddle_arm) -> void:
 	_shuffle_low(delta, swinging)
 	_footwork_flow(delta, swinging, paddle_arm)
 	_reseat_paddle()
+	if post_hook.is_valid(): post_hook.call(self, delta)
 
 ## The hanging paddle turns about its grip. The grip was taken when the arm was relaxed, but the
 ## hand moves again after that (reactions, standing up straight, the hip shift of a stance), so

@@ -13,6 +13,10 @@ extends SceneTree
 ##   Board opens the board; Practice opens its sheet, and Shot Book there opens You; Back
 ##   (_on_close) returns to Home each time, with the overlay cleared;
 ## - loading disables every hero button and a failed load enables them again;
+## - hero acts (hero_acts.gd, first size): look_cam turns the head to the camera; cross_arms puts
+##   both hands across the chest; hand_hip puts the free hand on its hip; arm lengths stay as drawn;
+##   dribble bounces the ball from near the court up to the hand; paddle_toss lifts the paddle
+##   well above the hand; the schedule picks acts by itself again after force("");
 ## - goal_text: a fresh profile says the first game is one tap away; a played one names a next
 ##   step.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/hero_home_test.gd -- --mobile-runtime
@@ -58,6 +62,7 @@ func _run() -> void:
 		_clear_overlay()   # the first-launch question on a fresh profile
 		await _frames(4)
 		_layout_checks(size)
+		if size == SIZES[0]: await _act_checks()
 		await _route_checks(size)
 		_title.queue_free()
 		await _frames(2)
@@ -114,6 +119,76 @@ func _layout_checks(size: Vector2i) -> void:
 		_check(foot_y > 0.0 and foot_y < 0.25, "%s: hero feet on the court (%.2f m)" % [tag, foot_y])
 	_check(court != null and court.is_live(), tag + ": court live while Home is on top")
 	_check(_title.get_node_or_null("MenuBallScene") == null, tag + ": no second court (old menu backdrop not built)")
+
+func _act_checks() -> void:
+	var court = _hero().get("court")
+	var acts = court.get("acts")
+	_check(acts != null, "acts: hero acts present")
+	if acts == null: return
+	await _frames(10)
+	var rig = court.rig()
+	_check(rig != null and rig._motion != null and rig._motion.post_hook.is_valid(), "acts: hooked into the hero's motion layer")
+	if rig == null or rig._motion == null: return
+	var p = court.hero
+	var side: Vector3 = p._get_forehand_axis()
+	var f: Vector3 = p._get_forward_axis()
+	var cam: Vector3 = court._cam.global_position
+	var head: Node3D = p.body_pivot.get_node("TorsoMesh/HeadMesh")
+	# look_cam: the head turned to the camera (flat angle)
+	acts.force("look_cam")
+	await _frames(75)
+	var hx: Transform3D = rig._xf(head)
+	var facing: Vector3 = hx.basis * (head.global_transform.basis.inverse() * f)
+	facing.y = 0.0
+	var to_cam: Vector3 = cam - hx.origin
+	to_cam.y = 0.0
+	var off_deg: float = rad_to_deg(facing.normalized().angle_to(to_cam.normalized()))
+	_check(off_deg < 15.0, "acts: look_cam faces the camera (%.0f deg off)" % off_deg)
+	# cross_arms: each hand across the chest, on the other side of the body
+	acts.force("cross_arms")
+	await _frames(80)
+	var mid: Vector3 = (rig._xf(p.right_arm_node.upper_pivot).origin + rig._xf(p.left_arm_node.upper_pivot).origin) * 0.5
+	for arm in [p.right_arm_node, p.left_arm_node]:
+		var shoulder: Vector3 = rig._xf(arm.upper_pivot).origin
+		var hand: Vector3 = rig._xf(arm.hand_pivot).origin
+		var own: float = signf((shoulder - mid).dot(side))
+		_check(signf((hand - mid).dot(side)) == -own and hand.y < shoulder.y and hand.y > shoulder.y - 0.4, "acts: cross_arms %s hand across the chest" % arm.name)
+		var elbow: Vector3 = rig._xf(arm.forearm_pivot).origin
+		var l1: float = arm.upper_pivot.global_position.distance_to(arm.forearm_pivot.global_position)
+		_check(absf(shoulder.distance_to(elbow) - l1) < 0.01, "acts: cross_arms %s upper arm keeps its length" % arm.name)
+	# hand_hip: the free hand at its hip
+	acts.force("hand_hip")
+	await _frames(80)
+	var hips: Vector3 = rig._xf(p.body_pivot.get_node("HipsMesh")).origin
+	var free_arm = p.left_arm_node if rig._paddle_arm == p.right_arm_node or rig._paddle_arm == null else p.right_arm_node
+	var fh: Vector3 = rig._xf(free_arm.hand_pivot).origin
+	_check(absf(fh.y - hips.y) < 0.15 and absf((fh - hips).dot(side)) > 0.12, "acts: hand_hip free hand at the hip (%.2f m up, %.2f m out)" % [fh.y - hips.y, absf((fh - hips).dot(side))])
+	# dribble: the ball goes from near the court up to the hand
+	acts.force("dribble")
+	await _frames(40)
+	var lo := 9.0
+	var hi := -9.0
+	var shown := false
+	for i in 60:
+		await process_frame
+		if acts.ball.visible:
+			shown = true
+			lo = minf(lo, acts.ball.global_position.y)
+			hi = maxf(hi, acts.ball.global_position.y)
+	_check(shown and lo < 0.2 and hi > 0.6, "acts: dribble bounces the ball (%.2f to %.2f m)" % [lo, hi])
+	# paddle_toss: the shown paddle rises well above the hand
+	acts.force("paddle_toss")
+	var top := 0.0
+	var paddle: Node3D = p.paddle_node
+	for i in 150:
+		await process_frame
+		var pa = rig._paddle_arm if rig._paddle_arm != null else p.right_arm_node
+		var lift: float = (rig.paddle_delta() * paddle.global_transform).origin.y - rig._xf(pa.hand_pivot).origin.y
+		top = maxf(top, lift)
+	_check(top > 0.3, "acts: paddle_toss lifts the paddle %.2f m over the hand" % top)
+	acts.force("")
+	await _frames(1)
+	_check(acts.get("_forced") == "", "acts: back to the schedule")
 
 func _route_checks(size: Vector2i) -> void:
 	var tag := "%dx%d" % [size.x, size.y]
