@@ -2873,3 +2873,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. 0 script errors (match-load compile check of the changed result_card.gd, preloaded by open_play_match.gd). pose_diff against the swarm reference (scratchpad ref/bench_swarm_base.pose.jsonl, seed 1, 60 s, Easy): IDENTICAL within 1.00 mm; points 3 (ball_in_net 2, body_hit 1) / serves 4 / rally 7.0 s as the base. The card is a screen after the match; nothing gameplay reads changed. Systems as the base (serve.physics 11.13, player.physics 0.86 ms/frame); the card records no proc.* note. Serial run under the team lock. Stop: one deterministic seed answers it.
+
+## 2026-11-27 09:46 · s5_final · bench
+- Objective: Stage 5 on integration: does the game with every new switch off play exactly as the base?
+- Seeds: 1 × 60 s · wall 12 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. swarm/integration at 05abb00 (s5-foundation, s5-platform, s5-accessibility, s5-boards, s5-share-card merged; every new switch at its default): pose_diff against `scratchpad/ref/bench_swarm_base.pose.jsonl` IDENTICAL within 1.00 mm (max 0.000 mm, 1800 of 1800 ticks), 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. No bisect needed. Timing not usable: the verifier's headless test runner shared the Mac during this run (scoped tick 3.08 ms, worst tick mean 8.0 / p90 9.3 ms), so s5_final2 re-ran it alone.
+
+## 2026-11-27 09:49 · s5_final2 · bench
+- Objective: Stage 5 on integration, serial timing: s5_final shared the Mac with the test runner; does the merged tree (share card + rating prompt caller) keep IDENTICAL and the tick budget?
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. At 0bc05c1 (s5_final's tree plus the result screen's rating prompt caller), serial under the team lock with nothing else running: IDENTICAL within 1.00 mm to the swarm base reference (max 0.000 mm), 0 script errors, points 3 / serves 4 / rally 7.0 s; this load of the match is also the compile check of the caller. Budget: scoped tick 2.85 ms (budget 3, OK); worst tick mean 8.1 / p90 8.7 ms (over 6 ms, as on the base: Stage 4 measured 7.7 / 8.0, package runs 7.3-8.0 / 8.2-8.4, within run-to-run spread; Stage 5 adds no per-tick work). Stop here.

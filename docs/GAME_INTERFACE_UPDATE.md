@@ -311,6 +311,26 @@ Built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 4). What the code showed
   launch-ready marks, then launch in the United States and Canada. The App Store lets the
   countries be chosen.
 
+Partly built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 5). What the code showed:
+
+- Three iOS plugins, not one: the rating prompt (`PixelReview`), the share sheet (`PixelShare`)
+  and purchases (`PixelStore`, only when the store opens) each need one; the contracts are in
+  `docs/swarm/packages/s5-platform.md`. Until they exist, SHARE is hidden on the phone and the
+  rating prompt does nothing.
+- The result card had no Back (a tap anywhere closes it since Stage 3); Back is added beside
+  SHARE, and only when a share sheet exists, so without the plugin the card is today's.
+- Colour-blind-safe team colours reach the words, banners, the LED board, the ring and the card
+  accents. The baked outfits themselves are close in colour under colour-blind simulation, so
+  the cards alone do not tell the teams apart: new card art is the fix, not a recolour.
+- The accessibility item also covers the controls lesson words, the LED board, the result
+  screens and the cup screen (they name the stick's side or colour team words).
+- Some match buttons are under 44 pt today (PHOTO 41 pt, CANCEL 42 pt, REC and the save-rally
+  question 25 pt tall on a 375 pt phone); left-handed controls keep and mirror them. Enlarging
+  them is a separate change.
+- Not built in Stage 5: the first-match rule lessons and the name and look screen, and the
+  upright replay view with the share button on a saved rally (both packages unfinished). Until
+  the replay view exists, photo mode's HIDE (Stage 1) is the clean view for screen recording.
+
 Everything after launch is in the backlog of `docs/FULL_GAME_ROADMAP.md`.
 
 ## Marketing in the code

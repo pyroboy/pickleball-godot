@@ -215,3 +215,35 @@ One line per choice made where the plan was silent, with its reason.
 - Stage 4 verifier: the pop-up's eyebrow reads LEVEL UP for ProgressBook's `level_up` kind and SHOT BADGE for a gold shot tier. Reason: found by s4-cup-screens; it read REWARD.
 - Stage 4 verifier: the practice drill feed fix (s4-trials-locks) stays unswitched. Reason: it only makes stalled exchange drills feed; matches never feed and the defaults bench is IDENTICAL.
 - Lead, after Stage 4: the bench reference `swarm_base` was rebuilt from `swarm/base` and is now kept outside `logs/`. Reason: `tools/bench.sh` keeps only the 12 newest runs and had deleted it; Stage 4's final run is `IDENTICAL` to the rebuilt reference.
+
+## Stage 5
+
+- s5-foundation: About is a section at the end of the Gameplay tab, not a fifth tab. Reason: the four tabs already use 606 of the 608-unit tab bar; "About" needs 123 more.
+- s5-foundation: the left-handed row sits right after "Vibrate when release is ready"; Team colours is the last Video row. Reason: with the other touch-control rows; the end keeps the existing order for older tests.
+- s5-foundation: `answer` is in the play record's field whitelist; lines carry no `v` field. Reason: heard_from's only content is the channel word; the consent record carries the version.
+- s5-foundation: `lines()` returns oldest first and the view reverses. Reason: file order for a reader of the jsonl, newest first on screen.
+- s5-foundation: `delete_all()` refuses under the bench or on the real user:// from a tool script. Reason: a tool must never delete a player's data.
+- s5-foundation: turning the record on again keeps its first `since`; DELETE does not turn the record off. Reason: `since` answers "since when do we have lines"; turning off already deletes.
+- s5-foundation: DELETE's confirm caption is CONFIRM with the count line explaining. Reason: a longer pixel caption does not fit the half-width button at 375 pt.
+- s5-foundation: `PlayerName.save` returns "" when the write did not happen; letters outside Latin are dropped. Reason: callers must not show a name that was not saved; the pixel font draws Latin only.
+- s5-foundation: LaunchInfo gained `line_for()`; the beta report's numbering and pruning were fixed. Reason: the constants are "" so the visible case needs a helper; more than ten reports in a second pruned the newest one.
+- s5-platform: the share and rating backends are chosen on every call, not cached. Reason: the Mac stand-in depends on `PlayerProfile.root` and `_writes_allowed()`, which tests change; the checks are cheap.
+- s5-platform: `share_file` refuses a missing file before the backend; a half-built plugin counts as not available. Reason: a plugin never gets a dangling path; a dead button is worse than none.
+- s5-platform: a missing founder record counts as "first_session"; rule order loss, mode, first_session, cooldown, no_backend. Reason: the player has not had a session that ended; the game's own rule is named before the device's limit.
+- s5-platform: the rating plugin's return value is ignored; the ask is saved once the call is made. Reason: Apple decides whether it shows and never says.
+- s5-platform: `store.status()` is "store_closed" while `PURCHASES_ON` is false; a store fake counts only with products, buy and restore. Reason: one reason word for buy and restore; no half store.
+- s5-accessibility: red team safe fill is vermillion `d55e00`, not orange. Reason: orange sits 0.142 from the ball's neon under deutan, vermillion 0.273.
+- s5-accessibility: safe word colours are lighter tints (`74c0f8` / `f08a50`); card accents keep sky / orange; the LED board uses the word tints. Reason: the pure pair is too dark for 14 pt words on navy; accents sit on the team's own outfit; the board is brighter than the fills today.
+- s5-accessibility: PHOTO, CANCEL and REC keep today's sizes. Reason: off must equal today and on mirrors the same layout (plan corrected: they are under 44 pt).
+- s5-accessibility: left-handed words come from a swap list, not side-neutral rewrites. Reason: off must show today's words exactly.
+- s5-accessibility: the name-tag tints and pixel_banner.gd stay. Reason: near-white words whose meaning is the word; every banner caller passes its own fill.
+- s5-boards: the game that finishes placement and provisional ratings submit to the board; a rated game left early submits too. Reason: the board must match the rating the player sees, and waiting for 20 games would leave launch boards empty.
+- s5-boards: offline and signed-out replace both cards; "not placed" shows above the boards; an empty or broken plugin cache is offline. Reason: without Game Center there is nothing to rank; an unknown board must not say "no friends yet".
+- s5-boards: Boards sit right after Rating, 5 rows each plus your row. Reason: two cards fit a 667 pt phone with one scroll.
+- s5-boards: `is_founder()` is false while END_DATE is unset; the date reads "March 1, 2027". Reason: nobody is told they are a founder before a person sets the period; launch is the US and Canada.
+- s5-share-card: Back beside SHARE only when SHARE exists; the row sits under the picture; the hint is hidden for the shot. Reason: the card without a backend stays today's; the picture stays clean.
+- s5-share-card: your saved name goes where "You" was ("Arjo & Lito"). Reason: keeps today's order, your side first.
+- s5-share-card: a share sheet that refuses shows "Could not share the picture"; headless waits one frame instead of frame_post_draw. Reason: a press never fails silently; the dummy renderer never emits it.
+- Stage 5 verifier: merged `swarm/s5-share-card` (committed, tested, its bench IDENTICAL) into integration. Reason: it was finished on its branch but not merged; without it the result-card share item was missing.
+- Stage 5 verifier: the result screen calls `RatingPrompt.consider` once, when its reveal ends (`_show_rewards`), mode "tournament" for a cup game else "open_play". Reason: the rating prompt had no caller; the result screen is only reached after open play and cup games, and its header names that caller.
+- Stage 5 verifier: `s5-first-match` and `s5-replay-view` stay unmerged and are reported NOT DONE. Reason: their work is uncommitted in their own worktrees, which the verifier must leave alone; nothing was committed to merge.
