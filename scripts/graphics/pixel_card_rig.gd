@@ -154,6 +154,9 @@ var _waist_hips: Node3D
 ## Joint smoothing: each limb's width at its far joint, as a share of its width at its own joint
 ## (pixel_card_body.gdshaderinc limb_rows). Tilted (axial) drawings use their part's.
 const LIMB_TAPER: = {"upper_arm": 0.9, "forearm": 0.75, "thigh": 0.85, "shin": 0.75}
+## Rounded caps past the joints (shader JOINT_CAP): 1 = at the part's own joint, 2 = at the far one.
+## Shoulder, elbow, hip and knee are capped; the wrist and ankle are not (the hand / shoe sits there).
+const LIMB_CAPS: = {"upper_arm": 3, "forearm": 1, "thigh": 3, "shin": 1}
 
 ## The shader's limb row table from the atlas grid in use: (joint, next joint) as shares of the
 ## cell height and the taper, per atlas row; 0 for rows that are not limbs.
@@ -167,7 +170,7 @@ static func limb_rows(grid: Dictionary) -> PackedVector4Array:
 		if not LIMB_TAPER.has(base) or not q.has("end"): continue
 		var r: int = int(q.row)
 		if r < 0 or r >= 48: continue
-		rows[r] = Vector4(float(q.anchor[1]) / cell_h, float(q.end[1]) / cell_h, float(LIMB_TAPER[base]), 0.0)
+		rows[r] = Vector4(float(q.anchor[1]) / cell_h, float(q.end[1]) / cell_h, float(LIMB_TAPER[base]), float(LIMB_CAPS.get(base, 0)))
 	return rows
 const BIAS_BLEND: = 0.04              # metres of side offset over which near/far bias eases
 const POP_AMOUNT: = 0.08

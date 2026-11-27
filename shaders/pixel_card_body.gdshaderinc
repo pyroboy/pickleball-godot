@@ -50,9 +50,9 @@ const float SUN_BAND = 2.0;
 // are rounded. limb_rows[row] = (joint, next joint) as shares of the cell height, the width at
 // the next joint (0 = not a limb row), set by pixel_card_rig.gd from cards_meta.json. The width
 // narrows by sampling the art wider (edge columns drop out in steps, as hand-drawn pixel art
-// tapers); a texel that is an outer corner of the drawing (no art above or below it and none
-// beside it) is left out, which rounds each square stump where it meets the next part.
+// tapers), and each end carries on past its joint as a rounded cap (a capsule limb).
 uniform vec4 limb_rows[48];
+const float JOINT_CAP = 1.5;   // texels of rounded cap past a capped joint (limb_rows.w: 1 = own joint, 2 = far joint, 3 = both)
 varying vec3 tick_motion;                         // this corner's move this tick, view space, metres
 
 void vertex() {
@@ -103,16 +103,31 @@ void fragment() {
 	int limb_row = int(cell_at.y);
 	vec4 limb = (limb_row >= 0 && limb_row < 48) ? limb_rows[limb_row] : vec4(0.0);
 	if (limb.z > 0.0) {
+		// Capsule limb: the drawing between its two joints, tapered, plus a rounded cap of
+		// JOINT_CAP texels past each joint (the first / last art row carried on, narrowing as a
+		// half circle). At a knee or elbow the two caps overlap and fill the corner of the bend; at
+		// the shoulder and hip the round top meets the torso or the skirt instead of a square edge.
 		vec2 loc = uv / cell_uv - cell_at;
-		float t = clamp((loc.y - limb.x) / max(limb.y - limb.x, 1e-4), 0.0, 1.0);
-		loc.x = 0.5 + (loc.x - 0.5) / mix(1.0, limb.z, t);
+		float cell_tx = cell_uv.y * atlas_px.y;   // texels down the cell
+		float ly = loc.y * cell_tx;
+		float j0 = limb.x * cell_tx;
+		float j1 = limb.y * cell_tx;
+		float t = clamp((ly - j0) / max(j1 - j0, 1e-4), 0.0, 1.0);
+		float w = mix(1.0, limb.z, t);
+		float d = max(j0 - ly, ly - j1);   // texels past the nearer joint (<= 0 between them)
+		bool capped = (ly < j0) ? mod(limb.w, 2.0) >= 1.0 : limb.w >= 2.0;
+		if (d > 0.0 && !capped) {   // no cap at this end (wrist, ankle): the art as drawn
+			d = 0.0;
+		} else if (d > JOINT_CAP) discard;
+		if (d > 0.0) {
+			w *= sqrt(max(1.0 - (d / JOINT_CAP) * (d / JOINT_CAP), 0.0));
+			ly = ly < j0 ? j0 + 0.5 : j1 - 0.5;   // the joint's own art row
+		}
+		if (w < 1e-3) discard;
+		loc.x = 0.5 + (loc.x - 0.5) / w;
 		if (loc.x < 0.0 || loc.x >= 1.0) discard;
+		loc.y = ly / cell_tx;
 		uv = (cell_at + loc) * cell_uv;
-		vec2 tp = 1.0 / atlas_px;
-		vec2 tc = (floor(uv * atlas_px) + 0.5) * tp;
-		bool open_v = texture(atlas, tc - vec2(0.0, tp.y)).a < 0.5 || texture(atlas, tc + vec2(0.0, tp.y)).a < 0.5;
-		bool open_h = texture(atlas, tc - vec2(tp.x, 0.0)).a < 0.5 || texture(atlas, tc + vec2(tp.x, 0.0)).a < 0.5;
-		if (open_v && open_h) discard;
 	}
 	vec4 c = texture(atlas, uv);
 	// How far the art moved over this pixel during the exposure, in atlas texels.
