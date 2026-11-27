@@ -18,6 +18,9 @@ extends Control
 ## through the existing flow (mode "trial", tree meta "shot_trial"); leaving a trial sets
 ## "return_to_shot" and this title reopens that shot's detail. The board's Tournament entry opens
 ## the Court 1 Cup over the board; its PLAY shows the cup matchup and loads like open play.
+## V2 Home (docs/GAME_INTERFACE_PLAN_V2.md milestone 1, setting `interface.v2_home`): the hero
+## lobby (hero_home.gd) replaces the menu column. Its taps reach the same routes below; `_play`,
+## `_settings` and `_open_play` then point at its PLAY, Settings and Court Board buttons for focus.
 
 ## Every word the title shows, in one place.
 const WORDS := {
@@ -77,6 +80,10 @@ const LockerScreen = preload("res://scripts/ui/locker_screen.gd")
 const TournamentScreen = preload("res://scripts/ui/tournament_screen.gd")
 const Tournament = preload("res://scripts/open_play/tournament.gd")
 const Locker = preload("res://scripts/progress/locker.gd")
+const HeroHome = preload("res://scripts/ui/hero_home.gd")
+const V2_HOME_KEY := "interface.v2_home"
+var _hero: Control                   # V2 Home (setting interface.v2_home), else null
+var _ball_scene: Node
 ## The profile key where the cup lives between screens (open_play_match.gd CUP_KEY).
 const CUP_KEY := "cup_active"
 const COURT_HOME_KEY := "interface.court_home"
@@ -143,7 +150,8 @@ func _ready() -> void :
  theme = UiTheme.create()
  UiTheme.crisp(self)
  # 3D backdrop: the neon ball in the lower-right corner, tilt-shifted (menu_ball_scene)
- add_child(MenuBallScene.new())
+ _ball_scene = MenuBallScene.new()
+ add_child(_ball_scene)
  # darken the left side so the borderless menu reads over the scene
  _shade = TextureRect.new()
  var grad := Gradient.new()
@@ -264,6 +272,7 @@ func _ready() -> void :
  _content.minimum_size_changed.connect(_queue_portrait_fit)
  _fit()
  call_deferred("_fit")
+ if _v2_home(): _build_hero()
  _play.grab_focus()
  call_deferred("_open_first_launch")
 
@@ -472,6 +481,7 @@ func _process(delta: float) -> void:
  PerfMonitor.record("proc.title_screen", Time.get_ticks_usec() - _pt)
 
 func _perf_process(delta: float) -> void:
+ if _hero != null: _hero.set_status(_status.text)
  # Ambient backdrop motion at ~15 fps (the pixel ball steps anyway; saves redraws).
  _motion += delta
  _redraw_clock += delta
@@ -537,6 +547,7 @@ func _begin_load(mode: String) -> void:
  _status.text = WORDS.loading
  _progress.visible = true
  for button in _buttons: button.disabled = true
+ _hero_disabled(true)
  var error: = ResourceLoader.load_threaded_request(GAME_PATH, "PackedScene", false)
  _game_load_pending = error == OK
  if error != OK: _fail(WORDS.fail_start)
@@ -646,6 +657,7 @@ func _fail(message: String) -> void :
  _progress.visible = false
  _status.text = message
  for button in _buttons: button.disabled = false
+ _hero_disabled(false)
  _play.grab_focus()
 
 func _open_settings() -> void :
@@ -712,6 +724,7 @@ func _open_you() -> void:
 
 func _you_closed() -> void:
  _overlay = null
+ if _hero != null: _hero.refresh()
  if is_instance_valid(_play): _play.grab_focus()
 
 # ------------------------------------------------------------------ Stage 4 (s4-home-wiring)
@@ -929,3 +942,58 @@ func _close_overlay() -> void:
    node.queue_free()
  _overlay = null
  _home_board = null
+
+# ------------------------------------------------------------------ V2 Home (milestone 1)
+
+func _v2_home() -> bool:
+ return bool(get_node("/root/Settings").get_value(V2_HOME_KEY, false))
+
+## The hero lobby over the (hidden) menu column; overlays still open above it.
+func _build_hero() -> void:
+ _panel.visible = false
+ _shade.visible = false
+ if is_instance_valid(_ball_scene):
+  _ball_scene.visible = false
+  _ball_scene.process_mode = Node.PROCESS_MODE_DISABLED
+ _hero = HeroHome.new()
+ _hero.name = "HeroHome"
+ add_child(_hero)
+ _hero.play_pressed.connect(_start_doubles)          # the Play chooser is the next V2 brick
+ _hero.profile_pressed.connect(_open_you)
+ _hero.settings_pressed.connect(_open_settings)
+ _hero.locker_pressed.connect(_open_locker)
+ _hero.board_pressed.connect(_open_court_board)
+ _hero.practice_choice.connect(_on_practice_choice)
+ _play = _hero.play_button()
+ _settings = _hero.settings_button()
+ _open_play = _hero.board_button()
+
+func _hero_disabled(on: bool) -> void:
+ if _hero == null: return
+ for b in _hero.buttons(): b.disabled = on
+
+## Home -> Locker (one tap); Back returns to Home with the hero redrawn in the new look.
+func _open_locker() -> void:
+ if _loading or is_instance_valid(_overlay): return
+ var locker: Control = LockerScreen.new()
+ locker.name = "Locker"
+ locker.setup()
+ locker.set_meta("on_close", _locker_closed)
+ _overlay = locker
+ add_child(locker)
+
+func _locker_closed() -> void:
+ _overlay = null
+ if _hero != null: _hero.refresh()
+ if is_instance_valid(_play): _play.grab_focus()
+
+## Practice sheet: a practice rally, the controls lesson, or the Shot book (through You).
+func _on_practice_choice(kind: String) -> void:
+ if _loading or is_instance_valid(_overlay): return
+ match kind:
+  "rally": _start_practice()
+  "lesson": _start_lesson()
+  "shots":
+   _open_you()
+   var you: Control = _overlay as Control
+   if is_instance_valid(you) and you.has_method("open_shot_book"): you.open_shot_book()

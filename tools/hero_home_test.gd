@@ -1,0 +1,141 @@
+extends SceneTree
+## Headless V2 Home lobby check (scripts/ui/hero_home.gd, setting interface.v2_home pinned on for
+## the session). Loads scenes/title.tscn with the profile in user://v2_test/hero_home/ (removed
+## after) at 375 x 667 pt (720x1280) and 390 x 844 pt (720x1558):
+## - the menu column is hidden and the hero lobby shows: Profile card, Settings, court label,
+##   Locker, Practice, Court Board, goal line, PLAY;
+## - every button inside the safe area, at least 44 x 44 pt; goal and court text at least 14 pt;
+##   PLAY spans the width and sits under the goal line; rails do not overlap the hero or the dock;
+## - the hero still freezes (no processing) after its settle frames;
+## - one tap each: Profile opens You, Locker opens the Locker, Settings opens Settings, Court
+##   Board opens the board; Practice opens its sheet, and Shot Book there opens You; Back
+##   (_on_close) returns to Home each time, with the overlay cleared;
+## - loading disables every hero button and a failed load enables them again;
+## - goal_text: a fresh profile says the first game is one tap away; a played one names a next
+##   step.
+## Run: godot --headless --path . --fixed-fps 60 -s tools/hero_home_test.gd -- --mobile-runtime
+
+const PlayerProfile = preload("res://scripts/player_profile.gd")
+const HeroHome = preload("res://scripts/ui/hero_home.gd")
+const Layout = preload("res://scripts/ui/mobile_layout.gd")
+const TITLE := "res://scenes/title.tscn"
+const TEST_ROOT := "user://v2_test/hero_home/"
+const SIZES := [Vector2i(720, 1280), Vector2i(720, 1558)]
+
+var _title: Node
+var _fails := 0
+var _checks := 0
+
+func _initialize() -> void:
+	_remove_dir(TEST_ROOT)
+	PlayerProfile.root = TEST_ROOT
+	var settings: Node = root.get_node_or_null("Settings")
+	if settings != null:
+		settings.set_session_override("interface.v2_home", true)
+		settings.set_session_override("interface.court_home", false)
+	_run.call_deferred()
+
+func _check(cond: bool, label: String) -> void:
+	_checks += 1
+	if not cond: _fails += 1
+	print("PASS  " if cond else "FAIL  ", label)
+
+func _frames(n: int) -> void:
+	for i in n: await process_frame
+
+func _run() -> void:
+	for size in SIZES:
+		root.size = size
+		_title = (load(TITLE) as PackedScene).instantiate()
+		root.add_child(_title)
+		current_scene = _title
+		await _frames(12)
+		_clear_overlay()   # the first-launch question on a fresh profile
+		await _frames(4)
+		_layout_checks(size)
+		await _route_checks(size)
+		_title.queue_free()
+		await _frames(2)
+	_check(HeroHome.goal_text({"games": 0}) == HeroHome.WORDS.goal_first, "goal: fresh profile -> first game")
+	var played := HeroHome.goal_text({"games": 3, "level": 1, "xp": 20, "xp_needed": 100})
+	_check(not played.is_empty() and played != HeroHome.WORDS.goal_first, "goal: played profile names a next step (%s)" % played)
+	_remove_dir(TEST_ROOT)
+	print("HERO HOME  %d checks, %d failed" % [_checks, _fails])
+	quit(1 if _fails > 0 else 0)
+
+func _clear_overlay() -> void:
+	var o = _title.get("_overlay")
+	if is_instance_valid(o): _title._close_overlay()
+
+func _hero() -> Control:
+	return _title.get_node_or_null("HeroHome") as Control
+
+func _layout_checks(size: Vector2i) -> void:
+	var tag := "%dx%d" % [size.x, size.y]
+	var hero := _hero()
+	_check(hero != null, tag + ": hero lobby present")
+	if hero == null: return
+	_check(not (_title.get("_panel") as Control).visible, tag + ": menu column hidden")
+	var pt := float(size.x) / 375.0      # pixels per point on a 375 pt wide phone
+	var safe := Layout.safe_rect(_title.get_viewport())
+	for b: Button in hero.buttons():
+		if not b.is_visible_in_tree(): continue
+		var r := b.get_global_rect()
+		_check(safe.grow(1.0).encloses(r), "%s: %s inside the safe area" % [tag, b.name])
+		_check(r.size.y / pt >= 44.0 and r.size.x / pt >= 44.0, "%s: %s at least 44 pt (%.0f x %.0f)" % [tag, b.name, r.size.x / pt, r.size.y / pt])
+	for n in ["Goal", "Court"]:
+		var l: Label = hero.get_node(n)
+		_check(float(l.get_theme_font_size("font_size")) / pt >= 14.0, "%s: %s text at least 14 pt" % [tag, n])
+	var play: Button = hero.play_button()
+	var goal: Label = hero.get_node("Goal")
+	_check(play.size.x >= safe.size.x * 0.8, tag + ": PLAY spans the width")
+	_check(goal.get_global_rect().end.y <= play.get_global_rect().position.y + 0.5, tag + ": goal line above PLAY")
+	var stage: Control = hero.get("stage")
+	for n in ["Locker", "Practice", "CourtBoard"]:
+		var r: Rect2 = (hero.get_node(n) as Control).get_global_rect()
+		_check(not r.intersects(stage.get_global_rect()), "%s: %s clear of the hero" % [tag, n])
+		_check(r.end.y <= goal.get_global_rect().position.y + 0.5, "%s: %s above the dock" % [tag, n])
+	var bar: Control = hero.get("top_bar")
+	_check(bar.get_global_rect().end.y <= stage.get_global_rect().position.y + 0.5, tag + ": Profile card above the hero")
+	_check(stage.has_method("is_frozen") and stage.is_frozen(), tag + ": hero still frozen (no per-frame work)")
+
+func _route_checks(size: Vector2i) -> void:
+	var tag := "%dx%d" % [size.x, size.y]
+	var hero := _hero()
+	if hero == null: return
+	for pair in [["TopBar", "You"], ["Locker", "Locker"], ["Settings", ""], ["CourtBoard", "CourtBoard"]]:
+		if pair[0] == "TopBar": hero.profile_pressed.emit()
+		else: (hero.get_node(pair[0]) as Button).pressed.emit()
+		await _frames(2)
+		var o = _title.get("_overlay")
+		var opened: bool = is_instance_valid(o) and (pair[1] == "" or o.name == pair[1])
+		_check(opened, "%s: %s opens %s in one tap" % [tag, pair[0], pair[1] if pair[1] != "" else "Settings"])
+		if is_instance_valid(o) and o.has_method("_on_close"): o._on_close()
+		elif is_instance_valid(o): _title._close_overlay()
+		await _frames(2)
+		_check(not is_instance_valid(_title.get("_overlay")), "%s: Back from %s returns to Home" % [tag, pair[0]])
+	(hero.get_node("Practice") as Button).pressed.emit()
+	await _frames(1)
+	_check(hero.is_practice_open(), tag + ": Practice opens its sheet")
+	(hero.get_node("PracticeSheet").find_child("Practice_shots", true, false) as Button).pressed.emit()
+	await _frames(2)
+	var you = _title.get("_overlay")
+	_check(is_instance_valid(you) and you.name == "You" and not hero.is_practice_open(), tag + ": Practice > Shot Book opens You (sheet closed)")
+	if is_instance_valid(you): you._on_close()
+	await _frames(2)
+	_title._hero_disabled(true)
+	var all_off := true
+	for b: Button in hero.buttons(): all_off = all_off and b.disabled
+	_check(all_off, tag + ": loading disables every hero button")
+	_title._fail("")
+	var all_on := true
+	for b: Button in hero.buttons(): all_on = all_on and not b.disabled
+	_check(all_on, tag + ": a failed load enables them again")
+
+func _remove_dir(path: String) -> void:
+	if not DirAccess.dir_exists_absolute(path): return
+	var dir := DirAccess.open(path)
+	if dir == null: return
+	for f in dir.get_files(): dir.remove(f)
+	for d in dir.get_directories(): _remove_dir(path.path_join(d) + "/")
+	DirAccess.remove_absolute(path)

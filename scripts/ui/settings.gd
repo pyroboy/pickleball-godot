@@ -79,6 +79,7 @@ const DEFAULTS: Dictionary = {
 	"gameplay.ai_skill_per_player": false,   # the switch: each AI plays its own level, split from your timing help; off = one difficulty for everything (today)
 	"gameplay.assist_level": 0,     # your timing help: 0 follow AI difficulty (today), 1 Wide (today's Easy), 2 Normal (Medium), 3 Tight (Hard); read only with the switch on
 	"gameplay.touch_stamp_fix": false,   # on = a paddle touch that is not a shot also names the toucher in the point stamp; off = today
+	"interface.v2_home": false,   # on = the V2 Home lobby (scripts/ui/hero_home.gd) is the main menu; off = today's menu
 	"interface.court_home": false,  # on = the open play court board is the home screen (read by the home screen); off = today's menu
 	# Stage 4: read by the shot-style packages; nothing in s4-foundation reads it.
 	"gameplay.shot_locks": false,   # on = a shot the Shot book still has locked is withheld from your own play (it plays as its plain parent shot); off = every shot plays as today, the book only records

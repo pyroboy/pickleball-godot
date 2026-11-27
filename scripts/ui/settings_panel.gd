@@ -26,6 +26,7 @@ const S3_WORDS := {
 	"split_label": "AI skill per player (test)",
 	"touch_label": "Point stamp after a touch (test)",
 	"court_home_label": "Court board as home (test)",
+	"v2_home_label": "V2 Home lobby (test)",
 	"switch_note": "Test switches. AI skill per player: each AI plays its own level, and your timing help is set above. Point stamp after a touch: a paddle touch that is not a shot names its player in the point stamp. Court board as home: the open play board opens instead of the menu.",
 	"override_note": "Set by the Rated court",
 }
@@ -466,6 +467,7 @@ func _build_beta_debug_tab() -> ScrollContainer:
 	_checkbox_row(v, S3_WORDS.touch_label, "gameplay.touch_stamp_fix")
 	_checkbox_row(v, S3_WORDS.court_home_label, "interface.court_home")
 	_checkbox_row(v, S4_WORDS.shot_locks_label, "gameplay.shot_locks")
+	_checkbox_row(v, S3_WORDS.v2_home_label, "interface.v2_home")
 	for pair in [["S3SwitchNote", S3_WORDS.switch_note], ["S4SwitchNote", S4_WORDS.switch_note]]:
 		var switch_note := Label.new()
 		switch_note.name = pair[0]

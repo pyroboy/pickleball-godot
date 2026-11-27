@@ -5,6 +5,12 @@ Moving to a 2.5D pixel-art look with gameplay locked: north star, phases and nex
 are in `docs/ROADMAP.md`. Read it before planning work. Product and business direction
 (audience, campaign, monetisation, post-launch features, Android) is in `docs/NORTH_STAR.md`.
 
+**Current goal: finish the V2 plan brick by brick.** `docs/GAME_INTERFACE_PLAN_V2.md` is the one
+plan (screens in `docs/SCREEN_PLAN.md`, mockup `docs/v2_screens_mockup.html`). Build it one small,
+tested piece at a time in a normal session, in the plan's milestone order: each brick is reachable
+in the game, tested and committed before the next one starts. No swarms or multi-agent workflows
+(too costly). Milestone 0 notes: `docs/swarm/v2/BASELINE.md`, `docs/swarm/v2/m0/BUILD_PROVENANCE.md`.
+
 - Entry scene: `scenes/title.tscn` · gameplay: `scripts/game.gd`
 - iOS export settings: `export_presets.cfg` (bundle id `com.arjomagno.arjostylepickleball.ios`)
 - Players render as 2.5D pixel cards (the only look): `scripts/graphics/pixel_card_rig.gd`,
