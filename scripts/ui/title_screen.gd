@@ -81,6 +81,10 @@ const TournamentScreen = preload("res://scripts/ui/tournament_screen.gd")
 const Tournament = preload("res://scripts/open_play/tournament.gd")
 const Locker = preload("res://scripts/progress/locker.gd")
 const HeroHome = preload("res://scripts/ui/hero_home.gd")
+const PlayChooser = preload("res://scripts/ui/play_chooser.gd")
+const LAST_MODE_KEY := "play_last_mode"   # profile: "casual" / "rated", the chooser's last pick
+var _chooser_entry := false          # the matchup on screen came from the Play chooser (Back -> chooser)
+var _board_from_chooser := false     # the board was opened from the chooser (Back -> chooser)
 const V2_HOME_KEY := "interface.v2_home"
 var _hero: Control                   # V2 Home (setting interface.v2_home), else null
 var _ball_scene: Node
@@ -651,6 +655,7 @@ func _fail(message: String) -> void :
  if get_tree().has_meta("open_play_lineup"): get_tree().remove_meta("open_play_lineup")
  if get_tree().has_meta("shot_trial"): get_tree().remove_meta("shot_trial")
  _cup_entry = false
+ _chooser_entry = false
  if _open_play_loading:
   _open_play_loading = false
   _open_play_entering = false
@@ -929,13 +934,21 @@ func _matchup_back() -> void:
   unused = null
   _game_load_pending = false
  var cup_back := _cup_entry
+ var chooser_back := _chooser_entry
  _fail("")
+ if chooser_back:
+  _open_play_chooser()
+  return
  _show_court_board()
  if cup_back: _open_tournament()
 
 func _close_open_play() -> void:
  if get_tree().has_meta("open_play_lineup"): get_tree().remove_meta("open_play_lineup")
  _close_overlay()
+ if _board_from_chooser:
+  _board_from_chooser = false
+  _open_play_chooser()
+  return
  if is_instance_valid(_open_play): _open_play.grab_focus()
 
 func _close_overlay() -> void:
@@ -962,7 +975,7 @@ func _build_hero() -> void:
  _hero = HeroHome.new()
  _hero.name = "HeroHome"
  add_child(_hero)
- _hero.play_pressed.connect(_start_doubles)          # the Play chooser is the next V2 brick
+ _hero.play_pressed.connect(_on_home_play)
  _hero.profile_pressed.connect(_open_you)
  _hero.settings_pressed.connect(_open_settings)
  _hero.locker_pressed.connect(_open_locker)
@@ -1001,3 +1014,59 @@ func _on_practice_choice(kind: String) -> void:
    _open_you()
    var you: Control = _overlay as Control
    if is_instance_valid(you) and you.has_method("open_shot_book"): you.open_shot_book()
+
+# ------------------------------------------------------------------ V2 Play chooser (milestone 1)
+
+## Where Home's PLAY goes: a fresh profile (no finished game) starts its first Casual game at once
+## (docs/GAME_INTERFACE_PLAN_V2.md: "Play your first game"); everyone else gets the chooser.
+func _home_play_target() -> String:
+ return "first_game" if int(TopBar.view_now().get("games", 0)) <= 0 else "chooser"
+
+func _on_home_play() -> void:
+ if _home_play_target() == "first_game": _start_doubles()
+ else: _open_play_chooser()
+
+func _open_play_chooser() -> void:
+ if _loading or is_instance_valid(_overlay): return
+ var chooser: Control = PlayChooser.new()
+ chooser.setup(TopBar.view_now(), str(PlayerProfile.get_value(LAST_MODE_KEY, "casual")))
+ chooser.casual_pressed.connect(_chooser_casual)
+ chooser.rated_pressed.connect(_chooser_rated)
+ chooser.board_pressed.connect(_chooser_board)
+ chooser.cup_pressed.connect(_chooser_cup)
+ chooser.back_requested.connect(_chooser_closed)
+ _overlay = chooser
+ add_child(chooser)
+
+func _chooser_closed() -> void:
+ _close_overlay()
+ if is_instance_valid(_play): _play.grab_focus()
+
+## Casual: today's private Casual doubles vs AI (its drawn matchup is milestone 2).
+func _chooser_casual() -> void:
+ PlayerProfile.set_value(LAST_MODE_KEY, "casual")
+ _close_overlay()
+ _start_doubles()
+
+## AI Rated: the open play court in Rated mode draws the next four and shows the matchup while the
+## court loads (the existing open play entry); Back on the matchup returns to the chooser.
+func _chooser_rated() -> void:
+ if _loading: return
+ PlayerProfile.set_value(LAST_MODE_KEY, "rated")
+ var court: RefCounted = OpenPlayCourt.current()
+ court.set_format(int(get_node("/root/Settings").get_value("gameplay.match_format", 0)))
+ court.set_rated(true)
+ _close_overlay()
+ _open_play_go()
+ _chooser_entry = _open_play_loading
+
+func _chooser_board() -> void:
+ _close_overlay()
+ _show_court_board()
+ _board_from_chooser = true
+
+func _chooser_cup() -> void:
+ _close_overlay()
+ _show_court_board()
+ _board_from_chooser = true
+ _open_tournament()

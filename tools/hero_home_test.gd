@@ -17,6 +17,12 @@ extends SceneTree
 ##   both hands across the chest; hand_hip puts the free hand on its hip; arm lengths stay as drawn;
 ##   dribble bounces the ball from near the court up to the hand; paddle_toss lifts the paddle
 ##   well above the hand; the schedule picks acts by itself again after force("");
+## - Play chooser (play_chooser.gd): a fresh profile's PLAY starts the first game, else the chooser;
+##   the chooser's buttons are inside the safe area and at least 44 pt, its text at least 14 pt;
+##   Casual says +40 Level XP and that PUPR does not move, AI Rated says placement game 1 of 5;
+##   Casual is marked Last played by default; Back returns Home; Court Board and Cup open from it
+##   and the board's Back returns to the chooser; AI Rated draws the lineup and shows the matchup
+##   while the court loads, and Back on the loaded matchup returns to the chooser (last size);
 ## - goal_text: a fresh profile says the first game is one tap away; a played one names a next
 ##   step.
 ## Run: godot --headless --path . --fixed-fps 60 -s tools/hero_home_test.gd -- --mobile-runtime
@@ -64,6 +70,7 @@ func _run() -> void:
 		_layout_checks(size)
 		if size == SIZES[0]: await _act_checks()
 		await _route_checks(size)
+		await _chooser_checks(size, size == SIZES[-1])
 		_title.queue_free()
 		await _frames(2)
 	_check(HeroHome.goal_text({"games": 0}) == HeroHome.WORDS.goal_first, "goal: fresh profile -> first game")
@@ -210,6 +217,70 @@ func _act_checks() -> void:
 	acts.force("")
 	await _frames(1)
 	_check(acts.get("_forced") == "", "acts: back to the schedule")
+
+func _chooser_checks(size: Vector2i, rated_too: bool) -> void:
+	var tag := "%dx%d" % [size.x, size.y]
+	_check(_title._home_play_target() == "first_game", tag + ": fresh profile PLAY starts the first game")
+	_clear_overlay()   # the route checks leave You open (Back there closed only its Shot book)
+	await _frames(2)
+	_title._open_play_chooser()
+	await _frames(2)
+	var ch = _title.get("_overlay")
+	_check(is_instance_valid(ch) and ch.name == "PlayChooser", tag + ": Play chooser opens")
+	if not is_instance_valid(ch): return
+	var pt := float(size.x) / 375.0
+	var safe := Layout.safe_rect(_title.get_viewport())
+	for b: Button in ch.buttons():
+		var r := b.get_global_rect()
+		_check(safe.grow(1.0).encloses(r) and r.size.y / pt >= 44.0, "%s: chooser %s inside the safe area, %.0f pt tall" % [tag, b.name, r.size.y / pt])
+	var small := 99.0
+	for l in ch.find_children("*", "Label", true, false):
+		small = minf(small, float((l as Label).get_theme_font_size("font_size")) / pt)
+	_check(small >= 14.0, "%s: chooser text at least 14 pt (smallest %.1f)" % [tag, small])
+	var casual: Button = ch.get_node("Casual")
+	var rated: Button = ch.get_node("Rated")
+	_check((casual.get_node("Stakes") as Label).text.contains("+40") and (casual.get_node("Stakes") as Label).text.contains("does not move"), tag + ": Casual stakes line")
+	_check((rated.get_node("Stakes") as Label).text.contains("Placement game 1 of 5"), tag + ": AI Rated placement line (%s)" % (rated.get_node("Stakes") as Label).text)
+	_check(casual.get_node_or_null("Last") != null and rated.get_node_or_null("Last") == null, tag + ": Casual marked Last played")
+	ch.back_requested.emit()
+	await _frames(2)
+	_check(not is_instance_valid(_title.get("_overlay")), tag + ": chooser Back returns Home")
+	# Court Board from the chooser, and its Back returns to the chooser
+	_title._open_play_chooser()
+	await _frames(2)
+	_title.get("_overlay").board_pressed.emit()
+	await _frames(2)
+	_check(_title.get("_overlay").name == "CourtBoard", tag + ": chooser > Court Board")
+	_title._close_open_play()
+	await _frames(2)
+	var back_to = _title.get("_overlay")
+	_check(is_instance_valid(back_to) and back_to.name == "PlayChooser", tag + ": Court Board Back returns to the chooser")
+	# Cup from the chooser
+	back_to.cup_pressed.emit()
+	await _frames(2)
+	_check(_title.get("_overlay").name == "Tournament", tag + ": chooser > Cup")
+	_title._close_overlay()
+	_title.set("_board_from_chooser", false)
+	await _frames(2)
+	if not rated_too: return
+	# AI Rated: draw, matchup while loading, Back once loaded returns to the chooser
+	_title._open_play_chooser()
+	await _frames(2)
+	_title.get("_overlay").rated_pressed.emit()
+	await _frames(2)
+	var m = _title.get("_overlay")
+	_check(is_instance_valid(m) and m.name == "Matchup" and _title.get("_chooser_entry") and get_meta_list() != null and _title.get_tree().has_meta("open_play_lineup"), tag + ": AI Rated draws the lineup and shows the matchup")
+	_check(bool(_title.get("_loading")), tag + ": AI Rated starts loading the court")
+	var until := Time.get_ticks_msec() + 30000   # real time: headless frames outrun the threaded load
+	while Time.get_ticks_msec() < until and not bool(_title.get("_finishing")):
+		await process_frame
+	_check(bool(_title.get("_finishing")), tag + ": the court loaded under the matchup")
+	_title._matchup_back()
+	await _frames(2)
+	var after = _title.get("_overlay")
+	_check(is_instance_valid(after) and after.name == "PlayChooser" and not bool(_title.get("_loading")), tag + ": matchup Back returns to the chooser")
+	if is_instance_valid(after): after.back_requested.emit()
+	await _frames(2)
 
 func _route_checks(size: Vector2i) -> void:
 	var tag := "%dx%d" % [size.x, size.y]
