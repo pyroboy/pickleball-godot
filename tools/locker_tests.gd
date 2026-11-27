@@ -2,7 +2,8 @@ extends SceneTree
 ## The Locker model (scripts/progress/locker.gd; docs/GAME_INTERFACE_UPDATE.md Screens row 11,
 ## rule 10): items open by Level, equip refuses locked ids, equip saves through the profile and
 ## mirrors character and paddle to Settings, apply_to_settings writes only when needed,
-## new_looks / mark_seen, and the colours are never a team colour nor the ball's neon.
+## new_looks / mark_seen, the first-launch starter look (set_starter: open from Level 1, equipped,
+## never a new look, VERSION still 1), and the colours are never a team colour nor the ball's neon.
 ## Writes only under user://swarm_test/s4-locker/ (PlayerProfile.root), removed after; Settings
 ## is pinned, so user://settings.cfg is never written.
 ## Run: godot --headless --path . -s tools/locker_tests.gd -- --pin-settings
@@ -185,6 +186,32 @@ func _run() -> void:
 			if d.id != c.id: _check(_gap(col, d.color) >= 0.12, "colours %s and %s differ (%.2f)" % [c.id, d.id, _gap(col, d.color)])
 	_check(ids == (Locker.OPENS_AT.colour as Dictionary).keys(), "every colour has a Level")
 	_check(Locker.colour_of(Locker.DEFAULT_COLOUR) == UiTheme.BLUE, "the start colour is UiTheme.BLUE")
+
+	# Starter (Stage 5 Name and look): open from Level 1, equipped and mirrored; the others still
+	# open by Level; it is never a "new look"; an older save without the key reads "".
+	PlayerProfile.set_value(Locker.KEY, Locker.fresh())
+	_check(Locker.starter() == "" and str(Locker.state().starter) == "", "no starter saved yet")
+	_check(not Locker.set_starter("nobody") and not Locker.set_starter("") and Locker.starter() == "", "set_starter refuses an unknown or empty look")
+	_check(not Locker.is_open("character", "bruiser", 1), "Bruiser locked at Level 1 before")
+	_check(Locker.set_starter("bruiser"), "set_starter Bruiser")
+	PlayerProfile.drop_cache()
+	var sst := Locker.state()
+	_check(sst.starter == "bruiser" and sst.character == "bruiser" and int(sst.version) == Locker.VERSION and Locker.VERSION == 1, "starter saved and equipped, VERSION still 1: %s" % [sst])
+	_check(Locker.is_open("character", "bruiser", 1), "the starter is open at Level 1")
+	var at1_open := Locker.items("character", 1).filter(func(it: Dictionary) -> bool: return it.open).map(func(it: Dictionary) -> String: return it.id)
+	_check(at1_open.has("bruiser") and at1_open.size() == 3, "Level 1: the two free looks plus the starter %s" % [at1_open])
+	_check(Locker.items("character", 1).filter(func(it: Dictionary) -> bool: return it.equipped).map(func(it: Dictionary) -> String: return it.id) == ["bruiser"], "items() marks the starter equipped")
+	_check(str(settings.get_value("video.player_profile", "")) == "bruiser", "starter mirrored to video.player_profile")
+	_check(not Locker.is_open("character", "veteran", 1) and not Locker.is_open("paddle", "ember_edge", 1), "the other looks still open by Level")
+	_check(not _ids(Locker.new_looks(12)).has("bruiser"), "the starter is never a new look")
+	_check(not _ids(Locker.next_openings(1, 20)).has("bruiser"), "the starter is not in what the next Levels open")
+	_check(Locker.equip("character", "rookie", 1) and Locker.equip("character", "bruiser", 1), "the starter can be equipped again at Level 1")
+	var old_save := Locker.fresh()
+	old_save.erase("starter")
+	PlayerProfile.set_value(Locker.KEY, old_save)
+	_check(Locker.starter() == "" and not Locker.is_open("character", "bruiser", 1), "an older save without 'starter' reads none")
+	PlayerProfile.set_value(Locker.KEY, {"version": 1, "character": "", "paddle": "", "colour": "", "seen_level": 1, "starter": "nobody"})
+	_check(Locker.starter() == "", "an unknown starter reads none")
 
 	# Looks only: the model names nothing that changes play.
 	var src := FileAccess.get_file_as_string("res://scripts/progress/locker.gd")

@@ -15,8 +15,10 @@ extends CanvasLayer
 ##                game.score_left / score_right / serving_team (server's score first). The right
 ##                tap completes it; a wrong one shows the right call and asks again after the next
 ##                point.
-## Faults are yours when the point went to the other team (a rule fault always gives the point
-## away from the player who made it).
+## Faults are yours when the point went to the other team and ending.actor (the last hitter,
+## who made a two-bounce or kitchen fault) is you. "Volley" is ball.was_volley, which the ball
+## sets (no bounce since the last hit) before it emits actor_hit_paddle; bounces_since_last_hit
+## is already reset to 0 by then for every contact, so it cannot tell a volley.
 ##
 ## Done or skipped: profile "rules_done" = {"two_bounce", "kitchen", "score"} (bools; the online
 ## gate later) and one play-log line {"event": "rules_lesson", "result", "steps", "seconds"}, once.
@@ -323,7 +325,10 @@ func _on_point_finished(ending: Dictionary) -> void:
 		asking = false
 		_refresh()
 	var reason := str(ending.get("reason", ""))
-	var ours: bool = int(ending.get("winner", -1)) == 1 - _human_team or (int(ending.get("winner", -1)) < 0 and int(ending.get("actor", -1)) == _human_id)
+	# Yours: the point went to the other team and the last hitter (the fault's maker) was you
+	# (an unknown hitter, -1, counts as you: the point still went away from your side).
+	var actor := int(ending.get("actor", -1))
+	var ours: bool = int(ending.get("winner", -1)) == 1 - _human_team and (actor < 0 or actor == _human_id)
 	if ours and reason == TWO_BOUNCE_FAULT: _show_note(WORDS.two_bounce_fault, UiTheme.RED, NOTE_SECONDS)
 	elif ours and reason == KITCHEN_FAULT: _show_note(WORDS.kitchen_fault, UiTheme.RED, NOTE_SECONDS)
 	# The score moves right after this signal (game.gd _on_point_scored): ask once it has.
