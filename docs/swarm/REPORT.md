@@ -3,6 +3,124 @@
 Run started 2026-11-27. Scope: Stages 1 to 5 of `docs/GAME_INTERFACE_UPDATE.md`.
 Branches: `swarm/base` (copy of the main checkout's working tree), `swarm/integration` (the result).
 
+## Summary
+
+The whole run, Stages 1 to 5 of `docs/GAME_INTERFACE_UPDATE.md`, as checked by the final verifier on
+2026-11-27 at `swarm/integration` `1818333` plus its docs commit. 39 packages, all merged; stage tags
+`swarm/stage-1` to `swarm/stage-4` (no Stage 5 tag). With every switch at its default the game plays
+exactly as the base: the defaults bench `s5_complete` is IDENTICAL to the swarm base reference (max 0.000 mm,
+1800 of 1800 ticks), as every stage's final bench was.
+
+### What works (checked headless or in the window, never on a phone)
+
+- **Stage 1, Beta 1:** beta flag and "iPhone Beta" preset, the rebuilt menu, founder record and play log,
+  first-launch question, Send report zip, guide text and the controls lesson, photo mode's clean view,
+  the kitchen-line serve rule (switch, off).
+- **Stage 2:** Real speed and the two short formats (settings at today's values), the open play court
+  board and matchup with six AI regulars, the three checks (partner report, line-up swap timing,
+  round robin).
+- **Stage 3:** safe saving (checksummed envelope, backup, migration, cloud interface with a stand-in),
+  court board as home (switch, off), AI skill per player (switch, off), Rec / Rated courts, PUPR and the
+  result screen, result card, top bar and You.
+- **Stage 4:** Shot book, shot detail and trials, shot locks (switch, off), 15 badges (45 Game Center ids),
+  the Court 1 Cup and the challenge court, the daily challenge and first-win bonus, the Locker, the tab bar
+  (court home only), reward toasts and pop-ups.
+- **Stage 5:** first-match rule lessons, Name and look and the play-record question; Friends and World
+  boards (interface); the replay view (CLEAN PLAY, 9:16, best rally WATCH / SAVE, SHARE on a saved
+  rally); opt-in local play record; left-handed controls and colour-blind-safe team colours (switches,
+  off); support / privacy constants; rating prompt; purchase code off; founder date constant; share on the
+  result card. Drafts for privacy policy, privacy labels and age rating.
+- Checks at the end: smoke (plain and `--mobile-runtime --beta`) at baseline; 60 tool tests all pass
+  except the two baseline items below; window run with no script errors.
+
+### What failed or is off budget
+
+- `tools/human_shot_choice_tests.gd`: 1 FAIL "tap/hold boundary at 0.18 s of a 0.45 s charge", present on
+  `swarm/base` before the swarm. `tools/autopose_handles_tests.gd` passes but prints its baseline script
+  error (`studio_viewport.gd`, Pose Studio).
+- The window run printed 3 `ERROR: Condition "p.d == 0"` lines from `hud.gd _place_rally_banner` in the
+  match prewarm: pre-existing (in the main checkout's own log of 2026-11-19, code unchanged by the swarm),
+  seen now because an input in the window started a match.
+- Worst tick per second is over the 6 ms budget on every run since the base (base 8.0 / 8.4 ms). The last
+  two serial runs read 9.5-10.1 / 13.3-16.0 ms and one scoped tick 3.07 ms on a Mac loaded by other
+  sessions; per-system averages match the earlier Stage 5 runs, so this is read as contention.
+- Smaller leftovers, harmless: `pause_controller.gd` looks up the title's removed `_hint` (dead branch);
+  leaving the game after open play prints one more "resource still in use" at exit.
+
+### What was never run
+
+- Anything on an iPhone: no TestFlight or Xcode build from the swarm (the worktrees lack
+  `native/bin/libgodot-cpp.ios.xcframework`), no real safe area, touch, keyboard, frame rate, heat, Files
+  app, screen recording or screenshot.
+- Any iOS plugin (`PixelCloud`, `PixelShare`, `PixelReview`, `PixelStore`): none exists; only no-op
+  backends, Mac stand-ins and fakes ran. So Game Center, iCloud, the reinstall gate, sharing, the rating
+  prompt and purchases are unproven.
+- A person playing: every lesson, board, result and trial was driven by code or AI seats; the human-seat
+  benches are scripted. No real tester answers, play logs or retention.
+- App Store Connect, the trademark search, the privacy / label / age-rating forms, the soft launch.
+- Rally scoring to 7 inside open play; trials other than ROLL_DINK end to end; a full open-play or cup game
+  to a real result with WATCH / SAVE; a quiet-Mac serial timing run of the final tree.
+
+### Every switch the run added, with its default
+
+From `scripts/ui/settings.gd` `DEFAULTS` (saved in `user://settings.cfg`):
+
+| Key | Default | Where to change it |
+|---|---|---|
+| `gameplay.serve_kitchen_line_short` | false | no Settings row (key only) |
+| `gameplay.aim_speed` | 0 Casual (1 Real speed, 2 Short window) | Settings > Gameplay > Aim speed |
+| `gameplay.match_format` | 0 To 11 (1 Side-out to 7, 2 Rally scoring to 7) | Settings > Gameplay > Game format |
+| `gameplay.assist_level` | 0 follow AI difficulty (1 Wide, 2 Normal, 3 Tight) | Settings > Gameplay > Your timing help |
+| `gameplay.ai_skill_per_player` | false | Settings > Beta debug > AI skill per player (test); Rated courts pin it on for their games |
+| `gameplay.touch_stamp_fix` | false | Settings > Beta debug > Point stamp after a touch (test) |
+| `interface.court_home` | false | Settings > Beta debug > Court board as home (test) |
+| `gameplay.shot_locks` | false | Settings > Beta debug > Lock shots until unlocked (test) |
+| `gameplay.left_handed` | false | Settings > Gameplay > Left-handed controls |
+| `video.team_colours` | 0 Classic (1 Colour-blind safe) | Settings > Video > Team colours |
+
+Other switches (not Settings keys):
+
+| Switch | Default | Where |
+|---|---|---|
+| Beta build: `beta` export feature or `--beta` user arg | off (preset "iPhone") | "iPhone Beta" preset; `RuntimePolicy.beta_build` |
+| Keep a play record (profile.json `analytics`) | off, asked once at first launch | first launch; Settings > Gameplay > About |
+| Rec / Rated court | Rec | the court board's switch (`scripts/open_play/court_mode.gd` `RATED_PINS`) |
+| Court rule (saved `open_play_rule`) | Split | the court board (Split / Challenge) |
+| 9:16 frame in photo mode | off, per visit | photo mode's rally panel |
+| `PURCHASES_ON`, `PRODUCT_IDS` | false, [] | `scripts/platform/store.gd` |
+| `END_DATE` (founder period) | "" (nothing announced) | `scripts/progress/founder.gd` |
+| `SUPPORT_CONTACT`, `PRIVACY_POLICY_URL` | "" (About lines hidden) | `scripts/launch_info.gd` |
+| `--pin-settings`, `--set=key=value` (tools) | off | tool and bench runs: gameplay settings from pins, nothing saved |
+| `--profile-root=user://...` / `PIXEL_PROFILE_ROOT` | unset (`user://`) | moves the profile, play log, progress and replays' save folder |
+
+No new switch in `scripts/debug/perf_toggles.gd`.
+
+### Open it and play it on this Mac
+
+```bash
+cd /Users/arjomagno/Documents/github-repos/pickleball-godot-swarm
+tools/run_mac.sh            # a window, desktop layout; log in logs/game.log
+tools/run_mac.sh --phone    # runs like the iPhone build (portrait touch layout)
+tools/game_errors.sh        # afterwards: deduplicated errors from logs/game.log
+```
+
+- Keep your own progress apart: `PIXEL_PROFILE_ROOT=user://swarm_play/ tools/run_mac.sh --phone`. Without
+  it the first run migrates your real `profile.cfg` to `profile.json`. Settings always use the real
+  `user://settings.cfg`, shared with the main checkout's game.
+- The beta menu (Send report, BETA pill): `tools/run_mac.sh` cannot pass `--beta`; run
+  `"$HOME/Documents/Codex/2026-10-15/task/duos-integration/toolchain/Godot.app/Contents/MacOS/Godot" --path . -- --mobile-runtime --beta`
+  from the same folder.
+- Court board as home: Settings (on the menu) > Beta debug > tick "Court board as home (test)", close
+  Settings, then quit and start again: the board opens instead of the menu, with
+  the Play · You · Locker tab bar. Untick it to get the menu back.
+- Open play without it: the menu's "Open play" row. First-launch steps show on a fresh profile (use a new
+  `PIXEL_PROFILE_ROOT` folder to see them again).
+- Where things are: integration worktree `/Users/arjomagno/Documents/github-repos/pickleball-godot-swarm`
+  (branch `swarm/integration`); package worktrees
+  `/Users/arjomagno/Documents/github-repos/pickleball-godot-swarm-wt/<name>` (branches `swarm/<name>`,
+  all merged); `swarm/base` is the starting snapshot; tags `swarm/stage-1` to `swarm/stage-4`. Nothing was
+  committed to `main` or pushed. What a person must do next: `docs/swarm/HANDOFF.md`, one ordered list.
+
 ## Baseline (on `swarm/base`, before any package)
 
 - Headless smoke check: one line, `ERROR: 2 resources still in use at exit` (present before the swarm).
@@ -371,101 +489,108 @@ kind (found by s4-cup-screens) and for a gold shot tier; now LEVEL UP and SHOT B
 
 ## Stage 5
 
-Verified on `swarm/integration` at `0bc05c1` plus this verifier's docs commit. Merged: `s5-foundation`,
-`s5-platform`, `s5-accessibility`, `s5-boards` (by the lead) and `s5-share-card` (by this verifier: it was
-committed and tested on its branch, its bench IDENTICAL, but not merged). **Not merged:** `s5-first-match`
-and `s5-replay-view`: their branches have no commits past `da9f088`; their work sits uncommitted in their
-own worktrees (last touched 09:28), which the verifier leaves alone. Package notes:
+First verified at `0bc05c1` with five packages merged (`s5-foundation`, `s5-platform`, `s5-accessibility`,
+`s5-boards` by the lead; `s5-share-card` by that verifier). `s5-first-match` and `s5-replay-view` were then
+finished from their cut-off builders' checkpoints, reviewed, and merged (`8ecc3c4`, `e39df04`, compile
+check `s5w2_load`). Final verification on `swarm/integration` at `1818333` plus the final verifier's docs
+commit; all seven package branches are fully merged (0 commits ahead). Package notes:
 `docs/swarm/packages/s5-*.md`. Every new switch is off by default and the defaults bench is IDENTICAL.
 
 ### What was built, by plan item
 
-1. **First-match rule lessons (two-bounce, kitchen, scoring); name and look.** NOT DONE (see below). Built
-   underneath: `scripts/progress/player_name.gd` (sanitised name, 12 characters, saved in profile.json;
-   `tools/player_name_tests.gd` 31), shown on the result card as "<name> & <partner>" once saved. No screen
-   asks for the name yet. The look is chosen in the Stage 4 Locker.
+1. **First-match rule lessons (two-bounce, kitchen, scoring); name and look.** Built (`s5-first-match`).
+   First-launch flow `scripts/ui/first_launch.gd`: question, lesson offer with three choices (Start the
+   lesson / I already play pickleball / I know the controls), Name and look, the play-record question
+   (default off, "No thanks" has the focus); each step shows only while due, so existing testers see the name
+   and record steps once. The controls lesson's done card gains LEARN THE RULES, which adds
+   `scripts/ui/rules_lesson.gd` to the same match: TWO-BOUNCE (your bounced return or third shot), KITCHEN
+   (your volley from behind the line), SCORE (a "What's the score?" question between points, three calls),
+   a rule line after your own two-bounce or kitchen fault, done card, `rules_done` in the profile and one
+   `rules_lesson` play-log line. Name and look `scripts/ui/name_look.gd`: name field (12, sanitised by
+   `scripts/progress/player_name.gd`), six looks, CONTINUE; the panel moves above the keyboard and folds the
+   tiles when it cannot fit. The picked look is the Locker's "starter" (`locker.gd`, open from Level 1).
+   Your name shows on the top bar, the board's YOU row and the result card. Tests: `rules_lesson_test`
+   (318), `name_look_test` (160), `controls_lesson_test` (147), `title_screen_test` (429),
+   `court_home_test` (299), `locker_tests` (110), `locker_screen_test` (440), `player_name_tests` (31).
 2. **Game Center boards: Friends and World.** `scripts/save/cloud_save.gd` `load_scores` / `BOARD_RATING
    "pp_rating"` (scale 100) on the none / stand-in / plugin backends; `progress_service.gd` submits a placed
-   rating after each counted rated game; You shows FRIENDS AND WORLD with a RATED tag and designed offline,
-   signed-out, not-placed and empty states. Tests: `boards_tests` (45), `progress_model_tests` (126),
-   `you_screen_test` (1440).
+   rating after each counted rated game; You shows FRIENDS AND WORLD with designed offline, signed-out,
+   not-placed and empty states. Tests: `boards_tests` (45), `progress_model_tests` (126), `you_screen_test`
+   (1440).
 3. **A replay view for the phone's own screen recording (upright, clean HUD); sharing a rally file after
-   it.** NOT DONE (see below). What exists: photo mode's HIDE (Stage 1, `photo_clean_view_test` 51) leaves
-   only the court picture and the logo, with a saved rally playing.
+   it.** Built (`s5-replay-view`). `scripts/ui/photo_mode.gd`: CLEAN PLAY (with a saved rally loaded: jumps
+   to the first tick, hides the panel before any frame is drawn, plays, holds on the last tick), a 9:16
+   switch (off; black bars round the largest 9:16 picture in the safe area, the logo inside it), SHARE on
+   a loaded rally only when a share sheet exists. `scripts/fx/photo_history.gd` keeps the match's longest
+   rally in `user://rallies_best/match_best.rally` (worker write, both recorders; cleared on `match_reset`;
+   never under autoplay or from a tool on the real folders). The result screen's longest-rally line gains
+   WATCH (photo mode over the paused result, a clean take; DONE returns) and SAVE (into the saved rallies)
+   after open play and cup games: the Stage 3 / 4 carry-over is closed. Tests: `replay_view_test` (137,
+   also 137 with `--script-recorder`), `result_screen_test` (163), `photo_clean_view_test` (51).
 4. **Opt-in analytics, privacy policy and labels, age rating, left-handed controls, colour-blind-safe team
    colours, a support contact, the App Store rating prompt.**
-   - Opt-in play record (local only): `scripts/save/analytics.gd` (off and not asked by default, whitelisted
-     fields, mirrored from `PlayerProfile.append_play`, written only when on, deleted when turned off) and
-     `scripts/ui/analytics_view.gd`; Settings > Gameplay > About: "Keep a play record", SEE, DELETE (twice);
-     the beta report's zip holds it only when on. Tests: `analytics_tests` (34), `player_profile_tests`,
-     `settings_s5_test` (131), `beta_report_test` (76). The first-launch play-record question is part of
-     the unmerged s5-first-match.
+   - Opt-in play record (local only): `scripts/save/analytics.gd`, `scripts/ui/analytics_view.gd`; Settings >
+     Gameplay > About: "Keep a play record", SEE, DELETE; asked once at first launch (item 1); the beta
+     report's zip holds it only when on. Tests: `analytics_tests` (34), `settings_s5_test` (131),
+     `beta_report_test` (76), `name_look_test`.
    - Drafts for a person: `docs/PRIVACY_POLICY_DRAFT.md`, `docs/APP_PRIVACY_LABELS_DRAFT.md` (Data Not
      Collected), `docs/AGE_RATING_DRAFT.md` (4+).
    - Left-handed controls `gameplay.left_handed` (off): pads, caption, CANCEL, PHOTO / REC, the timing ring
-     and the guide words mirror; gestures keep their meaning. `left_handed_test` (317).
-   - Team colours `video.team_colours` (0 Classic): Okabe-Ito based safe set for fills, words, accents and
-     the LED board, through `UiTheme.team_colour` / `team_text_colour` / `team_accent` /
-     `team_board_colour`. `team_colours_test` (94, with OKLab distances under protan / deutan / tritan).
+     and the guide words mirror; the rules lesson's card avoids the mirrored pads too. `left_handed_test`
+     (317), `rules_lesson_test`.
+   - Team colours `video.team_colours` (0 Classic): Okabe-Ito based safe set. `team_colours_test` (94).
    - Support contact and privacy URL: `scripts/launch_info.gd` (both "" today, their About lines hidden).
-   - Rating prompt: `scripts/platform/rating_prompt.gd` (wins in open play or a cup only, not in the first
-     session, 120 days apart, 3 a year, singleton `PixelReview`); this verifier wired its caller: the result
-     screen considers it once when its reveal ends (`result_screen_test` +4 checks).
+   - Rating prompt: `scripts/platform/rating_prompt.gd` (wins in open play or a cup, not in the first
+     session, 120 days apart, 3 a year, singleton `PixelReview`), considered once per result screen after
+     the reveal and the rewards. `platform_tests` (75), `result_screen_test`.
 5. **Purchase code in place but off; the founder period's end date announced.** `scripts/platform/store.gd`
-   (`PURCHASES_ON := false`, `PRODUCT_IDS := []`, buy / restore refuse "store_closed"; no caller, no price
-   string in the UI: `platform_tests` scans). `scripts/progress/founder.gd` (`END_DATE := ""`): the You
-   screen shows the founder card once a person sets the date; nothing is announced until then.
-6. **A share button on the result card and on a saved rally.** Result card: done (`s5-share-card`): SHARE and
-   Back under the picture only when a share sheet exists; capture without buttons or hint, PNG under
-   `PlayerProfile.root/share/`, handed to `scripts/platform/share_sheet.gd` (`PixelShare` plugin, Mac
-   stand-in). `result_card_share_test` (45) at 720x1280 and 375x667. Saved rally: NOT DONE (s5-replay-view).
-7. **Soft launch first (Canada, then the United States).** Hand-off items 17 and 18: App Store Connect only.
+   (`PURCHASES_ON := false`, `PRODUCT_IDS := []`, no caller, no price string in the UI) and
+   `scripts/progress/founder.gd` (`END_DATE := ""`; You shows the founder card once a person sets it).
+   The date and its announcement are hand-off.
+6. **A share button on the result card and on a saved rally.** Both built: the result card (`s5-share-card`,
+   `result_card_share_test` 45) and a saved rally in photo mode (`s5-replay-view`). Both stay hidden until
+   the `PixelShare` plugin exists (Mac stand-in in tests).
+7. **Soft launch first (Canada, then the United States).** Hand-off only (App Store Connect).
 
-### Checks (stage verifier, on the merged tree)
+### Checks (final verifier, on the merged tree at `1818333`)
 
 | Check | Result |
 |---|---|
-| `--import` after the merge | no errors |
+| `--import` | no errors |
 | Smoke `--headless --quit-after 600` | baseline only: `ERROR: 2 resources still in use at exit` |
 | Smoke with `-- --mobile-runtime --beta` | baseline only |
-| Every `tools/*_tests.gd` (30) and `tools/*_test.gd` (27), each with its header's Run line, headless | all exit 0, 0 failed, except the baseline `human_shot_choice_tests` (9 checks, 1 FAIL "tap/hold boundary at 0.18 s of a 0.45 s charge"); `autopose_handles_tests` 54/0 with its baseline `studio_viewport.gd:646` script error; `beta_report_test`'s "SCRIPT ERROR" hit is a PASS label. New in Stage 5: analytics 34, player_name 31, platform 75, boards 45, settings_s5 131, left_handed 317, team_colours 94, result_card_share 45. Grown: settings_keys 193, player_profile 46, beta_report 76, progress_model 126, you_screen 1440, result_screen 126. The rest as in Stage 4 (open_play_screens 434, pause_menu 153, controls_lesson 137, title_screen 381, shot_style 2834, fault 62 with 1 known gap, ...) |
-| Screen tests with `--fixed-fps 60 -- --mobile-runtime` (settings_s5, left_handed, result_card_share, you_screen, result_screen, beta_report) | all exit 0, 0 failed; each checks 720x1280 and 375x667 (you_screen also 390x844): actions inside the viewport and safe area, new targets >= 44 pt, body text >= 14 pt (smallest 14.1 pt). Existing match buttons under 44 pt are reported, not failed (plan corrected) |
-| Windowed run (`PIXEL_PROFILE_ROOT=user://swarm_test/windowed/ tools/run_mac.sh`, 25 s, `tools/game_errors.sh`, under the lock) | no errors, 0 SCRIPT ERROR lines in logs/game.log; the one known benign warning (title menu ball camera interpolated outside physics) |
-| Defaults bench `s5_final` (seed 1, 60 s, Easy, under the lock) + `pose_diff` vs `scratchpad/ref/bench_swarm_base.pose.jsonl` | IDENTICAL within 1.00 mm, max 0.000 mm, 1800 of 1800 ticks; points 3, serves 4, rally 7.0 s, 0 script errors. No bisect needed. Its timing shared the Mac with the test runner |
-| Serial re-run `s5_final2` (after the rating prompt caller) | IDENTICAL, 0 script errors, same points. Scoped tick 2.85 ms (budget 3, OK); worst tick mean 8.1 / p90 8.7 ms (over 6 ms, as on the base; Stage 4 7.7 / 8.0, within run-to-run spread; Stage 5 adds no per-tick work) |
-| Switch-on benches (packages) | `s5found_on` and `s5acc_on` (`SETS=gameplay.left_handed=true`): IDENTICAL, nothing moved (the all-AI bench sends no touches; the touch path is `left_handed_test`). `video.team_colours` is colours only. Switch-off runs `s5found_off`, `s5acc_off`, `s5acc_rf_off`, `s5boards_off`, `s5share_off`: IDENTICAL |
-| Hard limits across `git diff swarm/stage-4..HEAD` (64 files at 0bc05c1) | no network calls (no HTTPRequest / HTTPClient / socket / WebSocket / shell_open / OS.execute / URL in scripts; the only hit is platform_tests' scan list); no `print` in game scripts; nothing under BodyPivot (pixel_card_rig.gd only reads the accent colour at setup and on the setting's change); no new `_process` / `_physics_process`; the play record view is PROCESS_MODE_ALWAYS like Settings' other overlays, with nothing ticking on it; purchases off (`PURCHASES_ON := false`, empty `PRODUCT_IDS`, no caller); no file outside the repository in the diff. Tests write under `user://swarm_test/` |
-
-Fix by this verifier: `RatingPrompt.consider` had no caller (s5-platform said the result screen would call it;
-no package did). `scripts/ui/result_screen.gd` now considers it once, when the reveal ends, mode "tournament"
-for a cup game, else "open_play"; without the `PixelReview` plugin it does nothing. Checks: not before the
-reveal, a loss never asks, a cup win passes the mode rule and the first session holds it, two reveal_all
-calls ask at most once.
+| Every `tools/*_tests.gd` (31) and `tools/*_test.gd` (29), each with its header's Run line, all `--headless` | all exit 0, 0 failed, except the baseline `human_shot_choice_tests` (9 checks, 1 FAIL "tap/hold boundary at 0.18 s of a 0.45 s charge"); `autopose_handles_tests` 54/0 with its baseline `studio_viewport.gd` script error (two lines); `beta_report_test`'s "SCRIPT ERROR" hit is a PASS label; `wall_drill_test` exit 0. New since the first Stage 5 check: rules_lesson 318, name_look 160, replay_view 137. Grown: controls_lesson 147, title_screen 429, court_home 299, locker 110, locker_screen 440, result_screen 163. The rest unchanged (you_screen 1440, open_play_screens 434, shot_book_screen 1083, shot_style 2834, settings_keys 193, settings_s5 131, left_handed 317, fault 62 with 1 known gap, daily 47, ...) |
+| `title_screen_test`, `beta_report_test` with `-- --mobile-runtime --beta` | both exit 0, 429 and 76 checks, 0 failed |
+| New screens at 720x1280 and 375x667 (name_look, rules_lesson, replay_view, result_screen) | each test checks inside viewport and safe area, new targets >= 44 pt (new photo rows 46 pt, WATCH / SAVE 45.8 pt), body text >= 14 pt (14.1 pt), colours from `game_ui_theme.gd`; replay_view also 390x844 and a notched 393x852. Photo mode's older rows stay under 44 pt (noted, not failed; plan corrected) |
+| Windowed run (`PIXEL_PROFILE_ROOT=user://swarm_test/windowed/ tools/run_mac.sh`, 25 s, `tools/game_errors.sh`, under the lock) | 0 SCRIPT ERROR lines; the known benign MultiMesh physics-interpolation warning; and 3 lines `ERROR: Condition "p.d == 0" is true` from `Camera3D.unproject_position` in `hud.gd _place_rally_banner`, called by the isolated match prewarm (`aim_presentation_prewarm.gd`). This run went past the title: the windowed play log shows the first-launch question answered "club" 6 s in (an input reached the window; not sent by the verifier) and a match loaded. Pre-existing, not from the swarm: the same error with the same backtrace is in the main checkout's own `logs/game.log` of 2026-11-19, and none of those functions changed in `git diff swarm/base..HEAD`. Earlier windowed checks stayed on the title and never reached the prewarm. The windowed run wrote only under `user://swarm_test/windowed/` |
+| Defaults bench `s5_complete` (seed 1, 60 s, Easy, serial under the lock) + `pose_diff` vs `scratchpad/ref/bench_swarm_base.pose.jsonl` | IDENTICAL within 1.00 mm, max 0.000 mm, 1800 of 1800 ticks; points 3, serves 4, rally 7.0 s, 0 script errors. No bisect needed. Scoped tick 2.77 ms (budget 3, OK); worst tick mean 9.5 / p90 13.3 ms (over 6 ms as on the base, and above s5_final2's 8.1 / 8.7 with the Mac's load average near 3) |
+| Timing re-run `s5_complete2` | IDENTICAL again, 0 script errors. Mac still loaded (load average 2.8-3.3): scoped tick 3.07 ms (just over 3), worst tick 10.1 / 16.0 ms. Every system's average ms/frame matches s5_final2 within 0.05 ms and no new label appears, while worst values rose evenly across unrelated systems: Mac contention, not Stage 5 work. A quiet-Mac timing run was not possible in this pass |
+| Package benches | `s5fm_off` and `s5replay_off`: IDENTICAL, scoped tick 2.86 / 2.90 ms; earlier `s5found_on`, `s5acc_on` (left-handed on): IDENTICAL; `s5found_off`, `s5acc_off`, `s5acc_rf_off`, `s5boards_off`, `s5share_off`, `s5_final`, `s5_final2`: IDENTICAL |
+| Hard limits across `git diff swarm/stage-4..HEAD` (92 files, scripts / data / project / presets scanned on added lines) | no network calls (no HTTPRequest / HTTPClient / StreamPeer / PacketPeer / WebSocket / TCP / UDP / shell_open / OS.execute / create_process / URL in added script or data lines); no `print` in game scripts; nothing under BodyPivot (no added line names it); new `_process` only in `rules_lesson.gd` (default process mode, so pause stops it; counts a note down; the test proves pause stops it) and `name_look.gd` (on the title's first-launch overlay, runs only while the name field has focus or the keyboard is up); `PROCESS_MODE_ALWAYS` only on the title's first-launch overlay (as in Stage 1) and the play-record view (a Settings overlay); WATCH plays the rally in photo mode, the game's existing paused view that already replays saved rallies with the low-power loop; purchases off (`PURCHASES_ON := false`, empty `PRODUCT_IDS`, no caller of `store.gd`); no path outside the repository or `user://` in added lines, no file outside the repository in the diff. Tests write under `user://swarm_test/` |
 
 ### Not checked
 
-- Anything on a phone: real safe areas (headless the full screen is safe), the left-handed pads against the
-  notch and home bar, team colours in daylight and by a colour-blind tester, the About section's scroll.
+- Anything on a phone: real safe areas (headless the full screen is safe), the real iOS keyboard on Name
+  and look (faked in tests), the left-handed pads against the notch and home bar, team colours in daylight
+  and by a colour-blind tester, a real screen recording of CLEAN PLAY and the 9:16 crop.
 - Any iOS plugin: `PixelShare`, `PixelReview`, `PixelStore` and the `PixelCloud` boards method do not exist;
-  the plugin paths are tested only against fake objects. The real viewport capture for SHARE on a real
-  renderer and the Mac stand-in pressed by hand in a window.
-- The windowed run opened the title only; Settings, You and the result card were driven by headless tests.
+  the plugin paths are tested only against fake objects and the Mac stand-in.
+- The rules lesson in a match a person plays: the test feeds the game's own signals; whether new players
+  reach KITCHEN in a first match is unknown. MAIN MENU on its done card was not pressed in a test.
+- A full open-play or cup game to a real result with WATCH and SAVE on its best rally (the test drives
+  `watch_rally` on a hand-built result inside a live match).
+- The windowed run did not walk the first-launch steps, Settings, You, photo mode or the result.
+- Serial timing on a quiet Mac for the merged Stage 5 tree (both runs shared a loaded Mac).
 - The scripted human-seat bench with left-handed on (the all-AI bench sends no touches).
 - Whether the draft privacy, label and age-rating answers match Apple's forms on the day of filing.
 
 ### NOT DONE
 
-- **First-match rule lessons (two-bounce, kitchen, scoring) and the name and look screen**, with the
-  first-launch lesson offer and the play-record question: package `s5-first-match` did not commit
-  (uncommitted `scripts/ui/rules_lesson.gd`, `scripts/ui/name_look.gd`, `tools/rules_lesson_test.gd` and
-  changes to `first_launch.gd`, `controls_lesson.gd`, `court_board.gd`, `top_bar.gd`, `locker.gd` in its
-  worktree). Missing in the game: any rule lesson, any screen to type the name, the first-launch question
-  for the play record.
-- **The upright replay view for screen recording and the share button on a saved rally**, with the result's
-  best rally Watch / Save carried from Stage 3: package `s5-replay-view` did not commit (uncommitted changes
-  to `photo_history.gd`, `photo_mode.gd`, `result_screen.gd`, `open_play_match.gd`, new
-  `tools/replay_view_test.gd`). Missing: CLEAN PLAY (auto-hidden take), the 9:16 crop, keeping more than the
-  last rally, SHARE on a saved rally. Photo mode's HIDE remains the clean view for now.
-- Hand-off items that depend on these (13 first launch and lessons, 14 CLEAN PLAY and WATCH / SAVE, 15
-  watching new players do the lessons) cannot be done until both packages land.
-- Everything else in Stage 5 is built or in `HANDOFF.md`.
+- Nothing in Stage 5 is silently missing. Both earlier NOT DONE packages are built, tested and merged:
+  `s5-first-match` (rule lessons, Name and look, first-launch play-record question) and `s5-replay-view`
+  (CLEAN PLAY, 9:16, SHARE on a saved rally, the result's best rally WATCH / SAVE).
+- What only a person can do is in `HANDOFF.md`: the three iOS plugins and the PixelCloud boards method, the
+  support contact and privacy URL, the policy, labels and age rating in App Store Connect, the founder end
+  date, purchases (stay off), the soft launch.
+- Not switched by design: Watch / Save, the best-rally file and the rules lesson change no gameplay and are
+  reached only from the open play / cup result and the controls lesson's done card (`DECISIONS.md`).

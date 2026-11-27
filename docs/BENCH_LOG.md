@@ -2908,3 +2908,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: Pass, keep. 0 script errors on swarm/integration after merging s5-first-match and s5-replay-view (match load compiles game.gd, controls_lesson.gd, photo_history.gd, photo_mode.gd, open_play_match.gd). Budget: a 20 s run has no full rally, so perf_report falls back to all seconds including the load: scoped tick 57.6 ms, worst tick mean 66.9 / p90 168.5 ms, the same shape as the earlier 20 s load check s5w1_load (56.0 / 64.6 / 163.6); not a timing measure. Both packages' own 60 s defaults benches (s5fm_off, s5replay_off) were IDENTICAL with scoped tick 2.86 / 2.90 ms. Serial under the team lock. Stop: one deterministic seed answers it.
+
+## 2026-11-27 10:29 · s5_complete · bench
+- Objective: Stage 5 complete on integration: with every new switch off, does the game play exactly as the base?
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. swarm/integration at 1818333 (all seven Stage 5 packages merged, s5-first-match and s5-replay-view included; every new switch at its default), serial under the team lock: pose_diff against `scratchpad/ref/bench_swarm_base.pose.jsonl` IDENTICAL within 1.00 mm (max 0.000 mm, 1800 of 1800 ticks), 0 script errors, points 3 / serves 4 / rally 7.0 s as the base. No bisect needed. Budget: scoped tick 2.77 ms (budget 3, OK); worst tick mean 9.5 / p90 13.3 ms (over 6 ms as on the base, but above s5_final2's 8.1 / 8.7 with a load average near 3 from other sessions), so s5_complete2 re-ran the timing.
+
+## 2026-11-27 10:29 · s5_complete2 · bench
+- Objective: Stage 5 complete, serial timing: s5_complete was IDENTICAL but its worst tick (9.5 / 13.3 ms) read above s5_final2 (8.1 / 8.7) with a load average near 3; is the rise Mac load or Stage 5 work?
+- Seeds: 1 × 60 s · wall 12 s
+- Data:
+  - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep; stop. Same tree: IDENTICAL again (max 0.000 mm), 0 script errors, same points. The Mac stayed loaded (load average 2.8-3.3, no other Godot running): scoped tick 3.07 ms (budget 3, just OVER), worst tick mean 10.1 / p90 16.0 ms. Read as Mac contention, not Stage 5 work: every system's average ms/frame matches s5_final2 within 0.05 ms (player.physics 0.88 vs 0.84, leg.ik 0.37 vs 0.36, card.rig 0.27 vs 0.26, serve.physics 8.29 vs 9.41), no new label appears, and the worst values rose evenly across unrelated systems (player.physics 12.8 vs 5.5, leg.ik 7.9 vs 2.9, pp.align 6.7 vs 3.0). The match never writes the best-rally file under autoplay. A quiet-Mac timing run is left to the next serial bench; a third run on this loaded Mac could not change the decision.

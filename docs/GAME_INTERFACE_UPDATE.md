@@ -28,8 +28,8 @@ when you show the skill, and Level opens new looks.
 ## Screen map
 
 ```
-First launch ── Controls lesson ── Name and look ──┐
-                                                    v
+First launch ── Controls lesson ── Rules lesson ── Name and look ── Play record question ──┐
+                                                                                         v
 Top bar: player card (PUPR, Level) · settings
 Court board (home) ── PLAY: paddle in ── Matchup (while loading) ── Match ── Result ──┐
    ^                                                                                   │
@@ -51,11 +51,11 @@ the Locker from You.
 | # | Screen | Shows | Main action | Canvas artboard |
 |---|---|---|---|---|
 | 1 | Beta 1 menu | Title art, BETA tag, founder note, PLAY DOUBLES, Singles, Practice, Controls lesson, Settings, Send report | Play doubles | `Beta1` |
-| 2 | Controls lesson | A first match that teaches move, hit, aim and serve by doing; a skip for returning players | Play the lesson | `Tutorial`, controls only |
+| 2 | Controls lesson | A first match that teaches move, hit, aim and serve by doing, then (LEARN THE RULES) two-bounce, kitchen and the score in the same match; a skip for returning players | Play the lesson | `Tutorial`, controls only |
 | 3 | Court board (home) | Court name, level and rule; who is here (name, look, style, PUPR); the paddle rack in order; Rec / Rated switch; today (games, wins, first-win bonus, daily challenge); entries for Tournament, Private game and Practice wall | PLAY (paddle in) | New. Replaces `Play`, `CourtList`, `Quests`, `King` |
 | 4 | Matchup | Both pairs: names, looks, styles, PUPR; your partner as drawn; rating at stake on a Rated court; court and rules | Tap when ready | New. Shown while the court loads |
 | 5 | Match | The existing HUD, plus name tags at the start and a RATED tag | — | — |
-| 6 | Result | Win or loss, score, who you played; PUPR change and Level bar, revealed in steps; one takeaway; longest rally as a line (Watch, Save once photo history can keep a game's longest rally: today it saves only the last one) | ONE MORE (back to the rack) | `PostMatch`, shorter |
+| 6 | Result | Win or loss, score, who you played; PUPR change and Level bar, revealed in steps; one takeaway; longest rally as a line with Watch (a clean take in photo mode) and Save (into the saved rallies) after open play and cup games | ONE MORE (back to the rack) | `PostMatch`, shorter |
 | 7 | You | PUPR with trend and confidence, Level, timing share, records, misses by cause, badges, Friends and World PUPR boards | — | `You`, `Trophies`, `Board`, merged |
 | 8 | Shot book | Basics always open; open shots with their badge tier; locked shots with trial-or-matches progress; "???" with a hint | Open a shot | `Shots` |
 | 9 | Shot detail | Your character playing the shot at 1× or ¼×; used, PERFECT, landed; badge tiers (looks only) | Trial, or Practise | `ShotDetail`, `Drill` |
@@ -311,7 +311,8 @@ Built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 4). What the code showed
   launch-ready marks, then launch in the United States and Canada. The App Store lets the
   countries be chosen.
 
-Partly built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 5). What the code showed:
+Built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 5), apart from what only a person can do
+(`docs/swarm/HANDOFF.md`: plugins, App Store Connect, the founder date, soft launch). What the code showed:
 
 - Three iOS plugins, not one: the rating prompt (`PixelReview`), the share sheet (`PixelShare`)
   and purchases (`PixelStore`, only when the store opens) each need one; the contracts are in
@@ -327,9 +328,23 @@ Partly built (swarm, 2026-11-27; `docs/swarm/REPORT.md`, Stage 5). What the code
 - Some match buttons are under 44 pt today (PHOTO 41 pt, CANCEL 42 pt, REC and the save-rally
   question 25 pt tall on a 375 pt phone); left-handed controls keep and mirror them. Enlarging
   them is a separate change.
-- Not built in Stage 5: the first-match rule lessons and the name and look screen, and the
-  upright replay view with the share button on a saved rally (both packages unfinished). Until
-  the replay view exists, photo mode's HIDE (Stage 1) is the clean view for screen recording.
+- The first-launch flow is: question, lesson offer (Start the lesson / I already play
+  pickleball / I know the controls), the controls lesson in a match, LEARN THE RULES on its done
+  card (two-bounce, kitchen, score, in the same match), then back at the title Name and look and
+  the play-record question (default off). Each step shows only while it is due, so existing
+  testers see Name and look and the record question once.
+- A volley is `ball.was_volley` (no bounce since the last hit), not
+  `ball.bounces_since_last_hit == 0`, which is 0 at every contact. The serve emits no paddle
+  contact, so the two-bounce step counts your return (contact 1) or third shot (contact 2).
+- The look picked on Name and look is the "starter": open from Level 1; the other five still open
+  by Level in the Locker. Looks only.
+- The result's Watch / Save keeps the match's longest rally in its own file
+  (`user://rallies_best/match_best.rally`), outside the saved rallies, so RALLY_KEEP, the RALLIES
+  list and Send report are unchanged. Watch plays it in photo mode as CLEAN PLAY (panel hidden
+  before the first frame, held on the last tick); a 9:16 switch (off) crops to the upright frame;
+  SHARE on a saved rally shows only when a share sheet exists.
+- Photo mode's older panel rows stay under 44 pt on a 375 pt phone (MATCH, BROADCAST, camera
+  presets, RALLIES, PLAY, HIDE, LOGO, DONE); only the new rows meet the target.
 
 Everything after launch is in the backlog of `docs/FULL_GAME_ROADMAP.md`.
 
@@ -368,7 +383,7 @@ plays" hooks use footage from a phone.
 | First-launch question: where did you hear about the game? | 1 | Five choices, logged. The only way to tell which channel brought a tester |
 | Check photo mode's hide button as a clean view for screen recording | 1 | If it works, the Stage 5 replay view is already done |
 | Result card: a full-screen picture made for a screenshot (score, who you played, the logo; the rating once it exists) | 3 | Needs no plugin. "What's your PUPR?" uses it after placement |
-| Share button on the result card and on a saved rally | 5 | Needs the iOS plugin route (share sheet) |
+| Share button on the result card and on a saved rally | 5 | Built (swarm); shows once the `PixelShare` iOS plugin exists |
 | A link button on the menu to the game's page | When the page exists | One button |
 
 Parked in the roadmap's backlog: a creator's or club's name painted on a court sign.

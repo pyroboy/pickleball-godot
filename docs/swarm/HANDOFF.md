@@ -1,142 +1,169 @@
 # Hand-off: what a person must do
 
-In order. Each line says what to do and why an agent could not.
+One ordered list for the whole run (Stages 1 to 5), duplicates folded. Each line says what to do and
+why an agent could not. The switches the run added, with their defaults, are listed in `REPORT.md`
+(Summary). `[S1-4]` style tags name the stage the item came from.
 
-## Stage 1
+## A. Take the work into the game
 
-Switches added in Stage 1 (all off by default; the defaults bench `s1_final` is IDENTICAL to the base):
+1. Review `swarm/integration` and decide whether and how it joins `main` (your call: agents never touch
+   `main`). `swarm/base` was a snapshot of the main checkout's working tree on 2026-11-27 01:46, with its
+   uncommitted pose, serve and native changes; the main checkout has kept changing since, so a merge
+   needs care. Until then play it from the integration worktree (commands in `REPORT.md`, Summary).
+   Playing there uses this Mac's real `user://` (settings, poses, profile): the first run migrates
+   `profile.cfg` to `profile.json`; set `PIXEL_PROFILE_ROOT=user://swarm_play/` to keep it apart.
+2. Settle the bundle id before any App Store Connect record, Game Center or iCloud (`export_presets.cfg`,
+   now `com.arjomagno.arjostylepickleball.ios`): it cannot change once the app exists, and a new id installs
+   as a new app, so copy the saved poses (`user://mobile_*_v1.json`) across first. [S1-1, S3-1, S5-1]
+3. Settle the project name: `project.godot` `config/name` "Pickleball Game", `config/name.ios` "Pixel
+   Pickleball". Changing `config/name` moves the Mac user data folder (`app_userdata/<name>`). [S1-2]
+4. Search the USPTO and IPOPHL registers for PUPR (ideally with a trademark lawyer) before any build that
+   shows the rating reaches outside testers: Stage 3 on shows it on the top bar, board, matchup, result and
+   You. If it must change, edit the one `NAME` line in `scripts/progress/rating_brand.gd` (fallbacks PIX
+   rating, Pixel Rating; avoid PPR); `tools/rating_brand_test.gd` keeps it in one place. [S1-10, S2-9, S3-2]
+5. Choose the rating's mascot (open question 1, suggested the court dog) and supply its art for the 96 px
+   `MascotSlot` in `scripts/ui/rating_badge.gd`. [S3-3]
 
-| Switch | Default | Bench with it on |
-|---|---|---|
-| `gameplay.serve_kitchen_line_short` (kitchen-line serve counts short) | false | `s1_kline_on`: IDENTICAL to off, points 3, serves 4, no short serve; serves land 4.5-4.9 m deep, so the bench cannot see the rule. Proven only by the 20 switch-on checks in `tools/fault_tests.gd` |
-| `beta` export feature / `--beta` arg (beta menu rows, Send report, Files sharing, no Pose Studio) | off (preset "iPhone") | menu only, no gameplay; title and report tests pass with `--beta` |
+## B. Builds and Apple setup
 
-In order:
+6. Create the app record in App Store Connect. Build each TestFlight upload with the "iPhone Beta" preset
+   from a tree that has `native/bin/libgodot-cpp.ios.xcframework` (the main checkout has it, the swarm
+   worktrees do not); bump `application/version` and `short_version` in both presets and in
+   `scripts/build_info.gd` (`tools/player_profile_tests.gd` fails if they differ); set the team id only in a
+   scratch copy; sign and upload. If App Store Connect complains about `ITSAppUsesNonExemptEncryption` twice
+   in Info.plist, drop it from `additional_plist_content`. [S1-3, S1-13, S2-2, S3-7, S4-7, S5-12]
+7. For outside testers: pass TestFlight beta review with a contact email. Fill `scripts/launch_info.gd`
+   `SUPPORT_CONTACT` (an email you will answer) and `PRIVACY_POLICY_URL`; both are "" and their Settings >
+   About lines stay hidden until set. [S1-6, S5-2]
+8. Edit `docs/PRIVACY_POLICY_DRAFT.md` (ideally with a lawyer; it mentions the Philippine Data Privacy Act),
+   host it, put its URL in `launch_info.gd` and App Store Connect. Fill App Privacy from
+   `docs/APP_PRIVACY_LABELS_DRAFT.md` (Data Not Collected); in the exported Xcode project check
+   `PrivacyInfo.xcprivacy` and the required-reason APIs against what Godot 4.6 writes; confirm the developer
+   Pose Studio link (`--pose-studio=`, 127.0.0.1) cannot start in a release build. Answer the age-rating
+   questionnaire from `docs/AGE_RATING_DRAFT.md` (4+; Kids category not proposed). Tell testers not to
+   delete the app until iCloud ships (item 11). [S1-6, S5-3, S5-4, S5-5]
+9. Analytics: choose whether an outside analytics service is wanted at all. Until then the opt-in play
+   record stays on the phone and leaves only inside Send report; update the policy and labels before any
+   sending is built. [S5-10]
 
-1. Before the first TestFlight upload, settle the bundle id (`export_presets.cfg`, now `com.arjomagno.arjostylepickleball.ios`). It cannot change once the app exists in App Store Connect. A new id installs as a new app on your phone, so copy the saved poses (`user://mobile_*_v1.json`) across first.
-2. Settle the project name: `project.godot` `config/name` says "Pickleball Game" and `config/name.ios` says "Pixel Pickleball". If you change `config/name`, the Mac user data folder changes too (`app_userdata/<name>`), so move your Mac settings and poses across.
-3. In Apple Developer / App Store Connect: create the app record, then export with the new "iPhone Beta" preset from the main checkout (it has `native/bin/libgodot-cpp.ios.xcframework`, which the swarm worktrees lack). Set the team id only in a scratch copy, as in the iPhone build memory. Sign and upload to TestFlight. Before each upload, bump `application/version` (and `short_version`) in both presets and in `scripts/build_info.gd`; `tools/player_profile_tests.gd` fails if they differ.
-4. On a phone with the beta build: check the menu at a glance (every row clear of the notch and home bar, BETA pill and founder note readable, Send report present, no Pose Studio), also on a 375 pt iPhone if you have one. Play one match, then Send report > MAKE REPORT. Open Files > On My iPhone > Pixel Pickleball: `reports/` holds the zip, and it shares by AirDrop or Mail; unzip it and check perf.jsonl, errors.txt, rallies/, device.txt, play_log.jsonl, profile.cfg. Also confirm your own non-beta build still shows Pose Studio and no Files folder.
-5. On the phone: start a match, send the app to the background, come back and finish; the pulled `Documents/play_log.jsonl` should hold a `backgrounded` and a `finished` entry with one `match_id`. On the Mac, answer or skip the first-launch question once (your source profile has no answer yet), then play one Singles match to 11 and check the last line of `~/Library/Application Support/Godot/app_userdata/Pickleball Game/play_log.jsonl` (`"mode":"singles"`, `"ended":"finished"`).
-6. For outside TestFlight testers: get through beta app review, give a contact email, and write and host a privacy policy, then add its link. Tell testers not to delete the app: progress is local until iCloud (Stage 3).
-7. Confirm on the phone that the guide text (Guide button in a match; check it scrolls under the thumb) and the controls lesson describe the controls you want in Beta 1 (tap = touch shot, hold = power shot, swipe = aim, plus the serve wheel). Play the lesson once from a fresh install, and check its coach card sits under the score pill below the notch. The first-launch question and the lesson offer only show on a fresh profile.
-8. Watch three people play with no help, one of them an older player. Note where each gets stuck (which lesson prompt, whether the swipe step is found, any Skip pressed by mistake); the play log cannot show why.
-9. Name the minimum iPhone and run Beta 1 on it for a 3-10 minute match. Pull `Documents/perf.jsonl` and read it with `python3 tools/perf_report.py` (the recipe is in `docs/PERFORMANCE_PLAN.md`). Build 108 did not hold 60 fps on an iPhone 15 Pro.
-10. Search the USPTO and IPOPHL registers for PUPR before its first public use, ideally with a trademark lawyer before launch. Beta 1 shows no rating.
-11. Check photo mode screen recording on the phone: pause > Photo mode > RALLIES (after saving a rally), PLAY, then HIDE, and record with Control Center. Look for the iOS status bar and recording indicator, whether game sound is recorded, whether the HIDE / LOGO / DONE row sits above the home indicator, and whether the tap that brings the panel back spoils a take. Read the finding in `docs/swarm/packages/s1-photo-clean-view.md` first.
-12. Decide whether to turn on `gameplay.serve_kitchen_line_short` (the kitchen-line serve fix, off by default) after reading the switch-on bench in `docs/BENCH_LOG.md` (`s1_kline_on`: nothing moved, the bench never serves near the line). Before making it the default, play a few matches with short serves aimed at the 2.6 m minimum to see how often flight error now faults on the line.
-13. If App Store Connect complains about `ITSAppUsesNonExemptEncryption` appearing twice in Info.plist (Godot writes it and `additional_plist_content` adds it again, in both presets as before), drop it from `additional_plist_content`.
+## C. iOS plugins (none exists; agents built the interfaces and stand-ins only, nothing was downloaded)
 
-## Stage 2
+10. Game Center and iCloud: enable both capabilities for the bundle id, create the iCloud container, add a
+    Godot 4.6 iOS plugin to `ios/plugins` bound as one `PixelCloud` singleton (`is_available`,
+    `is_signed_in`, `push_save(text)`, `pull_save()`, `submit_score(board, value)`,
+    `report_achievement(id, percent)`, `load_scores(board, scope, limit)` answered from its own cache;
+    `scripts/save/cloud_save.gd`, `docs/swarm/packages/s5-boards.md`), set `entitlements/game_center=true`
+    (and iCloud) in both presets, add `NSGKFriendListUsageDescription` to Info.plist. In App Store Connect
+    create the leaderboard `pp_rating` (integer, 2 fixed decimals, high to low, 200-800) and the 45
+    achievements `pp_badge_<id>_<bronze|silver|gold>` from `scripts/progress/badges.gd` (names and words from
+    `WORDS`, a 512 or 1024 px picture each, suggested points 5 / 10 / 20). [S3-4, S4-2, S5-7]
+11. With that plugin on a phone: play, delete the app, reinstall, sign in, and confirm rating, Level and
+    records come back with a `save_restored` `from: "cloud"` play-log line: the Stage 3 gate "progress
+    survives a reinstall". [S3-5]
+12. Add `PixelShare` (share sheet) and `PixelReview` (SKStoreReviewController) to `ios/plugins` and the export
+    plugin list, per `docs/swarm/packages/s5-platform.md`. Until then SHARE is hidden on the result card and
+    on a saved rally, and the rating prompt (asked once per result screen after the reveal) does nothing;
+    check on TestFlight that it shows nothing and on an App Store build that it shows. [S5-6]
+13. Purchases stay off. Decide what will be paid and at what price (`docs/NORTH_STAR.md`). Only when turning
+    the store on: sign the Paid Apps agreement and banking / tax forms, create the products, fill
+    `scripts/platform/store.gd` `PRODUCT_IDS`, ship `PixelStore` (StoreKit), set `PURCHASES_ON = true`; a
+    screen with prices is new work and `tools/platform_tests.gd`'s price scan changes with it. [S5-8]
+14. Founder period: set `scripts/progress/founder.gd` `END_DATE` ("YYYY-MM-DD", last day that counts),
+    approve its words ("plays before <date>"; "by <date>" may read better) and decide the founder's items
+    (not built). Nothing is announced until the date is set. [S5-9]
 
-Switches added in Stage 2 (all at today's behaviour by default; the defaults bench `s2_final` is IDENTICAL to the base):
+## D. Phone checks (your iPhone and a 375 pt iPhone; the Mac never signs off safe areas, touch or frame rate)
 
-| Switch | Default | Bench with it on |
-|---|---|---|
-| `gameplay.aim_speed` (Settings > Gameplay > Aim speed: 0 Casual, 1 Real speed, 2 Short window 0.3 s) | 0 Casual | all-AI `s2rs_on`: IDENTICAL (the bench cannot see aim focus). Scripted human seat, 180 s each: Casual 5 hits / 1 miss, Real speed 8 / 3, Short window 9 / 0; 0 script errors. Scripted timing only |
-| `gameplay.match_format` (Settings > Gameplay > Game format: 0 To 11, 1 Side-out to 7, 2 Rally scoring to 7) | 0 To 11 | `s2core_so7`: 7-2 in 8.8 game min; `s2core_r7_long`: 12-10 in 11.2 game min; To 11 was 8-6 after 20 min. One all-AI game each; scoped tick 2.69-2.70 ms, no budget rise |
-| Open play (a new "Open play" row on the menu; plays side-out to 7 unless the setting says rally) | reachable, new mode only | `s2screens_off`: IDENTICAL for the menu's games; the swap between games 8.4 ms mean / 24.6 ms max on the Mac |
-| `--pin-settings` (tool flag: gameplay settings and perf switches from pins only, no saving) | off | tool runs only |
+15. Beta menu at a glance (rows clear of notch and home bar, BETA pill, founder note, Send report, no Pose
+    Studio); play one match, Send report > MAKE REPORT, then Files > On My iPhone > Pixel Pickleball:
+    `reports/` holds the zip; unzip it (perf.jsonl, errors.txt, rallies/, device.txt, play_log.jsonl,
+    profile.json and its .bak). Your own non-beta build still shows Pose Studio and no Files folder. [S1-4]
+16. Start a match, background the app, return and finish: `Documents/play_log.jsonl` holds a `backgrounded`
+    and a `finished` entry with one `match_id`. [S1-5]
+17. On a beta build, hand-edit `profile.json` in Files (one number), relaunch: a `save_restored` line with
+    `from: "backup"`, `problem: "checksum"`, a `profile.json.bad` holding the edit, the value restored. [S3-6]
+18. First launch on a fresh install: the question, the lesson offer's three choices, the controls lesson
+    (guide text matches tap / hold / swipe / serve wheel; coach card under the score pill), LEARN THE RULES
+    (two-bounce, kitchen, the score question between points; is 3.5 s enough for a fault line), Name and
+    look (the real keyboard does not cover the field or CONTINUE, the fold, the return key, autocorrect;
+    all six looks), the play-record question. [S1-7, S5-13, s5-first-match]
+19. Name the minimum iPhone and run a 3-10 minute match on it; pull `Documents/perf.jsonl` and read it with
+    `python3 tools/perf_report.py` (recipe in `docs/PERFORMANCE_PLAN.md`; build 108 did not hold 60 fps on
+    an iPhone 15 Pro). Also 3-10 minutes of open play (read `open_play.lineup_swap` and the frames after
+    it) and one match on Real speed. [S1-9, S2-3]
+20. Open play end to end: Title > Open play > board > PLAY > matchup (Tap when ready) > match > result >
+    board; a tap on the board, matchup, result, card, toasts, pop-ups or the trial coach card must never
+    reach the touch controls underneath; the first serve after Tap when ready is yours. [S2-3, S3-8, S4-8]
+21. The screens: result reveal (0.4 s steps, a tap shows all), ONE MORE, the result card as a real iOS
+    screenshot, the top bar (PLAY DOUBLES visible without scrolling at 667 pt), You to the end (boards
+    offline state; real boards once item 10 ships), Rec / Rated and RATED tags, Settings > Gameplay with a
+    Rated court ("Set by the Rated court"), Shot book > detail (Watch 1x and 1/4x, Trial, Practise), a trial
+    to its pop-up and back, Locker equip (look and paddle in the next match, team colour clear, ball plain
+    neon), the rule switch and reign card, daily challenge and first-win lines, a full cup (bracket readable
+    at 375 pt), with court home on the tab bar clear of the home indicator, red dots in the safe area,
+    practice drills looping. [S3-8, S4-8]
+22. Settings > Left-handed controls in a real match (pads mirrored, PHOTO / REC not under your thumb, aim
+    directions unchanged, timing ring and MOVE CLOSER near the left edge). Settings > Team colours with a
+    colour-blind tester if possible (banner, partner and server told apart without the words) and in
+    daylight. Settings > About: play record on, SEE, DELETE. [S5-13]
+23. Screen recording: pause > Photo mode > RALLIES > a rally > CLEAN PLAY with Control Center recording,
+    9:16 off and on (status bar, recording indicator, game sound, the HIDE / LOGO / DONE row above the home
+    indicator, the 1080x1920 crop). Then a full open-play game and a cup game to the result: WATCH plays the
+    longest rally, DONE returns to the result, SAVE puts it in RALLIES. With PixelShare: SHARE on the result
+    card (picture without buttons or hint, arrives whole) and on a saved rally. Read
+    `docs/swarm/packages/s1-photo-clean-view.md` first. [S1-11, S5-14, s5-replay-view]
 
-In order:
+## E. With people (no agent can watch a person play)
 
-1. Stage 1 hand-off items still open come first: bundle id, project name, outside-tester review, contact email, privacy policy.
-2. Build and upload a Stage 2 TestFlight build: after the stage is merged, export with the "iPhone Beta" preset from the main checkout (it has `native/bin/libgodot-cpp.ios.xcframework`), bump `application/version` and `short_version` in both presets and in `scripts/build_info.gd` (`tools/player_profile_tests.gd` fails if they differ), sign with your team id in a scratch copy, upload.
-3. Phone check of open play: Title > Open play > board > PLAY > matchup (Tap when ready) > match > board > next game, on your iPhone and a 375 pt iPhone if you have one: every button clear of the notch and home bar, text readable (also Settings > Gameplay, the two new rows and the larger text, scrolled to the end). Check that a tap on the board or matchup does not also reach the touch controls under it, and that the first serve after "Tap when ready" is yours to make. Play 3-10 minutes of open play, pull `Documents/perf.jsonl` and read the `open_play.lineup_swap` timing and the frames after it with `python3 tools/perf_report.py`: the phone, not the Mac, decides whether the swap between games hitches. Also one 3-10 minute match on Real speed, to confirm the frame rate with no slow motion.
-4. Real speed with people: have testers set Settings > Gameplay > Aim speed to Real speed (and the Short window 0.3 s as fallback) and play several games. Gate: do they finish Real speed games and choose it again? The scripted run (package s2-checks) only shows the game works at full speed with scripted timing.
-5. The short game: have testers play Side-out to 7 and Rally scoring to 7 (Settings > Gameplay > Game format), read match minutes per format from the play log `format` field in their Send report zips, ask whether they accept the scoring, then choose one (open question 2 in `docs/GAME_INTERFACE_UPDATE.md`). The choice is yours; once made, open play's default is one line (`OpenPlayCourt.open_play_format`) and the setting default can follow.
-6. Read from testers' play logs whether people play more games in a sitting at open play (mode `open_play`) than from the menu (mode `doubles`), and, with the partner-quality and line-up checks in `docs/swarm/packages/s2-checks.md`, decide whether the court board becomes the home screen in Stage 3.
-7. Watch a few people use the court board and the matchup screen without help: can they say who they play next and who their partner is, and do they find Tap when ready. In the same sessions, watch two or three people play doubles with an AI partner (one game per regular's style if possible, the Lob Tactician first): note balls both went for and balls neither went for, and whether the partner took about its half. This is the only check of the 35-65 % share mark.
-8. Review the six regulars' names and looks in `data/open_play/regulars.json` (Mara, Dex, Lito, June, Rafa, Pia) and rename any you do not want; naming the cast is your call. Whether they get different placeholder ratings by hand, for flavour, is also yours: the round robin found no difference at Easy, so all six are 3.0.
-9. Before any rating is shown to players (Stage 3), the PUPR trademark search in the USPTO and IPOPHL registers (from Stage 1) must be done; Stage 2 shows no rating.
-10. Decide whether to open a gameplay package for the point stamp that can name the wrong player after a paddle touch that is not a shot (`docs/swarm/packages/s2-checks.md`, Plan corrections); it needs a bench.
+24. Watch three people play with no help (one older player, one who does not play pickleball): where they
+    get stuck in the controls and rule lessons, whether the swipe step is found, Skip pressed by mistake,
+    whether "I already play pickleball" is understood, whether new players reach KITCHEN in a first match,
+    whether the score question is noticed. [S1-8, S5-15]
+25. Real speed: testers set Aim speed to Real speed (Short window 0.3 s as fallback); gate: do they finish
+    and choose it again. [S2-4]
+26. The short game: testers play Side-out to 7 and Rally scoring to 7; read minutes per format (play log
+    `format`) from their Send report zips, ask whether they accept the scoring, then choose (open question
+    2; open play's default is `OpenPlayCourt.open_play_format`). Before launch. [S2-5, S5-11]
+27. Watch people on the board, matchup and in doubles with an AI partner (one game per regular's style, the
+    Lob Tactician first): can they say who they play next and who their partner is, do they find Tap when
+    ready, balls both or neither went for, the partner's share (the only check of the 35-65 % mark). [S2-7,
+    S3-12]
+28. From testers' play logs: games per sitting in open play vs the menu (S2-6); how many rated games
+    placement takes to settle (event `progress`, S3-12); the Stage 4 gate (day-7 return above Phase 1, and
+    testers name a goal: a shot, a badge, a medal, the daily challenge, S4-10); whether people find the Shot
+    book, understand a locked shot and its trial, read the 1/4x demo, follow the cup (S4-9).
 
-## Stage 3
+## F. Your calls on switches and numbers (benches are in `docs/BENCH_LOG.md`)
 
-Switches added in Stage 3 (all at today's behaviour by default; the defaults bench `s3_final` is IDENTICAL to the base):
+29. Court board as home (`interface.court_home`, off): decide from item 27-28 and partner quality; the
+    default is one line in `scripts/ui/settings.gd` DEFAULTS. [S2-6, S3-13]
+30. `gameplay.serve_kitchen_line_short` (off): `s1_kline_on` moved nothing (the bench never serves near the
+    line); play matches with short serves at the 2.6 m minimum before defaulting it on. [S1-12]
+31. `gameplay.touch_stamp_fix` (off; the point stamp after a paddle touch that is not a shot): it changes AI
+    play (the touch counts as a shot), so it needs its own bench before defaulting on. Read
+    `s3core_touch_false / _true`. [S2-10, S3-9]
+32. `gameplay.ai_skill_per_player` (off; Rated games turn it on for their own games) and the Rated pins in
+    `scripts/open_play/court_mode.gd` `RATED_PINS` (Real speed, Normal timing help, no Reaction button, no
+    guides, AI reaction delay 0; Wide vs Normal is a feel call). Read `s3core_split_*`. [S3-9, S3-10]
+33. `gameplay.shot_locks` (off): read `s4locks_hs_off / _on`, play with it on, decide. [S4-6]
+34. The colours slot: "your colour on the screens" or clothing colourways (needs new baked card art that keeps
+    the team colour readable; the same goes for colour-blind-safe outfits). [S4-5]
+35. Names and numbers: the six regulars (`data/open_play/regulars.json`) and their levels and placeholder
+    ratings (`regular_ratings.json` 2.5 / 3.0 / 3.5; a wider gap via `tools/round_robin_fit.py --levels
+    --write`); the cup guest "Nico" and "Court 1 Cup" in `data/open_play/cup.json` (then
+    `"placeholder": false`; changing the guest id voids a saved `cup_active`); the pace numbers
+    (`shot_book.gd` 10 / 5 / 10-50-150, `badges.gd` targets, `daily.gd` +100 XP, `locker.gd` `OPENS_AT`).
+    [S2-8, S3-11, S4-3, S4-4]
 
-| Switch | Default | Bench with it on |
-|---|---|---|
-| `gameplay.ai_skill_per_player` (Settings > Beta debug > "AI skill per player (test)"; a Rated court turns it on for its own games) | false | `s3core_split_same` (all levels 0): IDENTICAL. `s3core_split_mixed` (team B Hard): rally 15.6 s vs 7.0, points 2 vs 3, team B PERFECT 10/17 vs 4/12, 0 faults. Round robin `rrl_g4..6`: the higher-level team won 11 of 13 rallies; scoped tick 2.67 ms, no budget rise |
-| `gameplay.assist_level` (Settings > Gameplay > "Your timing help": 0 follow AI difficulty, 1 Wide, 2 Normal, 3 Tight) | 0 (today) | only through the split runs above (the Rated court pins 2 Normal) |
-| `gameplay.touch_stamp_fix` (Settings > Beta debug > "Point stamp after a touch (test)") | false | scripted human seat 180 s: off 2 of 10 stamps blamed the winning team, on 0 of 9; it also counts the touch as a shot, so AI play changes (runs diverge from rally 3, 7.2 vs 4.7 shots per rally) |
-| `interface.court_home` (Settings > Beta debug > "Court board as home (test)") | false | screens only; the all-AI bench never loads the board |
-| Rec / Rated switch on the court board | Rec (today's open play) | `open_play_screens_test` plays two rated games; the Rated pins are `RATED_PINS` in `scripts/open_play/court_mode.gd` |
-| `--profile-root=user://...` / `PIXEL_PROFILE_ROOT` (save folder for tool and windowed runs) | unset (`user://`) | tools only |
+## G. Launch
 
-In order:
+36. Store listing: name, subtitle, description, keywords, screenshots (`tools/photo_shoot.gd`,
+    `tools/record_clips.sh`; AI-vs-AI clips say so), support URL, privacy URL, age rating, category; submit
+    for App Review. [S5-16]
+37. Soft launch: Pricing and Availability, Canada only, iPhone; read day 1 / 7 / 30 returns against the marks
+    (about 35 %, 15 %, 5 %) in App Store Connect App Analytics (the game sends no analytics). [S5-17]
+38. If the marks are met, add the United States (keep Canada) and launch. After that: the backlog in
+    `docs/FULL_GAME_ROADMAP.md`. [S5-18]
 
-1. Stage 1 and 2 hand-off items still open come first: bundle id, project name, outside-tester review, contact email, privacy policy. Settle the bundle id before turning on Game Center or iCloud: both capabilities are tied to the App Store Connect app record, and the id cannot change once the app exists (Stage 1 item 1).
-2. Before any build that shows the rating goes to outside testers: search the USPTO and IPOPHL registers for PUPR (ideally with a trademark lawyer). This Stage 3 build shows it on the menu's top bar, the court board and matchup (Rec courts too), the result and You. If it must change, edit the one `NAME` line in `scripts/progress/rating_brand.gd` (fallbacks: PIX rating, Pixel Rating; avoid PPR); `tools/rating_brand_test.gd` keeps it in one place.
-3. Choose the rating's mascot (open question 1, suggested: the court dog) and supply or approve its art; `scripts/ui/rating_badge.gd` leaves a designed 96 px slot for it (`MascotSlot`).
-4. Game Center and iCloud plugin route: in Apple Developer, enable the Game Center and iCloud (CloudKit or key-value) capabilities for the bundle id and create the iCloud container; choose and add a Godot 4.6 iOS plugin for Game Center and iCloud to the main checkout (`ios/plugins`), set `entitlements/game_center=true` (and the iCloud entitlement) in both export presets, then bind it where `scripts/save/cloud_save.gd` says the plugin binds: one Engine singleton `PixelCloud` with `is_available`, `is_signed_in`, `push_save(text)`, `pull_save()` (from the plugin's own cache, no waiting), `submit_score(board, value)`, `report_achievement(id, percent)`. In App Store Connect create the leaderboards and achievements the game will send. The swarm built only the interface and a local stand-in; no plugin was built or downloaded.
-5. On a phone with that plugin: play a few games, delete the app, reinstall, sign in to Game Center / iCloud, and confirm progress (rating, Level, records) comes back, with a `save_restored` `from: "cloud"` line in the play log. This is the Stage 3 gate "progress survives a reinstall". Until the plugin ships, tell testers not to delete the app.
-6. On a beta build: open Files > On My iPhone > Pixel Pickleball, hand-edit profile.json (change one number, e.g. a `"i:1"` to `"i:9"`), relaunch, and confirm the game used the backup (a `save_restored` line with `from: "backup"`, `problem: "checksum"` in play_log.jsonl, a profile.json.bad holding the edit, and the value back to what it was). Also confirm your own non-beta build still shows no Files folder.
-7. Build and upload a Stage 3 TestFlight build from the main checkout with the "iPhone Beta" preset (bump `application/version` and `short_version` in both presets and `scripts/build_info.gd`; sign with your team id in a scratch copy).
-8. Phone check of the new screens on your iPhone and a 375 pt iPhone if you have one: result screen reveal steps (0.4 s each, a tap shows all), ONE MORE to the next matchup, the result card (take an iOS screenshot and check it reads well when posted), top bar on the menu (the beta menu scrolls a little at 667 pt; PLAY DOUBLES must show without scrolling) and on the board, You scrolled to the end, the Rec / Rated switch, RATED tags (board, matchup, the HUD pill under the serve line), Settings > Gameplay with a Rated court open ("Set by the Rated court"); every button clear of the notch and home bar, text readable. Check that a tap on the result or card does not also swing or move in the match underneath.
-9. Read the benches in `docs/BENCH_LOG.md` (s3core_off, s3core_split_same, s3core_split_mixed, the touch-stamp human-seat runs s3core_touch_false / _true, the regulars' level round robin rrl_g4+rrl_g5+rrl_g6) and decide the defaults of `gameplay.ai_skill_per_player` (off by default; Rated games turn it on for their own games) and `gameplay.touch_stamp_fix` (off; it changes AI play, so it needs its own bench before it defaults on).
-10. Confirm the Rated court's fixed pins in `scripts/open_play/court_mode.gd` `RATED_PINS` (Real speed, Normal timing help, no Reaction button, no guides, AI reaction delay 0): whether rated players should get the Wide or Normal timing window is a feel call for testers.
-11. Review the regulars' levels and ratings (`data/open_play/regulars.json` levels: Pia and Rafa Easy, Lito and June Medium, Dex and Mara Hard; `data/open_play/regular_ratings.json` placeholders 2.5 / 3.0 / 3.5) and rename or re-level any; naming the cast is your call. The bench shows Easy far behind, so a wider gap (e.g. 2.5 / 3.5 / 4.5) is an option: change `LEVEL_PLACEHOLDER` in `tools/round_robin_fit.py` and run `python3 tools/round_robin_fit.py --levels --write`.
-12. With testers: from their Send report play logs (event `progress`), read how many rated games placement takes to settle (the "provisional until it settles" gate); watch a few people use the board and matchup and check they can say who they play next and who their partner is (gate 3).
-13. Decide whether the court board becomes the home screen: Settings > Beta debug > "Court board as home (test)" turns it on; making it the default is one line in `scripts/ui/settings.gd` DEFAULTS once partner quality is judged by watching people play (Stage 2 hand-off item 7).
-
-## Stage 4
-
-Switches added in Stage 4 (all at today's behaviour by default; the defaults bench `s4_final` is IDENTICAL to the base, compared with s1_final, s2_final and s3_final at 0.000 mm):
-
-| Switch | Default | Bench with it on |
-|---|---|---|
-| `gameplay.shot_locks` (Settings > Beta debug > "Lock shots until unlocked (test)": a shot the Shot book still has locked plays as its plain parent shot in your own play) | false (every shot plays; the book only records) | all-AI `s4locks_off`: IDENTICAL (AI raws never carry the keys). Scripted human seat 180 s, `s4locks_hs_off` / `s4locks_hs_on`: off 5 hits, 1 miss, 0 faults, 3.9 shots per rally, 0-8, nothing withheld; on 20 hits, 1 miss, 0 faults, 8.6 shots per rally, 0-8, 19 of 20 human strokes withheld (DEEP_RETURN 18, BLOCK 1). One seed: what moved, not a strength verdict. Scoped tick no rise |
-| Court rule on the board (Split / Challenge, saved as `open_play_rule`) | Split (today's open play) | none: the rule only reorders the rack between games, never inside a match; `open_play_tests` holds today's split byte-identical (golden), `court_board_s4_test` and `open_play_screens_test` play the challenge court |
-| `interface.court_home` (Stage 3 switch) now also shows the Play · You · Locker tab bar on the home board | false | screens only; `stage4_home_test` |
-| Locker equip (character, paddle mirror to `video.player_profile` / `video.paddle`; colour on the screens) | nothing equipped = today's random look | looks only, no gameplay key; `locker_tests` checks locker.gd names no gameplay key |
-
-In order:
-
-1. Stage 1-3 hand-off items still open come first: bundle id, project name, outside-tester review, contact email, privacy policy, the PUPR trademark search, the Game Center / iCloud plugin route.
-2. Game Center achievements: in App Store Connect create one achievement per badge tier with the ids in `scripts/progress/badges.gd` `GAME_CENTER_IDS` (15 badges x 3 tiers = 45, `pp_badge_<id>_<bronze|silver|gold>`, each reported at 100 percent; names and descriptions from `WORDS.names` and `WORDS.earned_line`; each needs a 512 or 1024 px picture; suggested points 5 / 10 / 20, 525 in all, under Game Center's 100 achievements and 1000 points). Then ship the Stage 3 plugin route (`PixelCloud` singleton with `report_achievement(id, percent)`, `entitlements/game_center=true` in both presets, after the bundle id is settled). Until then badges mirror to the no-op backend only.
-3. Name and approve the tournament guest regular in `data/open_play/cup.json` (now "Nico", look speedster, Power Attacker, level 1, rating 3.0, `"placeholder": true`; look and style too), then set `"placeholder": false`; and the cup's name "Court 1 Cup". Naming the cast is your call. The 4-pair bracket exists because seven people cannot fill quarters. Changing the guest's id makes an older saved `cup_active` read as no cup.
-4. Review the numbers that set Stage 4's pace: shot unlock and tier targets (`scripts/progress/shot_book.gd` `UNLOCK_LANDED` 10, `TRIAL_LANDED` 5, `TIER_LANDED` 10 / 50 / 150), the 15 badges and their targets (`scripts/progress/badges.gd` `BADGES`), the daily challenge list and its +100 Level XP (`scripts/progress/daily.gd`), and which Level opens each look (`scripts/progress/locker.gd` `OPENS_AT`).
-5. Decide whether the colours slot stays "your colour on the screens" (player card, YOU row, result card) or becomes clothing colourways; the latter needs new baked card art that keeps the team colour readable.
-6. Read the human-seat bench pair `s4locks_hs_off` / `s4locks_hs_on` in `docs/BENCH_LOG.md`, then play a few matches with Settings > Beta debug > "Lock shots until unlocked (test)" on, and decide whether locked shots are withheld at launch (default off: every shot plays, the book only records).
-7. Build and upload a Stage 4 TestFlight build from the main checkout with the "iPhone Beta" preset (bump `application/version` and `short_version` in both presets and `scripts/build_info.gd`; sign with your team id in a scratch copy).
-8. Phone check of the new screens on your iPhone and a 375 pt iPhone: You -> Shot book -> shot detail (Watch 1x and 1/4x, Trial, Practise), a trial passed to its new-shot pop-up (then LEAVE lands you back on that shot's detail), Locker equip (pick Ace, Raw carbon, Violet, EQUIP; your look and paddle show in the next match, team colour still clear, ball still plain neon), the board's rule switch, reign card, daily challenge and first-win lines, a full tournament (semifinal, final, medal; the bracket readable at 375 pt), reward toasts and pop-ups after a game and after a private game's MATCH COMPLETE; with Settings > Beta debug > "Court board as home (test)" on, the Play · You · Locker tab bar clear of the home indicator. Check that taps on toasts, pop-ups and the trial coach card never reach the touch controls under them, that the red dots sit inside the safe area clear of their captions, and that practice drills (dinking, fast hands, a demo) loop on the device (their feed now waits for the physics tick).
-9. Watch a few people use Stage 4 without help: do they find the Shot book from the player card, understand a locked shot and its trial, read the 1/4x demo, and know who they play next in the tournament. With court home on, whether the tab bar reads better than the player card.
-10. Read the Stage 4 gate from testers' play logs and interviews: day-7 return higher than in Phase 1, and asked why they opened the game, testers name a goal (a shot to unlock, a badge, a medal, the daily challenge).
-11. Decide the result screen's best rally Watch / Save (still not built: `photo_history.gd` keeps only the last rally), now or in Stage 5's replay view.
-
-## Stage 5
-
-Switches added in Stage 5 (all at today's behaviour by default; the defaults bench `s5_final` and its serial re-run `s5_final2` are IDENTICAL to the swarm base reference at 0.000 mm):
-
-| Switch | Default | Bench with it on |
-|---|---|---|
-| `gameplay.left_handed` (Settings > Gameplay > "Left-handed controls": move stick on the right, HIT on the left, PHOTO / REC, caption, CANCEL, timing ring and guide words mirrored; aim directions unchanged) | false | all-AI `s5found_on` and `s5acc_on` (`SETS=gameplay.left_handed=true`): IDENTICAL, nothing moved (points 3, serves 4, rally 7.0 s); the all-AI bench sends no touches, so the touch path is checked by `tools/left_handed_test.gd` (317 checks) and by a person on the phone (item 13) |
-| `video.team_colours` (Settings > Video > "Team colours": Classic / Colour-blind safe) | 0 Classic | colours only (fills, words, accents, LED board); no gameplay read; `tools/team_colours_test.gd` |
-| "Keep a play record" (Settings > Gameplay > About; saved in profile.json `analytics`, not a Settings key) | off, not asked | writes nothing under the bench (autoplay); local file only, leaves the phone only inside Send report |
-| `scripts/platform/store.gd` `PURCHASES_ON` | false | not run: no caller, no screen; item 8 |
-| `scripts/progress/founder.gd` `END_DATE` | "" (nothing announced) | screens only (You); item 9 |
-| `scripts/launch_info.gd` `SUPPORT_CONTACT`, `PRIVACY_POLICY_URL` | "" (About lines hidden) | screens only; items 2 and 3 |
-
-Not built in Stage 5 (for the team, before items 13-15 can be done): the first-match rule lessons and the name and look screen (`s5-first-match`), and the upright replay view with CLEAN PLAY, WATCH / SAVE and SHARE on a saved rally (`s5-replay-view`). Both packages left their work uncommitted; see `REPORT.md` Stage 5, NOT DONE.
-
-In order:
-
-1. Earlier stages' open items come first, in their order: settle the bundle id (`export_presets.cfg`, now `com.arjomagno.arjostylepickleball.ios`) and the project name before any App Store Connect record; get through TestFlight beta review with a contact email; the PUPR trademark search (USPTO, IPOPHL, ideally a lawyer); the Game Center / iCloud plugin route (Stage 3 hand-off item 4) and the 45 badge achievements (Stage 4 item 2).
-2. Fill the two constants in `scripts/launch_info.gd`: `SUPPORT_CONTACT` (a support email you will answer) and `PRIVACY_POLICY_URL`. Both are "" today and their Settings lines stay hidden until set.
-3. Read and edit `docs/PRIVACY_POLICY_DRAFT.md` (ideally with a lawyer; it mentions the Philippine Data Privacy Act), host it at a public URL, put that URL in `scripts/launch_info.gd` and in App Store Connect.
-4. In App Store Connect, fill in App Privacy from `docs/APP_PRIVACY_LABELS_DRAFT.md` (Data Not Collected for this build). In the exported Xcode project, check `PrivacyInfo.xcprivacy` and the required-reason API declarations (file timestamps, system boot time, disk space, user defaults) against what Godot 4.6 writes. Confirm that the developer Pose Studio link (`--pose-studio=`, 127.0.0.1) cannot start in the release build.
-5. Answer the App Store age-rating questionnaire from `docs/AGE_RATING_DRAFT.md` (proposed 4+); decide whether to choose the Kids category (not proposed).
-6. Choose and add three small iOS plugins to the main checkout (`ios/plugins`), using the singleton and method contracts in `docs/swarm/packages/s5-platform.md`: `PixelShare` (UIActivityViewController share sheet), `PixelReview` (Apple's SKStoreReviewController / AppStore.requestReview), and later `PixelStore` (StoreKit). Add each to the iOS export's plugin list. Until then the Share buttons are hidden on the phone and the rating prompt does nothing (it is called once per result screen, after the reveal; check on TestFlight that it shows nothing there and on an App Store build that it shows).
-7. Game Center boards: create one leaderboard in App Store Connect with id `pp_rating` (integer score, fixed-point 2 decimals, so 347 shows as 3.47; sort high to low; range 200-800). Add `load_scores(board, scope, limit)` to the PixelCloud plugin, answered from its own cache (`docs/swarm/packages/s5-boards.md`), and the Game Center friends usage string `NSGKFriendListUsageDescription` to Info.plist. Set `entitlements/game_center=true` in both presets once the bundle id is settled.
-8. Purchases stay off. Decide what will be paid later and at what price (`docs/NORTH_STAR.md` "How it earns"). Sign the Paid Apps agreement and banking / tax forms in App Store Connect only when you turn the store on: create the in-app products, add their ids to `scripts/platform/store.gd` `PRODUCT_IDS`, ship the StoreKit plugin, then set `PURCHASES_ON = true` (a screen with prices is new work, and the price-string scan in `tools/platform_tests.gd` changes with it).
-9. Founder period: choose its end date and set `scripts/progress/founder.gd` `END_DATE` ("YYYY-MM-DD", the last local day that counts). Approve or rewrite the founder announcement words there (they say "plays before <date>" while the date itself counts: "by <date>" may read better), and decide what the founder's items are (not built). The game announces nothing until the date is set.
-10. Analytics: choose whether an outside analytics service is wanted at all, and which one. Until then the opt-in play record stays on the phone and leaves it only inside Send report. Update the privacy policy and the App Privacy labels before any sending is built.
-11. Before launch, choose between the two short formats (side-out to 7 or rally scoring to 7, Stage 2 hand-off item 5 and open question 2) from testers' play logs.
-12. Build and upload a Stage 5 TestFlight build from the main checkout with the "iPhone Beta" preset (bump `application/version` and `short_version` in both presets and `scripts/build_info.gd`; sign with your team id in a scratch copy).
-13. Phone checks on your iPhone and a 375 pt iPhone. First launch on a fresh install: question, lesson offer (three choices), controls lesson, LEARN THE RULES (two-bounce, kitchen, score question), Name and look (the keyboard does not cover the field or CONTINUE; all six looks show), play-record question (these need `s5-first-match` merged first). Settings > Left-handed controls in a real match (pads mirrored, PHOTO / REC not under your thumb, aim directions unchanged, the timing ring and MOVE CLOSER caption on screen near the left edge). Settings > Team colours with a colour-blind tester if you can (can they tell their banner, their partner and who serves without the words?), and the vermillion banner and sky / orange accents in daylight. Settings > About: play record on, SEE, DELETE. You > boards: the offline state, then the real boards once the plugin ships.
-14. Screen-record a clean take on the phone: pause > Photo mode > RALLIES > CLEAN PLAY with Control Center recording (CLEAN PLAY needs `s5-replay-view`; until then use PLAY then HIDE and trim both ends). Check the status bar, the recording indicator, whether game sound is recorded, and the 9:16 crop. Then Result > WATCH and SAVE on the best rally, and SHARE on the result card and on a saved rally once PixelShare exists (the shared result picture should show no buttons and no hint, and arrive whole).
-15. Watch a few new players (one who does not play pickleball, one older player) do the first launch and the rule lessons with no help. Note where they get stuck, and whether "I already play pickleball" is understood.
-16. Store listing in App Store Connect: name, subtitle, description, keywords, screenshots (`tools/photo_shoot.gd`, `tools/record_clips.sh`), support URL, privacy policy URL, age rating, category. Then submit for App Review.
-17. Soft launch: in Pricing and Availability choose Canada only, release on iPhone, and read day 1, day 7 and day 30 returns against the launch-ready marks (about 35%, 15%, 5%). Use App Store Connect App Analytics retention, because the game sends no analytics.
-18. If the marks are met, add the United States (keep Canada) in Pricing and Availability and launch. Everything after that is the backlog in `docs/FULL_GAME_ROADMAP.md`.
+Folded or closed: S4-11 (decide the best rally Watch / Save) is built in Stage 5 (`s5-replay-view`) and
+checked on the phone in item 23. The per-stage TestFlight, bundle id and trademark lines are items 2, 4 and 6.
