@@ -38,6 +38,25 @@ const double TICK_FAST_SQ = 0.03 * 0.03; // a corner moved this far in the tick:
 const int STATIC_STRIDE = 16;
 const double DEG = 57.29577951308232;
 
+// Twin of pixel_card_rig.gd layer_depth(): a card's depth in front of the torso plane after the
+// layering rules (head over all around it, shirt over shorts, shorts over thighs, near upper arm
+// over the torso and under the head, far one behind, near forearm / hand over their upper arm).
+inline double layer_depth(int code, double rel, double side_w) {
+	const double near = CLAMP(side_w * 0.5 + 0.5, 0.0, 1.0);
+	auto lerp_d = [](double a, double b, double t) { return a + (b - a) * t; };
+	switch (code) {
+		case 1: return MAX(rel, 0.05);
+		case 2: return MIN(rel, -0.015);
+		case 6: return MIN(rel, -0.03) + 0.012 * side_w;
+		case 3: return lerp_d(MIN(rel, -0.02), CLAMP(rel, 0.02, 0.045), near);
+		case 4: return lerp_d(rel, MAX(rel, 0.048), near);
+		case 5: return lerp_d(rel, MAX(rel, 0.052), near);
+		case 7: return rel + 0.016 * side_w;
+		case 8: return rel + 0.02 * side_w;
+	}
+	return rel;
+}
+
 inline double smooth(double from, double to, double x) {
 	if (Math::is_equal_approx(from, to)) {
 		return from;
@@ -390,11 +409,10 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 		}
 		Vector3 origin_a = a + z * (mid - a).dot(z) + limb_shift;
 		// Draw order by camera side: the limb chain nearer the camera than the torso draws in front.
-		double bias = c.bias;
-		if (c.sided) {
-			bias *= CLAMP((double)(root_pos - torso_pos).dot(z) / BIAS_BLEND, -1.0, 1.0);
-		}
-		origin_a += z * (real_t)bias;
+		// Layering rules (twin: pixel_card_rig.gd layer_depth; c.bias holds the part's layer code).
+		const double side_w = c.sided ? CLAMP((double)(root_pos - torso_pos).dot(z) / BIAS_BLEND, -1.0, 1.0) : 0.0;
+		const double rel = (double)(origin_a - torso_pos).dot(z);
+		origin_a += z * (real_t)(layer_depth((int)c.bias, rel, side_w) - rel);
 		double lsc = c.limb ? LIMB_OVERLAP : 1.0;
 		double wsc = 1.0;
 		if (!c.hand) {

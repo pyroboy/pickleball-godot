@@ -112,8 +112,44 @@ const ART_ELEV_DEG: = {"head": 30.0, "torso": 40.0, "shorts": 44.0, "shoe": 44.0
 const ART_LOW_DEG: = 8.0
 const ART_TOP_DEG: = 78.0
 const FIRST_PERSON_MIN_TALL: = 0.3
-const PART_BIAS: = {"head": 0.02, "torso": 0.0, "shorts": -0.01, "upper_arm": 0.03, "forearm": 0.035,
-	"hand": 0.04, "thigh": 0.012, "shin": 0.016, "shoe": 0.02}   # metres toward the camera (near side; negated far side)
+## Layering (user, 2026-11-27: hips, shoulders, joints and clothes overlapped wrongly). Each card
+## is first placed at its own depth (its middle, as seen), then layer_depth() moves it along the
+## view ray only where a rule needs it, measured as metres in front of the torso's plane facing
+## the camera. Rules (front to back where they meet): the head over everything around it; the
+## shirt over the shorts; the shorts over both thighs (legs come out from under them); the near
+## upper arm over the torso but under the head, the far one behind the torso; a near forearm or
+## hand over its own upper arm and the head's edge; far forearms and hands, shins and shoes keep
+## their real depth (an arm reaching across the body stays in front), with the old small side
+## nudge on shins and shoes. Native twin: native/src/pickle_cards.cpp layer_depth().
+const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8}
+const LAYER_HEAD: = 0.05       # m in front of the torso plane, at least
+const LAYER_SHORTS: = -0.015   # m in front, at most (behind the shirt)
+const LAYER_THIGH: = -0.03     # at most (behind the shorts)
+const LAYER_ARM_NEAR: = 0.02   # near upper arm: at least this ...
+const LAYER_ARM_NEAR_MAX: = 0.045   # ... and at most this (under the head)
+const LAYER_ARM_FAR: = -0.02   # far upper arm: at most
+const LAYER_FORE_NEAR: = 0.048 # near forearm: at least (over its upper arm)
+const LAYER_HAND_NEAR: = 0.052 # near hand: at least
+const LAYER_SIDE_NUDGE: = {7: 0.016, 8: 0.02}   # shins, shoes: the old near/far nudge
+const LAYER_THIGH_NUDGE: = 0.012
+## Joint smoothing: each limb's width at its far joint, as a share of its width at its own joint
+## (pixel_card_body.gdshaderinc limb_rows). Tilted (axial) drawings use their part's.
+const LIMB_TAPER: = {"upper_arm": 0.9, "forearm": 0.75, "thigh": 0.85, "shin": 0.75}
+
+## The shader's limb row table from the atlas grid in use: (joint, next joint) as shares of the
+## cell height and the taper, per atlas row; 0 for rows that are not limbs.
+static func limb_rows(grid: Dictionary) -> PackedVector4Array:
+	var rows := PackedVector4Array()
+	rows.resize(48)
+	var cell_h: float = float(grid.cell[1])
+	for key in grid.parts:
+		var q: Dictionary = grid.parts[key]
+		var base: String = str(q.get("of", key))
+		if not LIMB_TAPER.has(base) or not q.has("end"): continue
+		var r: int = int(q.row)
+		if r < 0 or r >= 48: continue
+		rows[r] = Vector4(float(q.anchor[1]) / cell_h, float(q.end[1]) / cell_h, float(LIMB_TAPER[base]), 0.0)
+	return rows
 const BIAS_BLEND: = 0.04              # metres of side offset over which near/far bias eases
 const POP_AMOUNT: = 0.08
 const ANTICIPATION_AMOUNT: = 0.04
@@ -493,6 +529,7 @@ func _build_mesh(tex_path: String, other_path: String, meta: Dictionary) -> void
 	_atlas_px = Vector2(own.img.get_width(), own.img.get_height())
 	_card_param("atlas_px", _atlas_px)
 	_card_param("cell_uv", Vector2(float(meta.cell[0]) / _atlas_px.x, float(meta.cell[1]) / _atlas_px.y))
+	_card_param("limb_rows", limb_rows(meta))   # joint smoothing (taper, rounded ends)
 	if meta.parts.has("shoe"):
 		var shoe_row: float = float(meta.parts.shoe.row)
 		_card_param("shoe_rows", Vector3(shoe_row, float(meta.parts.shoe_low.row) if meta.parts.has("shoe_low") else shoe_row, float(meta.parts.shoe_top.row) if meta.parts.has("shoe_top") else shoe_row))
@@ -842,6 +879,20 @@ var _no_cards: Array = []
 
 ## The native card builder for this rig, or null (no library in this build, or the
 ## `native_math` switch is off): the script loop in _draw_cards is then used.
+## A card's depth in front of the torso plane (metres along the view ray) after the layering
+## rules; `rel` is where it really is, `side_w` -1 far side .. +1 near side (eased).
+static func layer_depth(code: int, rel: float, side_w: float) -> float:
+	var near: float = clampf(side_w * 0.5 + 0.5, 0.0, 1.0)
+	match code:
+		1: return maxf(rel, LAYER_HEAD)
+		2: return minf(rel, LAYER_SHORTS)
+		6: return minf(rel, LAYER_THIGH) + LAYER_THIGH_NUDGE * side_w   # still behind the shorts; the two thighs apart
+		3: return lerpf(minf(rel, LAYER_ARM_FAR), clampf(rel, LAYER_ARM_NEAR, LAYER_ARM_NEAR_MAX), near)
+		4: return lerpf(rel, maxf(rel, LAYER_FORE_NEAR), near)
+		5: return lerpf(rel, maxf(rel, LAYER_HAND_NEAR), near)
+		7, 8: return rel + float(LAYER_SIDE_NUDGE[code]) * side_w
+	return rel
+
 func _native_cards():
 	if NativeMath.lib() == null: return null
 	if _native_tried: return _native
@@ -862,7 +913,7 @@ func _native_cards():
 		statics.append_array([1.0 if c.limb else 0.0, 1.0 if c.prev != null else 0.0, 1.0 if c.part == "hand" else 0.0,
 			1.0 if c.mirror else 0.0, (3.0 + float(c.shoe)) if int(c.shoe) >= 0 else (2.0 if c.facing == "head" else (1.0 if c.facing == "torso" else 0.0)), float(c.side),
 			c.anchor.x, c.anchor.y, c.end.y, float(c.detail), float(c.row), float(c.low_row), float(c.top_row),
-			float(PART_BIAS.get(c.part, 0.0)), float(first), float(variants.size() / 3 - first)])
+			float(LAYER_CODE.get(c.part, 0)), float(first), float(variants.size() / 3 - first)])
 	_native_params.resize(25)
 	_native_hands.resize(_cards.size())
 	_native_hands.fill(-1)
@@ -1269,10 +1320,9 @@ func _draw_cards(delta: float) -> void:
 		var origin_a: Vector3 = a + z * (mid - a).dot(z) + limb_shift
 		# Draw order by camera side: the limb chain nearer the camera than the torso draws in
 		# front of it, the far one behind (small metre bias along the view ray, eased).
-		var bias: float = float(PART_BIAS.get(c.part, 0.0))
-		if c.side != 0:
-			bias *= clampf((root_pos - torso_pos).dot(z) / BIAS_BLEND, -1.0, 1.0)
-		origin_a += z * bias
+		var side_w: float = clampf((root_pos - torso_pos).dot(z) / BIAS_BLEND, -1.0, 1.0) if c.side != 0 else 0.0
+		var rel: float = (origin_a - torso_pos).dot(z)
+		origin_a += z * (layer_depth(int(LAYER_CODE.get(c.part, 0)), rel, side_w) - rel)
 		var lsc: float = 1.0
 		var wsc: float = 1.0
 		if c.limb: lsc = LIMB_OVERLAP   # joint seams: run past the joint into the next card

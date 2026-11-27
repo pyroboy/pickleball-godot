@@ -46,6 +46,13 @@ const int BLUR_TAPS = 8;
 const float DEPTH_STRETCH = 0.7;                  // share of the missing on-screen motion given back to motion in depth
 const float DEPTH_STRETCH_MAX = 2.5;              // at most this much longer
 const float SUN_BAND = 2.0;
+// Joint smoothing (user, 2026-11-27): limb drawings taper toward their far joint and their ends
+// are rounded. limb_rows[row] = (joint, next joint) as shares of the cell height, the width at
+// the next joint (0 = not a limb row), set by pixel_card_rig.gd from cards_meta.json. The width
+// narrows by sampling the art wider (edge columns drop out in steps, as hand-drawn pixel art
+// tapers); a texel that is an outer corner of the drawing (no art above or below it and none
+// beside it) is left out, which rounds each square stump where it meets the next part.
+uniform vec4 limb_rows[48];
 varying vec3 tick_motion;                         // this corner's move this tick, view space, metres
 
 void vertex() {
@@ -92,6 +99,21 @@ vec3 accent(vec3 rgb, vec2 uv) {
 
 void fragment() {
 	vec2 uv = UV;
+	vec2 cell_at = floor(uv / cell_uv);
+	int limb_row = int(cell_at.y);
+	vec4 limb = (limb_row >= 0 && limb_row < 48) ? limb_rows[limb_row] : vec4(0.0);
+	if (limb.z > 0.0) {
+		vec2 loc = uv / cell_uv - cell_at;
+		float t = clamp((loc.y - limb.x) / max(limb.y - limb.x, 1e-4), 0.0, 1.0);
+		loc.x = 0.5 + (loc.x - 0.5) / mix(1.0, limb.z, t);
+		if (loc.x < 0.0 || loc.x >= 1.0) discard;
+		uv = (cell_at + loc) * cell_uv;
+		vec2 tp = 1.0 / atlas_px;
+		vec2 tc = (floor(uv * atlas_px) + 0.5) * tp;
+		bool open_v = texture(atlas, tc - vec2(0.0, tp.y)).a < 0.5 || texture(atlas, tc + vec2(0.0, tp.y)).a < 0.5;
+		bool open_h = texture(atlas, tc - vec2(tp.x, 0.0)).a < 0.5 || texture(atlas, tc + vec2(tp.x, 0.0)).a < 0.5;
+		if (open_v && open_h) discard;
+	}
 	vec4 c = texture(atlas, uv);
 	// How far the art moved over this pixel during the exposure, in atlas texels.
 	float blur_len = 0.0;
