@@ -2859,3 +2859,10 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 3 (ball_in_net 2, body_hit 1) | rally 7.0s, between 8.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. 0 script errors (also the match-load compile check). pose_diff against the swarm base reference (scratchpad ref/bench_swarm_base.pose.jsonl, seed 1, 60 s, Easy): IDENTICAL within 1.00 mm, max 0.000 mm; points 3 / serves 4 / rally 7.0 s as the base. The only match-loaded change (progress_service.gd sends a board score after a rated, placed game ends; the bench writes nothing and the none backend is a no-op) cannot reach all-AI play. Budget: scoped tick 2.63 ms (budget 3, OK); worst tick mean 7.3 / p90 8.2 ms (over 6 ms, as on the base: not raised). Serial run under the team lock. Stop: one deterministic seed answers it.
+
+## 2026-11-27 09:17 · s5w1_load · bench
+- Objective: compile check after merging Stage 5 wave 1
+- Seeds: 1 × 20 s · wall 5 s
+- Data:
+  - Points 1 (body_hit 1) | rally 4.2s, between 10.0s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: Pass. 0 script errors loading the match after merging s5-foundation, s5-platform, s5-accessibility and s5-boards; points 1 / serves 2 / rally 4.2 s, the same as s4w3_load. Stop: one deterministic seed answers a compile check.
