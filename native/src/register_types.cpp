@@ -2,6 +2,7 @@
 #include "pickle_crowd.h"
 #include "pickle_native.h"
 #include "pickle_replay.h"
+#include "pickle_skirt.h"
 
 #include <gdextension_interface.h>
 #include <godot_cpp/core/class_db.hpp>
@@ -17,6 +18,7 @@ void initialize_pickle_native(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(PickleNative);
 	GDREGISTER_CLASS(PickleCards);
 	GDREGISTER_CLASS(PickleReplay);
+	GDREGISTER_CLASS(PickleSkirt);
 	GDREGISTER_CLASS(PickleCrowd);
 }
 
