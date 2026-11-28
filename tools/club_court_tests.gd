@@ -29,7 +29,8 @@ func _initialize() -> void:
 	var ShadowMask = load("res://scripts/graphics/shadow_mask.gd")
 	var settings = root.get_node("Settings")
 	_ok(Courts.IDS.size() == Courts.NAMES.size() and Courts.IDS[0] == "barangay" and Courts.IDS.has("club"), "catalogue: barangay first, club listed")
-	_ok(int(settings.DEFAULTS.get("gameplay.court", -1)) == 0, "gameplay.court defaults to the barangay")
+	_ok(int(settings.DEFAULTS.get("gameplay.court", -1)) == Courts.IDS.find("club"), "players start on the Club Court")
+	_ok(int(settings.PINNED_DEFAULTS.get("gameplay.court", -1)) == 0, "benches and pinned tool runs stay on the barangay")
 	_ok(settings.INT_CHOICES.get("gameplay.court", 0) == Courts.IDS.size(), "gameplay.court is clamped to the catalogue")
 
 	var game := FakeGame.new()

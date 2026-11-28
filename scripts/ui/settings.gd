@@ -46,7 +46,7 @@ const DEFAULTS: Dictionary = {
 	"audio.ambience": 0.55, 
 	"audio.footsteps": 0.75, 
 	"gameplay.difficulty": 0,
-	"gameplay.court": 0,   # venue (scripts/environment/courts.gd): 0 Barangay Court, 1 Club Court (indoor, no audience)
+	"gameplay.court": 1,   # venue (scripts/environment/courts.gd): 0 Barangay Court, 1 Club Court (indoor, no audience, the default)
 	"gameplay.point_transition": 0, # Physical pickup remains the default.
 	"gameplay.player_trait": 0,   # player_traits.gd PLAYER_OPTIONS: which shot variants your player favours
 	"gameplay.ai_style_partner": 0,
@@ -320,9 +320,9 @@ func get_value(key: String, fallback: Variant = null) -> Variant:
 	if _session_overrides.has(key): return _sanitize_focus_value(key, _session_overrides[key])
 	if section == "gameplay" and _pinned():
 		var pinned: Variant = RuntimePolicy.setting_override(key)
-		if INT_CHOICES.has(key): return _int_choice(key, pinned if pinned != null else DEFAULTS[key])
+		if INT_CHOICES.has(key): return _int_choice(key, pinned if pinned != null else PINNED_DEFAULTS.get(key, DEFAULTS[key]))
 		if pinned != null: return pinned
-		return DEFAULTS.get(key, fallback)
+		return PINNED_DEFAULTS.get(key, DEFAULTS.get(key, fallback))
 	if default_v == null and DEFAULTS.has(key):
 		default_v = DEFAULTS[key]
 	if default_v == null and section == "perf":
@@ -380,6 +380,11 @@ func reset_focus_visuals() -> void:
 ## never the saved file, and nothing is saved.
 static func _pinned() -> bool:
 	return RuntimePolicy.autoplay or RuntimePolicy.pin_settings
+
+## Defaults that differ in a bench or pinned tool run: benches keep playing the barangay court
+## (ball kids, crowd) so every baseline in docs/BENCH_LOG.md stays comparable; pin
+## `SETS=gameplay.court=1` to bench the Club Court.
+const PINNED_DEFAULTS: Dictionary = {"gameplay.court": 0}
 
 static func _int_choice(key: String, value: Variant) -> int:
 	return int(value) if typeof(value) == TYPE_INT and value >= 0 and value < int(INT_CHOICES[key]) else 0
