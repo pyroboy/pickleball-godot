@@ -27,6 +27,7 @@ const Locker = preload("res://scripts/progress/locker.gd")
 const BuildInfo = preload("res://scripts/build_info.gd")
 const RuntimePolicy = preload("res://scripts/runtime_policy.gd")
 const PixelIcons = preload("res://scripts/ui/pixel_icons.gd")
+const Courts = preload("res://scripts/environment/courts.gd")
 
 ## Every word the screen shows, in one place.
 const WORDS := {
@@ -119,8 +120,12 @@ func _ready() -> void:
 	_settings = _button("Settings", WORDS.settings, func() -> void: settings_pressed.emit())
 	_make_tile(_settings, "settings", false)
 	_court_icon = _icon_rect("CourtIcon", "court", UiTheme.MUTED)
-	_court = _label("Court", WORDS.court, UiTheme.MUTED)
+	_court = _label("Court", Courts.current_name(), UiTheme.MUTED)
 	_court.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	# Tap the court name for the next venue (until the Courts picker ships); the backdrop follows.
+	_court.mouse_filter = Control.MOUSE_FILTER_STOP
+	_court.gui_input.connect(_on_court_input)
+	Settings.settings_changed.connect(_on_setting_changed)
 	_version = _label("Version", version_text(), UiTheme.MUTED)
 	_version.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_locker = _button("Locker", WORDS.locker, func() -> void: locker_pressed.emit())
@@ -279,6 +284,16 @@ func _tile_style(pressed: bool, hover: bool = false) -> StyleBoxFlat:
 	st.content_margin_top = 14 + (4 if pressed else 0)
 	st.content_margin_bottom = 10
 	return st
+
+func _on_court_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:   # touches arrive as mouse
+		_court.accept_event()
+		Courts.cycle()   # settings_changed rebuilds the backdrop
+
+func _on_setting_changed(key: String, _value: Variant) -> void:
+	if key != Courts.SETTING: return
+	_court.text = Courts.current_name()
+	if court != null: court.rebuild_court()
 
 func _icon_rect(node_name: String, icon: String, colour: Color) -> TextureRect:
 	var r := TextureRect.new()

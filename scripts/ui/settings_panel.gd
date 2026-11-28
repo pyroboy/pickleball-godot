@@ -273,6 +273,7 @@ func _build_gameplay_tab() -> ScrollContainer:
 	_option_row(v, "AI Difficulty", "gameplay.difficulty", 
 		["Easy", "Medium", "Hard"])
 	_option_row(v, S2_WORDS.format_label, "gameplay.match_format", S2_WORDS.format_options)
+	_option_row(v, "Court", "gameplay.court", preload("res://scripts/environment/courts.gd").NAMES)
 	_option_row(v, S3_WORDS.assist_label, "gameplay.assist_level", S3_WORDS.assist_options)
 	var assist_note := Label.new()
 	assist_note.name = "S3AssistNote"

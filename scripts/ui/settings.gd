@@ -46,6 +46,7 @@ const DEFAULTS: Dictionary = {
 	"audio.ambience": 0.55, 
 	"audio.footsteps": 0.75, 
 	"gameplay.difficulty": 0,
+	"gameplay.court": 0,   # venue (scripts/environment/courts.gd): 0 Barangay Court, 1 Club Court (indoor, no audience)
 	"gameplay.point_transition": 0, # Physical pickup remains the default.
 	"gameplay.player_trait": 0,   # player_traits.gd PLAYER_OPTIONS: which shot variants your player favours
 	"gameplay.ai_style_partner": 0,
@@ -91,7 +92,7 @@ const DEFAULTS: Dictionary = {
 }
 
 ## Choice settings stored as an index: anything that is not an int in 0..count-1 reads as 0.
-const INT_CHOICES: Dictionary = {"gameplay.aim_speed": 3, "gameplay.match_format": 3, "gameplay.assist_level": 4, "video.team_colours": 2}
+const INT_CHOICES: Dictionary = {"gameplay.court": 2, "gameplay.aim_speed": 3, "gameplay.match_format": 3, "gameplay.assist_level": 4, "video.team_colours": 2}
 const MOBILE_DEFAULTS: = {"video.shadow_quality": 0, "video.particle_density": 1, "video.shake": 0.5, "video.fps_mode": 1}
 const FOCUS_VISUAL_KEYS: Array[String] = ["video.focus_dim", "video.focus_blur", "video.focus_preview", "video.focus_arc_style"]
 

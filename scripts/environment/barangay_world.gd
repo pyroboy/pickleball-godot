@@ -106,6 +106,8 @@ var _walkers: Array = []         # passers-by on the street lanes behind the far
 var _kids: Array = []            # ball kids: fetch balls the players should not walk to
 var _fetch_kid: Dictionary = {}  # the kid on the current fetch, if any
 var _cards                       # People.CardBatch: every person's pixel cards, one mesh
+var _cards_native                # PickleCrowd (C++ twin of People.solve + CardBatch.write), or null
+var _cards_native_used := false  # which path wrote the last blocks (a switch redraws everyone)
 const PROP_SLOTS := 3            # cube props per person (paddle, bottle, fan, phone, umbrella, bag, taho)
 const LANE_A := -14.6            # street lanes behind the crowd (local z)
 const LANE_B := -15.9            # only west of the tricycles (x < 5)
@@ -1208,6 +1210,7 @@ func _build_figures() -> void:
 	_dog.yaw = -1.2
 	# people: pixel cards (one mesh); props and animals: one MultiMesh of unit cubes
 	_cards = People.CardBatch.new(self, _people.size())
+	_cards_native = People.native_batch(_cards, _people.size())
 	_set_push(_cards.instance.material_override)
 	var count := _people.size() * PROP_SLOTS + _chickens.size() * Fig.CHICKEN_PARTS + Fig.DOG_PARTS + _chicks.size() * Fig.CHICK_PARTS + _cats.size() * CAT_PARTS
 	var cube := Kit.begin()
@@ -1668,6 +1671,13 @@ func _step() -> void:
 	var planes: Array[Plane] = []
 	if PerfToggles.crowd_offscreen_skip and cam != null: planes = cam.get_frustum()
 	var changed := false
+	# PerfToggles.native_math: the joints and cards of a person are solved in C++ (PickleCrowd);
+	# the script's solve + write stay the reference. Each path keeps its own vertex blocks, so a
+	# switch redraws everyone once.
+	var native = _cards_native if PerfToggles.native_math else null
+	if (native != null) != _cards_native_used:
+		_cards_native_used = native != null
+		for p in _people: p.erase("sig")
 	for i in _people.size():
 		var p: Dictionary = _people[i]
 		if int(p.get("end", -1)) >= 0 and int(p.end) != _live_end and p.has("sig"): continue   # the end behind the camera
@@ -1686,11 +1696,20 @@ func _step() -> void:
 		if not cam_moved and sig == p.get("sig", []): continue
 		p.sig = sig
 		changed = true
-		var j := People.solve(p, _cards.extents(int(p.profile)))
-		_cards.write(i, p, j, cam_local)
+		var j: Dictionary
+		if native != null:
+			var jn: PackedVector3Array = native.write(i, p, cam_local)
+			j = {"wr_r": jn[0], "el_r": jn[1], "wr_l": jn[2], "up": jn[3], "hip_l": jn[4], "fwd": jn[5], "sh_l": jn[6], "sh_r": jn[7]}
+		else:
+			j = People.solve(p, _cards.extents(int(p.profile)))
+			_cards.write(i, p, j, cam_local)
 		_pose_props(p, j)
 		if p.has("shadow"): _move_shadow(int(p.shadow), p.pos, not bool(p.visible))
-	if changed: _cards.commit()
+	if changed:
+		if native != null:
+			_cards.mesh.surface_update_vertex_region(0, 0, native.vertex_bytes())
+			_cards.mesh.surface_update_attribute_region(0, 0, native.uv_bytes())
+		else: _cards.commit()
 	for ch in _chickens: _step_chicken(ch)
 	_step_chicks()
 	if _live_end == 1:

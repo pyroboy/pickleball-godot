@@ -89,6 +89,14 @@ func rebuild_hero() -> void:
 	_rig = null
 	_build_hero()
 
+## The venue changed (scripts/environment/courts.gd): build the court world again.
+func rebuild_court() -> void:
+	if is_instance_valid(_court):
+		_world.remove_child(_court)
+		_court.queue_free()
+	_court = null
+	_build_court()
+
 ## The card rig drawing the hero (null until it attaches, one frame after the build).
 func rig() -> Node:
 	if is_instance_valid(_rig): return _rig

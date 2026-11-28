@@ -1,4 +1,5 @@
 #include "pickle_cards.h"
+#include "pickle_crowd.h"
 #include "pickle_native.h"
 #include "pickle_replay.h"
 
@@ -16,6 +17,7 @@ void initialize_pickle_native(ModuleInitializationLevel p_level) {
 	GDREGISTER_CLASS(PickleNative);
 	GDREGISTER_CLASS(PickleCards);
 	GDREGISTER_CLASS(PickleReplay);
+	GDREGISTER_CLASS(PickleCrowd);
 }
 
 void uninitialize_pickle_native(ModuleInitializationLevel p_level) {

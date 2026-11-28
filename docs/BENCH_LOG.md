@@ -2935,3 +2935,56 @@ Fill in each Verdict after reading the result.
   - FAIL  stretched contacts on at most 5% of AI hits: 9.1%
   - budget s1 (serial): Worst tick: mean 8.1 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.89 ms per tick (budget average 3 ms)  OK
 - Verdict: Reference taken, keep. swarm/v2-integration at 99a1ba9 (main, Stage 5 + V2 plan files), every switch at its default, serial under the V2 team lock: 0 script errors, points 3 (ball_in_net 2, body_hit 1) / serves 4 / rally 7.0 s / AI hits 22. pose_diff against the Stage 5 swarm base reference (pickleball-godot-swarm/logs/bench_swarm_base.pose.jsonl.gz) IDENTICAL within 1.00 mm (max 0.000 mm), so V2 starts from the same play as Stage 5. The stretched-contacts rule FAIL (2 of 22, 9.1%) is the base's own figure, not a regression. Budget: scoped tick 2.89 ms (budget 3, OK); worst tick mean 8.1 / p90 8.7 ms (over 6 ms, as on every Stage 5 run: s5_final2 8.1 / 8.7), load average 2.6. Pose file copied to pickleball-godot-v2-wt/ref/bench_v2_base_s1.pose.jsonl.gz; every later V2 bench is compared to it. Stop: one deterministic seed answers it.
+
+## 2026-11-28 20:18 · cpp_base · bench
+- Objective: perf baseline before C++ ports: which scopes cost most per rally second now; port the largest numeric ones
+- Seeds: 1 × 60 s · wall 13 s
+- Data:
+  - Points 4 (double_bounce 1, body_hit 1, out_of_bounds 1, ball_in_net 1) | rally 7.1s, between 8.3s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Reference taken, keep. Main with the other sessions' uncommitted work in (skirt, cards). Per frame in rallies (Mac): player.physics 0.98, card.skirt 0.66 (another session was porting it to C++ at the time), pp.align 0.48, leg.ik 0.30, card.rig 0.25, env.barangay 0.17 ms. Scoped tick 2.79 ms. The 163-170 ms worst tick is the first serve set-up / first rally tick, there before this work.
+
+## 2026-11-28 20:23 · cpp_crowd · bench
+- Objective: native crowd (PickleCrowd): play IDENTICAL to cpp_base and env.barangay cost down; keep if both
+- Seeds: 1 × 60 s · wall 11 s
+- Base: cpp_base: IDENTICAL within 1.00 mm
+- Stopped: 961 script errors
+- Data:
+  - Points 4 (double_bounce 1, body_hit 1, out_of_bounds 1, ball_in_net 1) | rally 7.1s, between 8.3s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Fail, fixed. Play IDENTICAL but 961 script errors: the props read more joints than the native write returned (hip_l, fwd, sh_l, sh_r). Native write now returns eight joints.
+
+## 2026-11-28 20:24 · cpp_crowd2 · bench
+- Objective: native crowd (PickleCrowd) after the prop-joint fix: 0 errors, play IDENTICAL to cpp_base, env.barangay down; keep if all
+- Seeds: 1 × 60 s · wall 11 s
+- Base: cpp_base: IDENTICAL within 1.00 mm
+- Data:
+  - Points 4 (double_bounce 1, body_hit 1, out_of_bounds 1, ball_in_net 1) | rally 7.1s, between 8.3s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. 0 errors, IDENTICAL to cpp_base; env.barangay 0.169 -> 0.081 ms/frame (-52%). Twin test tools/crowd_native_test.gd: 6000 people, worst corner 0.058 mm, UVs and view cells exact, 25.5 -> 1.4 us per person.
+
+## 2026-11-28 20:26 · cam_probe · bench
+- Objective: camera envelope for the indoor court walls (frame log cam positions), no decision on play
+- Seeds: 1 × 60 s · wall 15 s
+- Data:
+  - Points 4 (double_bounce 1, body_hit 1, out_of_bounds 1, ball_in_net 1) | rally 7.1s, between 8.3s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Data only. Frame-log camera envelope in a doubles match: x within 0.23 m, y 7.1-10.2 m, z 11.4-15.8 m from the court centre. Sizes the club hall: roof at 12 m, end walls at 18 m.
+
+## 2026-11-28 20:31 · club_load · bench
+- Objective: club court loads in a match: 0 script errors; scope env/bake costs
+- Seeds: 1 × 30 s · wall 7 s
+- Data:
+  - Points 2 (double_bounce 1, body_hit 1) | rally 9.7s, between 6.2s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: Pass. SETS=gameplay.court=1 loads the club hall in a match with 0 script errors; 30 s, 2 points, serves fine.
+
+## 2026-11-28 20:36 · cpp_final · bench
+- Objective: all changes in (native crowd, club court option, indoor audio switch): default barangay play IDENTICAL to cpp_base, 0 errors; keep if so
+- Seeds: 1 × 60 s · wall 11 s
+- Base: cpp_base: IDENTICAL within 1.00 mm
+- Data:
+  - Points 4 (double_bounce 1, body_hit 1, out_of_bounds 1, ball_in_net 1) | rally 7.1s, between 8.3s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. Native crowd + club court option + indoor audio switch, default court: IDENTICAL to cpp_base (max 0 mm), 0 errors, scoped tick 2.77 ms (base 2.79). env.barangay 0.074 ms/frame.
+
+## 2026-11-28 20:36 · club_final · bench
+- Objective: club court 60 s: 0 errors, serves and rallies run without ball kids; tick cost vs barangay
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 4 (double_bounce 1, body_hit 1, out_of_bounds 1, ball_in_net 1) | rally 7.1s, between 7.9s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: Pass, keep. Club court 60 s: 0 errors, 4 serves none faulted, same points as the barangay (no ball kids: between points 7.9 s vs 8.3 s, players fetch balls themselves). Scoped tick 2.58 ms vs 2.77 on the barangay; no env script cost per frame.

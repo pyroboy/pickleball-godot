@@ -64,6 +64,8 @@ var _crowd_db: = -80.0
 var applause: AudioStreamPlayer
 var impact: AudioStreamPlayer
 var applause_played: = 0
+## The venue is the indoor club hall (no audience, no park sounds); set at setup.
+var _indoor := false
 var zips_played: = 0
 var _claps_small: AudioStreamWAV
 var _claps_big: AudioStreamWAV
@@ -146,6 +148,7 @@ func _ready() -> void :
 func setup(game: Node) -> void :
 	if _game == game: return
 	_game = game
+	_indoor = preload("res://scripts/environment/courts.gd").current_id() == "club"
 	_track_players([game.player_left, game.player_right])
 	_hook_match.call_deferred()   # partners and match helpers exist once the game finished _ready
 	var ball = game.get("ball")
@@ -249,7 +252,7 @@ func _on_body_hit(_player_num: int) -> void :
 ## The courtside crowd claps for long rallies and for the end of the match;
 ## a little quieter when the point went against the player.
 func _play_applause(rally_shots: int, player_won: bool, match_finished: bool) -> void :
-	if not _ambience_enabled: return
+	if not _ambience_enabled or _indoor: return   # the club hall has no audience
 	if match_finished:
 		applause.stream = _claps_match
 		applause.volume_db = -9.0 if player_won else -15.0
@@ -267,6 +270,7 @@ func _play_applause(rally_shots: int, player_won: bool, match_finished: bool) ->
 
 func _update_park(delta: float) -> void :
 	if _backgrounded or not _ambience_enabled or not _ambience_started: return
+	if _indoor: return   # indoors: no birds, no crowd swell (scripts/environment/courts.gd)
 	_bird_wait -= delta
 	if _bird_wait <= 0.0:
 		_bird_wait = _park_rng.randf_range(3.5, 9.0)

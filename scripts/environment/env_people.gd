@@ -129,6 +129,23 @@ const POSTURES := {
 }
 
 
+## The tables the native crowd (native/src/pickle_crowd.cpp, PickleCrowd) reads at setup, so its
+## numbers stay these constants.
+const SIT_LEGS := ["sit", "wide", "tucked", "cross_over", "ankle_on_knee", "knee_up", "stretch_out"]
+static func native_tables() -> Dictionary:
+	return {"arms": ARMS, "legs": LEGS, "postures": POSTURES, "part_bias": PART_BIAS, "sit_legs": SIT_LEGS,
+		"numbers": {"cards_per_person": CARDS_PER_PERSON, "hysteresis_deg": HYSTERESIS_DEG, "bias_blend": BIAS_BLEND,
+			"limb_overlap": LIMB_OVERLAP, "upper_arm": UPPER_ARM, "forearm": FOREARM, "thigh": THIGH, "shin": SHIN}}
+
+
+## The native twin of `solve` + `CardBatch.write` for one crowd (null without the library).
+static func native_batch(batch: CardBatch, people_count: int):
+	if not ClassDB.class_exists(&"PickleCrowd"): return null
+	var n = ClassDB.instantiate(&"PickleCrowd")
+	n.setup(batch.meta, native_tables(), people_count)
+	return n
+
+
 static func new_person(pos: Vector3, yaw: float, seated: bool, profile: int, scale_f := 1.0) -> Dictionary:
 	return {"pos": pos, "yaw": yaw, "seated": seated, "seat_h": 0.44, "profile": profile, "s": scale_f,
 		"lean": 0.0, "head_yaw": 0.0, "head_pitch": 0.0, "bounce": 0.0, "sway": 0.0, "walk": -1.0,
@@ -159,7 +176,7 @@ static func solve(p: Dictionary, ext: Dictionary) -> Dictionary:
 	var j := {}
 	j.fwd = fwd
 	var posture: Array = POSTURES.get(p.posture, POSTURES.normal if seated else POSTURES.stand)
-	if seated != (str(posture[0]) in ["sit", "wide", "tucked", "cross_over", "ankle_on_knee", "knee_up", "stretch_out"]):
+	if seated != (str(posture[0]) in SIT_LEGS):
 		posture = POSTURES.normal if seated else POSTURES.stand
 	var hip_push: float = posture[2]
 	for side: float in [-1.0, 1.0]:

@@ -56,7 +56,7 @@ in the game, tested and committed before the next one starts. No swarms or multi
     tick against the plan's budgets; say so when a change raises them.
   - **Switches:** each optimisation that can change results has a switch in `scripts/debug/perf_toggles.gd`;
     `TOGGLES=name=0,other=0` turns some off for one bench run (A/B on the same tree).
-  - **Native code:** `native/` is a C++ GDExtension (classes `PickleNative`; `PickleCards`: the card build, twin = the loop in `pixel_card_rig.gd` `_draw_cards`; `PickleReplay`: the rally recorder, twin = the script paths in `scripts/fx/photo_history.gd`) for pure-maths hot loops; rebuild with
+  - **Native code:** `native/` is a C++ GDExtension (classes `PickleNative`; `PickleCards`: the card build, twin = the loop in `pixel_card_rig.gd` `_draw_cards`; `PickleReplay`: the rally recorder, twin = the script paths in `scripts/fx/photo_history.gd`; `PickleCrowd`: the barangay crowd's cards, twin = `People.solve` + `CardBatch.write` in `scripts/environment/env_people.gd`, test `tools/crowd_native_test.gd`) for pure-maths hot loops; rebuild with
     `tools/build_native.sh` after editing `native/src`. Every native function keeps its GDScript twin
     (`scripts/native_math.gd`, switch `native_math`): change both, and bench with the switch on and off.
   - The all-AI bench cannot see the human seat (your player's planning, touch input): use the

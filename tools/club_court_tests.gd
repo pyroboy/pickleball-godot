@@ -1,0 +1,101 @@
+extends SceneTree
+## Club Court checks (scripts/environment/club_court_world.gd, scripts/environment/courts.gd):
+## the venue catalogue and setting, the hall built on a bare court (meshes, labels, no collision),
+## the walls and roof outside the match camera's reach, the baked static shadows (the net's shadow
+## is in the mask), the scoreboard following the score, and the change of ends turning the sun.
+## Run: godot --headless --path . -s tools/club_court_tests.gd
+
+var _checks := 0
+var _failed := 0
+
+func _ok(cond: bool, what: String) -> void:
+	_checks += 1
+	if not cond:
+		_failed += 1
+		print("FAIL  ", what)
+
+
+class FakeGame extends Node3D:
+	var score_left := 0
+	var score_right := 0
+	var flipped := false
+	func view_flipped() -> bool: return flipped
+
+
+func _initialize() -> void:
+	var Courts = load("res://scripts/environment/courts.gd")
+	var Club = load("res://scripts/environment/club_court_world.gd")
+	var Sun = load("res://scripts/graphics/sun_light.gd")
+	var ShadowMask = load("res://scripts/graphics/shadow_mask.gd")
+	var settings = root.get_node("Settings")
+	_ok(Courts.IDS.size() == Courts.NAMES.size() and Courts.IDS[0] == "barangay" and Courts.IDS.has("club"), "catalogue: barangay first, club listed")
+	_ok(int(settings.DEFAULTS.get("gameplay.court", -1)) == 0, "gameplay.court defaults to the barangay")
+	_ok(settings.INT_CHOICES.get("gameplay.court", 0) == Courts.IDS.size(), "gameplay.court is clamped to the catalogue")
+
+	var game := FakeGame.new()
+	root.add_child(game)
+	var surface := MeshInstance3D.new()
+	surface.name = "CourtSurface"
+	surface.mesh = PlaneMesh.new()
+	game.add_child(surface)
+	var holder := Node3D.new()
+	game.add_child(holder)
+	var version_before: int = ShadowMask.version
+	var world = Club.new()
+	world.setup(game, holder)
+	await process_frame
+	await process_frame
+	_ok(world.get_parent() == holder and world.name == "ClubCourtWorld", "world added under the arena node")
+	var meshes := 0
+	var labels := 0
+	var bodies := 0
+	for n in world.find_children("*", "", true, false):
+		if n is MeshInstance3D: meshes += 1
+		if n is Label3D: labels += 1
+		if n is CollisionObject3D: bodies += 1
+	_ok(meshes == 4, "four meshes: floor, hall, lights, shadow layer (got %d)" % meshes)
+	_ok(labels == 8, "eight labels: title, two scores and the banner at each end (got %d)" % labels)
+	_ok(bodies == 0, "nothing has collision")
+	_ok(surface.material_override == world._floor, "the court surface wears the hall floor (one seamless floor)")
+	# walls and roof outside the match camera (bench frame log: y 7.1-10.2, |z| 11.4-15.8, |x| < 0.3)
+	_ok(world.HEIGHT > 10.2 + 1.0, "roof above the highest camera")
+	_ok(world.HALF.y > 15.8 + 1.0, "end walls behind the farthest camera")
+	_ok(world.HALF.x > world.RUNOFF_HALF.x + 3.0, "room beside the run-off for the benches")
+	var hall: MeshInstance3D = world.get_node("ClubHall")
+	var aabb: AABB = hall.mesh.get_aabb()
+	_ok(aabb.position.y > -0.01 and aabb.end.y < world.HEIGHT + 0.3, "hall geometry between floor and roof")
+	_ok(absf(aabb.position.z) < world.HALF.y + 0.3 and absf(aabb.position.x) < world.HALF.x + 0.3, "hall geometry inside the walls")
+	# static shadows: published, and the net's shadow is in the mask
+	_ok(ShadowMask.version > version_before and ShadowMask.texture == world._mask_tex, "shadow mask published")
+	var img: Image = world._mask_img
+	var net_px := 0
+	var dark_px := 0
+	for y in range(0, img.get_height(), 2):
+		for x in range(0, img.get_width(), 2):
+			var v := img.get_pixel(x, y).r
+			if v > 0.01: dark_px += 1
+			var wz: float = world.MASK_RECT.position.y + (y + 0.5) * world.MASK_TEXEL
+			var wx: float = world.MASK_RECT.position.x + (x + 0.5) * world.MASK_TEXEL
+			if v > 0.01 and absf(wx) < 3.0 and absf(wz) < 1.5: net_px += 1
+	_ok(net_px > 200, "the net's shadow is baked beside the net (%d texels)" % net_px)
+	_ok(dark_px < img.get_width() * img.get_height() / 4 / 10, "static shadows cover under a tenth of the floor (%d)" % dark_px)
+	# the scoreboards follow the score
+	game.score_left = 3
+	game.score_right = 5
+	await process_frame
+	var boards: Array = world._score_labels
+	_ok(boards.size() == 2 and str(boards[0][0].text) == "3" and str(boards[0][1].text) == "5", "scoreboard shows 3 - 5")
+	# change of ends: the sun turns with the camera, the boards swap sides, the mask is baked again
+	var v_before: int = ShadowMask.version
+	game.flipped = true
+	await process_frame
+	_ok(Sun.flipped, "the sun follows the change of ends")
+	_ok(ShadowMask.version > v_before, "the mask is baked again for the turned sun")
+	_ok(str(boards[0][0].text) == "5" and str(boards[0][1].text) == "3", "after the change of ends the board shows 5 - 3")
+	game.flipped = false
+	await process_frame
+	_ok(not Sun.flipped, "the sun turns back")
+	print("CLUB COURT  %d checks, %d failed" % [_checks, _failed])
+	game.queue_free()
+	await process_frame
+	quit(1 if _failed > 0 else 0)
