@@ -975,9 +975,30 @@ func _side_stride_amount(velocity: Vector3) -> float:
 	var lateral: float = velocity.dot(fh)
 	if absf(lateral) < SIDE_STRIDE_START_SPEED or absf(lateral) < velocity.length() * SIDE_STRIDE_SHARE: return 0.0
 	var spot: Vector3 = _move_spot() if PerfToggles.side_stretch_distance else Vector3.INF
+	var gate: float = _side_fast_gate(lateral, fh, spot) if PerfToggles.side_strides_fast_only else 1.0
+	if gate <= 0.0: return 0.0
 	# No known spot: the speed rule, or a hard sideways speed-up (a push-off from a stop is slow at first).
-	if not spot.is_finite(): return maxf(smoothstep(SIDE_STRETCH_START, SIDE_STRETCH_FULL, absf(lateral)), smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, _side_accel.dot(fh) * signf(lateral)))
-	return smoothstep(SIDE_STRETCH_NEAR, SIDE_STRETCH_FAR, (spot - _player.global_position).dot(fh) * signf(lateral))
+	if not spot.is_finite(): return gate * maxf(smoothstep(SIDE_STRETCH_START, SIDE_STRETCH_FULL, absf(lateral)), smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, _side_accel.dot(fh) * signf(lateral)))
+	return gate * smoothstep(SIDE_STRETCH_NEAR, SIDE_STRETCH_FAR, (spot - _player.global_position).dot(fh) * signf(lateral))
+
+## Side strides (long lead stride, trail pushed / dragged) only for fast moves and wide reaches
+## (user, 2026-11-29: "the trailing foot push / glide should only happen at max speed; slow moves
+## walk normally"). 0..1: fast sideways speed; a hard push-off into a long move (a known spot at
+## least SIDE_BURST_MIN_LEFT away); or the last reach for a ball. Slower moves keep the normal
+## steps. Once striding it holds down to SIDE_FAST_KEEP, so a move does not flick between the two.
+const SIDE_FAST_SPEED := Vector2(1.3, 1.9)   # m/s sideways: side strides fade in over this...
+const SIDE_FAST_KEEP := Vector2(0.8, 1.3)    # ...and, once striding, out over this
+const SIDE_BURST_MIN_LEFT := 1.0             # m still to go for a push-off to count as a fast move
+func _side_fast_gate(lateral: float, fh: Vector3, spot: Vector3) -> float:
+	var speeds: Vector2 = SIDE_FAST_KEEP if side_stride_recent > 0.5 else SIDE_FAST_SPEED
+	var gate: float = smoothstep(speeds.x, speeds.y, absf(lateral))
+	# A push-off counts only with a known spot far enough away: the joystick speeds up at 18-24 m/s2
+	# even to a slow 1 m/s walk, so for your own moves the speed alone decides.
+	var left: float = (spot - _player.global_position).dot(fh) * signf(lateral) if spot.is_finite() else -INF
+	if left >= SIDE_BURST_MIN_LEFT:
+		gate = maxf(gate, smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, _side_accel.dot(fh) * signf(lateral)) * smoothstep(0.5, 0.9, absf(lateral)))
+	if spot.is_finite() and left > SIDE_REACH_LEFT and _side_last_reach(): gate = 1.0
+	return gate
 
 ## The next side stride: [side, target, duration, lift], or [] (none now: keep the feet planted).
 func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:

@@ -3512,3 +3512,32 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 17.3 / p90 12.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 19.9 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
 - Verdict: keep. Rules PASS (the wide1 late pose switch is gone): stretched contacts 2.9%, snap-back 3.6%, wobble 11%, no kitchen faults; tick 2.9 ms (parallel). Motion bench (new fast backward / diagonal-back segments, with returns so the court fence never stops the course): 4-5.8 m/s straight back had both feet riding with the body (each landing past RALLY_LEASH from the uncapped backpedal lead, lifted at once): now a foot planted 57-63% of frames, early lift-offs 0%; diagonals back left the side strides: planted-foot drawn slide p90 6.2-6.4 -> 0.9-1.9 m/s (the rest is the drawn gravity step at a move's start).
+
+## 2026-11-29 20:43 · fastonly1_off · bench_seeds
+- Objective: same tree, side_strides_fast_only off: A/B base for fastonly1
+- Seeds: 1 2 3 × 120 s (why: A/B base for the 3-seed fastonly1) · wall 31 s
+- Data:
+  - == fastonly1_off: 3 seeds
+  - points 9 (ball_in_net 7, double_bounce 2) | AI hits 242
+  - contact snap-back 9 of 253 hits (4%) | head-to-ball over 15 cm 11 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 26 of 241 | paddle flutter episodes 156 | pose changed in last 0.3 s 0 of 254 (+22 reflex blocks on balls inside the reaction delay)
+  - serves 12, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 7 of 242 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 11.2 / p90 12.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.01 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 11.4 / p90 12.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.91 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 22.4 / p90 13.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.99 ms per tick (budget average 3 ms)  OVER
+- Verdict: A/B base for fastonly1 (same totals as glide1).
+
+## 2026-11-29 20:43 · fastonly1 · bench_seeds
+- Objective: side strides only on fast moves / wide reaches (side_strides_fast_only): rules PASS, how many side strides remain in AI rallies, vs the same tree with it off
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like glide1 for the per-hit rules) · wall 31 s
+- Needed data: leg.side_stride 57
+- Data:
+  - == fastonly1: 3 seeds
+  - points 10 (ball_in_net 4, double_bounce 3, body_hit 2, out_of_bounds 1) | AI hits 231
+  - contact snap-back 5 of 244 hits (2%) | head-to-ball over 15 cm 4 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 26 of 231 | paddle flutter episodes 161 | pose changed in last 0.3 s 0 of 244 (+17 reflex blocks on balls inside the reaction delay)
+  - serves 13, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 9 of 231 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 11.4 / p90 14.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.97 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 11.1 / p90 12.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.94 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 11.1 / p90 12.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.86 ms per tick (budget average 3 ms)  OVER
+- Verdict: keep (user: trail push / glide only on fast moves and wide reaches). Rules PASS: stretched contacts 3.9% (off 2.9%), snap-back 2.0% (off 3.6%), wobble 11%, no kitchen faults; tick same as off. AI side strides 6.0-8.6/s (off 12.9-19.8/s), mostly push-offs into moves of 1 m or more. Motion bench: side moves at 0.8 and 1.2 m/s step normally (side strides 0-2% of frames, feet at most 0.65 / 0.90 m apart); 2 m/s and faster keep the strides and the drag.

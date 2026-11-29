@@ -28,6 +28,8 @@ const COURSE := [
 ]
 ## Quick side-to-side zigzag at the joystick's own acceleration (player.gd MANUAL_ACCEL 18,
 ## MANUAL_REVERSE_ACCEL 24): checks the feet do not split on fast reversals.
+## Slow side moves: normal steps, no side strides or trail drag (user, 2026-11-29).
+const SLOW_SIDE := [["side_slow_r", 1.4, 0.8, 0.0], ["side_slow_l", 1.4, -0.8, 0.0], ["side_mid_r", 1.2, 1.2, 0.0], ["side_mid_l", 1.2, -1.2, 0.0], ["side_slow_stop", 0.8, 0.0, 0.0]]
 const ZIGZAG := [["zig", 0.40, 2.6, 6], ["zig_fast", 0.26, 2.4, 8], ["zig_full", 0.40, 5.8, 6]]   # name, s per leg, m/s, legs
 const ZIG_ACCEL := 24.0
 ## Fast backward and diagonal-backward moves at the joystick's acceleration (user, 2026-11-29: "looks
@@ -89,6 +91,7 @@ func _initialize() -> void:
 		for i in int(z[3]):
 			_course.append(["%s_%s" % [z[0], "r" if i % 2 == 0 else "l"], z[1], z[2] * (1.0 if i % 2 == 0 else -1.0), 0.0, ZIG_ACCEL])
 		_course.append(["%s_stop" % z[0], 0.8, 0.0, 0.0])
+	for b in SLOW_SIDE: _course.append([b[0], b[1], b[2], b[3], ZIG_ACCEL])
 	for b in BACK_FAST: _course.append([b[0], b[1], b[2], b[3], ZIG_ACCEL])
 	var R = load("res://scripts/graphics/card_reactions.gd")
 	for name in R.REACTIONS:
