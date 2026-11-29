@@ -953,6 +953,16 @@ const SIDE_STRIDE_BODY_SPEED := 1.2  # m/s the body is expected to travel during
 ## in along the floor (no lift) to shoulder width, instead of a quick hop step.
 const SIDE_DRAG_DELAY := 0.12      # s the trail foot waits behind after the lead lands
 const SIDE_CLOSE_LIFT := 0.0       # m: the close is a drag along the floor
+## No limp (user, 2026-11-29: "right now it just looks like limping"): every stride was step + drag,
+## the trail leg straight and its foot sliding along the floor (a clinical step-to gait). Now the
+## lunge, the straight trail leg, the drag delay and the planted-foot slide belong to push-offs and
+## last reaches only (side_lunge); cruising strides close with a light lifted step at once, both
+## knees bent alike.
+const SIDE_CLOSE_MIN := 0.30          # m: a centred close lands at least this far from the lead foot
+const SIDE_CLOSE_LIFT_LIGHT := 0.03   # m: a cruising close is a quick lifted step
+## 0..1: how much the last lead stride was a lunge (a hard push-off or the last reach for a ball);
+## the card layer draws the straight trail leg only for it (card_motion_layer.gd _shuffle_low).
+var side_lunge := 1.0
 const SIDE_DRAG_CLOSE_SPEED := 2.0 # m/s the dragged foot slides in (at least SIDE_DRAG_CLOSE_RATIO x the body)
 const SIDE_DRAG_CLOSE_RATIO := 1.8
 var _side_clock := 0.0             # s of side striding (for the drag delay)
@@ -1041,13 +1051,21 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	if close_now:
 		_side_last = "close"
 		var close: Vector3 = feet[lead] - dir * SIDE_CLOSE_WIDTH
+		if PerfToggles.side_no_limp:
+			# Centred: the trail lands half the close width behind where the body will be (not behind
+			# the lead foot the body has already passed), never nearer the lead than SIDE_CLOSE_MIN.
+			var close_eta: float = _side_step_time(velocity, widest)
+			var body_then: float = maxf(velocity.dot(dir), 0.0) * close_eta
+			var behind_lead: float = (feet[lead] - base).dot(dir) - (body_then - SIDE_CLOSE_WIDTH * 0.5)
+			close = feet[lead] - dir * clampf(behind_lead, SIDE_CLOSE_MIN, SIDE_CLOSE_WIDTH)
 		var target: Vector3 = close + (offsets[trail] - dir * offsets[trail].dot(dir))   # the stance's own forward / back place
 		target.y = ANKLE_HEIGHT
 		var length: float = Vector2(target.x - feet[trail].x, target.z - feet[trail].z).length()
 		var close_speed: float = maxf(SIDE_DRAG_CLOSE_SPEED, velocity.length() * SIDE_DRAG_CLOSE_RATIO)
 		PerfMonitor.record("leg.side_close", int(length * 1000.0))   # count + drag length (mm)
 		var close_time: float = _side_step_time(velocity, widest) if PerfToggles.side_even_rhythm else clampf(length / close_speed, 0.12, 0.26)
-		return [trail, _separate_target(target, trail), close_time, SIDE_CLOSE_LIFT, Vector3.ZERO]
+		var close_lift: float = lerpf(SIDE_CLOSE_LIFT_LIGHT, SIDE_CLOSE_LIFT, side_lunge) if PerfToggles.side_no_limp else SIDE_CLOSE_LIFT
+		return [trail, _separate_target(target, trail), close_time, close_lift, Vector3.ZERO]
 	if lead_out > stance_out + SIDE_STRIDE_CATCH: return []
 	var accel: float = _side_accel.dot(dir)
 	var burst: float = smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, accel)
@@ -1068,16 +1086,27 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 		if spot.is_finite(): travel = clampf(travel, 0.0, maxf((spot - base).dot(dir), 0.0))
 		var ahead: Vector3 = base + dir * travel + (velocity - dir * velocity.dot(dir)) * time_taken
 		reach = reach_cap
+		if PerfToggles.side_no_limp and absf(velocity.dot(dir)) > 0.3:
+			# Centred: while one foot steps the other drifts back by the body's travel, so the spread
+			# swings from the close width to close width + 2 x travel. The lead lands half of that out
+			# (plus a little on a push-off), the trail as far behind: the body between its feet. It had
+			# landed 0.46 m out at 2 m/s with the trail 0.78 m behind, dragged and straight: a limp.
+			var travel_step: float = maxf(velocity.dot(dir), 0.0) * time_taken
+			reach = (SIDE_CLOSE_WIDTH + 2.0 * travel_step) * 0.5 + SIDE_BURST_EXTRA * burst * amount
 		if spot.is_finite(): reach = minf(reach, (spot - ahead).dot(dir) + stance_out)
-		reach = clampf(reach, stance_out, maxf(stance_out, out_max))
+		reach = clampf(reach, stance_out, maxf(stance_out, out_max if not PerfToggles.side_no_limp else SIDE_STRIDE_OUT_BURST))
 		target = ahead + dir * reach + (offsets[lead] - dir * stance_out)
-		target -= dir * maxf((target - feet[trail]).dot(dir) - widest, 0.0)
+		target -= dir * maxf((target - feet[trail]).dot(dir) - widest, 0.0)   # the trail stays planted while the lead is in the air
 		target.y = ANKLE_HEIGHT
 		length = Vector2(target.x - feet[lead].x, target.z - feet[lead].z).length()
 		time_taken = _side_step_time(velocity, widest) if PerfToggles.side_even_rhythm else clampf(length / foot_speed, 0.10, 0.22)
 	if length < SIDE_STRIDE_MIN_LENGTH: return []
 	PerfMonitor.record("leg.side_lead_burst" if burst > 0.5 else "leg.side_lead", int(length * 1000.0))   # count + stride length (mm)
-	_side_close_after = _side_clock + time_taken + SIDE_DRAG_DELAY
+	side_lunge = 1.0
+	if PerfToggles.side_no_limp:
+		var reach_now: bool = spot.is_finite() and (spot - base).dot(dir) > SIDE_REACH_LEFT and _side_last_reach()
+		side_lunge = 1.0 if reach_now else burst
+	_side_close_after = _side_clock + time_taken + SIDE_DRAG_DELAY * side_lunge
 	_side_last = "lead"
 	side_burst = burst
 	return [lead, _separate_target(target, lead), time_taken, SIDE_STRIDE_LIFT, dir]
@@ -1130,6 +1159,12 @@ func _side_cut_stride(base: Vector3, velocity: Vector3) -> void:
 	else:
 		left_step_origin = _live_step_origin; left_step_target = target
 
+func _side_set_trail(trail: int, foot: Vector3) -> void:
+	if trail == 0:
+		right_foot_smooth = foot; right_foot_lock_pos = foot
+	else:
+		left_foot_smooth = foot; left_foot_lock_pos = foot
+
 ## The planted trail foot slides (drags) along the floor rather than being left past the leg's push.
 func _side_drag(base: Vector3, velocity: Vector3, dt: float) -> void:
 	var fh := Vector3(-_heading_forward.z, 0.0, _heading_forward.x)
@@ -1140,6 +1175,11 @@ func _side_drag(base: Vector3, velocity: Vector3, dt: float) -> void:
 	if trail == _active_side or not (right_foot_locked if trail == 0 else left_foot_locked): return
 	var foot: Vector3 = right_foot_smooth if trail == 0 else left_foot_smooth
 	var behind: float = (base - foot).dot(dir)
+	if PerfToggles.side_no_limp and side_lunge < 0.5:
+		# A cruising stride: the planted trail foot does not slide (the close comes first); only
+		# past the drawn legs' reach does it keep up, as a safety.
+		if behind > SIDE_DRAG_HARD: _side_set_trail(trail, foot + dir * (behind - SIDE_DRAG_HARD))
+		return
 	if behind <= SIDE_DRAG_MAX: return
 	var slide: float = minf(behind - SIDE_DRAG_MAX, SIDE_DRAG_SPEED * dt)
 	if PerfToggles.side_even_rhythm:

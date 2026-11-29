@@ -921,6 +921,8 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 			var ankle_l: Vector3 = legs[lead][3] + legs[lead][4]
 			var ankle_t: Vector3 = legs[trail][3] + legs[trail][4]
 			var weight: float = smoothstep(LUNGE_SPREAD.x, LUNGE_SPREAD.y, (ankle_l - ankle_t).dot(dir)) * smoothstep(0.0, 1.0, stride)
+			# Only push-offs and last reaches are drawn as a lunge (cruising strides read as a limp).
+			if PerfToggles.side_no_limp: weight *= clampf(float(feet.get("side_lunge")), 0.0, 1.0)
 			if weight > 0.0:
 				var length_l: float = _plain(legs[lead][0].thigh_pivot).distance_to(_plain(legs[lead][0].shin_pivot)) + _plain(legs[lead][0].shin_pivot).distance_to(_plain(legs[lead][0].foot_pivot))
 				var length_t: float = _plain(legs[trail][0].thigh_pivot).distance_to(_plain(legs[trail][0].shin_pivot)) + _plain(legs[trail][0].shin_pivot).distance_to(_plain(legs[trail][0].foot_pivot))

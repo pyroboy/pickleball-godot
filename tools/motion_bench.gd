@@ -254,7 +254,7 @@ func _sample(_delta: float) -> void:
 	row["feet"] = feet
 	var lik = _p.leg_ik
 	if lik != null:   # which stepping system moves the feet (side strides, stance strides, run cycle)
-		row["leg"] = {"side": snappedf(float(lik.side_stride_recent), 0.01), "run": bool(lik._run_active), "stroke": lik._stroke_def != null, "fast": bool(lik._side_fast), "phase": str(lik.locomotion_phase), "gait": str(lik.locomotion_gait), "spot": (_v(lik._move_spot() - _p.global_position) if lik._move_spot().is_finite() else null), "amount": snappedf(lik._side_stride_amount(_vel), 0.01), "early_lift": [lik._run_early_liftoff[0], lik._run_early_liftoff[1]]}
+		row["leg"] = {"side": snappedf(float(lik.side_stride_recent), 0.01), "run": bool(lik._run_active), "stroke": lik._stroke_def != null, "fast": bool(lik._side_fast), "phase": str(lik.locomotion_phase), "gait": str(lik.locomotion_gait), "spot": (_v(lik._move_spot() - _p.global_position) if lik._move_spot().is_finite() else null), "amount": snappedf(lik._side_stride_amount(_vel), 0.01), "early_lift": [lik._run_early_liftoff[0], lik._run_early_liftoff[1]], "lunge": snappedf(lik.side_lunge, 0.01), "burst": snappedf(lik.side_burst, 0.01), "ik": [_v(lik.right_foot_smooth), _v(lik.left_foot_smooth)]}
 	# Orientation and balance, drawn (the cards): each foot's toe direction against the body's
 	# facing (deg, + = turned out, away from the body's middle), each knee against its toes (deg
 	# between the knee's push-out direction and the foot's, on the floor), and where the drawn hips

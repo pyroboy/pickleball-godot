@@ -3541,3 +3541,49 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 11.1 / p90 12.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.94 ms per tick (budget average 3 ms)  OVER
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 11.1 / p90 12.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.86 ms per tick (budget average 3 ms)  OVER
 - Verdict: keep (user: trail push / glide only on fast moves and wide reaches). Rules PASS: stretched contacts 3.9% (off 2.9%), snap-back 2.0% (off 3.6%), wobble 11%, no kitchen faults; tick same as off. AI side strides 6.0-8.6/s (off 12.9-19.8/s), mostly push-offs into moves of 1 m or more. Motion bench: side moves at 0.8 and 1.2 m/s step normally (side strides 0-2% of frames, feet at most 0.65 / 0.90 m apart); 2 m/s and faster keep the strides and the drag.
+
+## 2026-11-29 20:59 · nolimp1 · bench_seeds
+- Objective: side_no_limp (centred lead / close, light lifted close, lunge + drag only on push-offs / last reaches): rules PASS vs the same tree with it off
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like fastonly1 for the per-hit rules) · wall 31 s
+- Needed data: leg.side_stride 57
+- Data:
+  - == nolimp1: 3 seeds
+  - points 12 (ball_in_net 5, double_bounce 4, out_of_bounds 2, body_hit 1) | AI hits 222
+  - contact snap-back 6 of 235 hits (3%) | head-to-ball over 15 cm 5 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 23 of 222 | paddle flutter episodes 170 | pose changed in last 0.3 s 1 of 235 (+14 reflex blocks on balls inside the reaction delay)
+  - serves 13, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 10 of 222 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 25.3 / p90 15.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.19 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 11.2 / p90 13.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.96 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 20.2 / p90 13.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.88 ms per tick (budget average 3 ms)  OVER
+- Verdict: keep, user to judge on the phone. FAIL: 1 late pose switch (p2, pose 6 > 1 at 0.17 s, 1 of 222 hits; off: 0); stretched contacts 4.5% (off 3.9%), snap-back 2.6%, no kitchen faults. Motion bench steady 2 m/s shuffle centred: lead lands 0.66-0.68 m out, trail 0.65-0.66 m behind, close +0.21 / -0.27 m, knees alike (66/70 deg on the close; off: lead 80 / trail 35 deg, trail 0.78 m behind and dragged at 3 m/s); planted feet hold still except on the push-off stride.
+
+## 2026-11-29 20:59 · nolimp1_off · bench_seeds
+- Objective: same tree, side_no_limp off: A/B base for nolimp1
+- Seeds: 1 2 3 × 120 s (why: A/B base for the 3-seed nolimp1) · wall 31 s
+- Data:
+  - == nolimp1_off: 3 seeds
+  - points 10 (ball_in_net 4, double_bounce 3, body_hit 2, out_of_bounds 1) | AI hits 231
+  - contact snap-back 5 of 244 hits (2%) | head-to-ball over 15 cm 4 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 26 of 231 | paddle flutter episodes 161 | pose changed in last 0.3 s 0 of 244 (+17 reflex blocks on balls inside the reaction delay)
+  - serves 13, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 9 of 231 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 22.7 / p90 13.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.05 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.4 / p90 13.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.94 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 22.4 / p90 23.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.92 ms per tick (budget average 3 ms)  OVER
+- Verdict: A/B base for nolimp1 (same totals as fastonly1).
+
+## 2026-11-29 21:01 · nolimp2 · bench_seeds
+- Objective: nolimp + reach fit on feet pulled in to the mesh legs' reach: late pose switch gone, stretched contacts back down? vs nolimp1 / nolimp1_off
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like nolimp1 for the per-hit rules) · wall 24 s
+- Needed data: leg.side_stride 49
+- Data:
+  - == nolimp2: 3 seeds
+  - points 12 (ball_in_net 5, double_bounce 4, out_of_bounds 2, body_hit 1) | AI hits 222
+  - contact snap-back 6 of 235 hits (3%) | head-to-ball over 15 cm 5 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 23 of 222 | paddle flutter episodes 170 | pose changed in last 0.3 s 1 of 235 (+14 reflex blocks on balls inside the reaction delay)
+  - serves 13, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 10 of 222 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 22.2 / p90 9.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.7 / p90 14.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.91 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 19.7 / p90 32.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.90 ms per tick (budget average 3 ms)  OK
+- Verdict: discard. The reach check on feet pulled in to the mesh legs' reach changed nothing (identical to nolimp1): not the link to the late switch; reverted.
