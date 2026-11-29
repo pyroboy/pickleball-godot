@@ -65,6 +65,14 @@ const WATCH_TURN_DEG: = 14.0  # most the chest turns toward the ball while the o
 const WATCH_SHARE: = 0.45     # share of the angle to the ball the chest takes (the head does the rest)
 const SHUFFLE_DROP: = 0.055   # m the body sits lower in a fast side shuffle (the feet are wide apart)
 const SHUFFLE_EASE: = 0.18    # s to sink / come back up
+## Side strides (player_leg_ik.gd SIDE_STRIDE_*) put the feet wider than the gameplay leg meshes
+## reach (they stop about 0.49 m out from the body centre). The drawn feet go to their real
+## places and the drawn body sits as low as the legs need to reach them, nearly straight: wide,
+## stretched legs. Visual only: gameplay bodies, hands and paddle do not move.
+const REACH_SHARE: = 0.985      # of the leg's length the drawn leg may reach (1 = locked straight)
+const REACH_DROP_MAX: = 0.20    # m the drawn body sits lower at most
+const REACH_SINK: = 2.5         # m/s it sinks
+const REACH_RISE: = 0.7         # m/s it comes back up
 const STANCE_LEAN: = 0.8      # share of the way to a foot the hips shift at full weight on it (card_stance.gd)
 const SWING_OMEGA: = 28.0     # rad/s: critically damped spring on the swing (no frame pops)
 
@@ -100,6 +108,8 @@ var _diag: = 0.0               # deg the chest is turned toward a diagonal run (
 var flow: = Vector3.ZERO       # bench: (hop m, gravity drop m, diagonal turn deg)
 var _low: = 0.0                # 0..1 how far the body is lowered for a side shuffle
 var shuffle_drop: = 0.0        # m lowered this frame (bench)
+var _reach_drop: = 0.0          # m the body is lowered so the drawn legs reach wide feet
+var reach_drop: = 0.0           # m lowered this frame for that (bench)
 var _stance = null            # CardStance: this player's standing leg stances between points
 var _stand_w: = 0.0           # 0 athletic crouch .. 1 standing straight (between points), eased
 var _stand_p: = 0.0           # linear progress behind _stand_w
@@ -845,24 +855,49 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 ## and the paddle stay exactly where gameplay has them: the ball is in play.
 func _shuffle_low(delta: float, swinging: bool) -> void:
 	shuffle_drop = 0.0
+	reach_drop = 0.0
 	var player = _rig._player
 	var feet = player.get("leg_ik")
 	var want: = 0.0
 	if enabled() and not _rig._raw and not swinging and feet != null and str(feet.get("locomotion_state")) == "lateral_shuffle" and _stand_w <= 0.01:
 		want = smoothstep(1.0, 1.8, _speed)
 	_low = move_toward(_low, want, delta / SHUFFLE_EASE) if delta > 0.0 else want
-	if _low <= 0.001: return
-	var drop: float = SHUFFLE_DROP * smoothstep(0.0, 1.0, _low)
-	shuffle_drop = drop
-	var down: = Transform3D(Basis.IDENTITY, Vector3.DOWN * drop)
-	var add: = func(n: Node3D, d: Transform3D) -> void:
-		if n == null: return
-		_deltas[n] = d * _deltas.get(n, Transform3D.IDENTITY)
 	var legs: Array = []
 	for name in ["right_leg_node", "left_leg_node"]:
 		var leg = player.get(name)
 		if leg == null or leg.get("thigh_pivot") == null or leg.get("shin_pivot") == null or leg.get("foot_pivot") == null: return
 		legs.append([leg, _drawn(leg.thigh_pivot), _drawn(leg.shin_pivot), _drawn(leg.foot_pivot)])
+	# Side strides: each drawn foot goes to where the feet really are, and the body sits as low
+	# as the farther leg needs to reach it.
+	var stride: float = 0.0
+	if enabled() and not _rig._raw and feet != null: stride = clampf(float(feet.get("side_stride_recent")), 0.0, 1.0)
+	var need: = 0.0
+	for i in 2:
+		var it: Array = legs[i]
+		var off: = Vector3.ZERO
+		if stride > 0.0:
+			var real: Vector3 = feet.right_foot_smooth if i == 0 else feet.left_foot_smooth
+			off = real - _plain(it[0].foot_pivot)   # same clock as the drawn joints: a planted foot is drawn exactly where it stands
+			off.y = 0.0
+			off *= smoothstep(0.0, 1.0, stride)
+		it.append(off)
+		if off.length_squared() < 1e-6: continue
+		var reach: float = (_plain(it[0].thigh_pivot).distance_to(_plain(it[0].shin_pivot)) + _plain(it[0].shin_pivot).distance_to(_plain(it[0].foot_pivot))) * REACH_SHARE
+		var ankle: Vector3 = it[3] + off
+		var flat: float = Vector2(ankle.x - it[1].x, ankle.z - it[1].z).length()
+		var height: float = sqrt(maxf(reach * reach - flat * flat, 0.0))
+		need = maxf(need, (it[1].y - ankle.y) - height)
+	need = minf(need, REACH_DROP_MAX)
+	if delta > 0.0: _reach_drop = move_toward(_reach_drop, need, delta * (REACH_SINK if need > _reach_drop else REACH_RISE))
+	else: _reach_drop = need
+	var drop: float = maxf(SHUFFLE_DROP * smoothstep(0.0, 1.0, _low), _reach_drop)
+	if drop <= 0.0005 and stride <= 0.0: return
+	shuffle_drop = drop
+	reach_drop = _reach_drop
+	var down: = Transform3D(Basis.IDENTITY, Vector3.DOWN * drop)
+	var add: = func(n: Node3D, d: Transform3D) -> void:
+		if n == null: return
+		_deltas[n] = d * _deltas.get(n, Transform3D.IDENTITY)
 	var body: Node3D = player.body_pivot
 	add.call(body, down)
 	add.call(body.get_node_or_null("HipsMesh"), down)
@@ -879,7 +914,8 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		var leg = it[0]
 		add.call(leg.thigh_pivot, down)
 		var hip: Vector3 = it[1] + Vector3.DOWN * drop
-		var ankle: Vector3 = it[3]
+		var ankle: Vector3 = it[3] + it[4]
+		if it[4].length_squared() > 1e-8: add.call(leg.foot_pivot, Transform3D(Basis.IDENTITY, it[4]))
 		var l1: float = _plain(leg.thigh_pivot).distance_to(_plain(leg.shin_pivot))
 		var l2: float = _plain(leg.shin_pivot).distance_to(_plain(leg.foot_pivot))
 		var axis: Vector3 = ankle - hip

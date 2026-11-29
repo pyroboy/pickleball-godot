@@ -217,8 +217,14 @@ func _sample(_delta: float) -> void:
 		if locked and _prev_feet.has(side) and _prev_feet[side][1]:
 			var d: Vector3 = pos - _prev_feet[side][0]
 			slide = Vector2(d.x, d.z).length()
-		_prev_feet[side] = [pos, locked]
-		feet[side] = {"locked": locked, "slide": snappedf(slide, 0.00001), "z": snappedf((pos - _p.global_position).dot(_fwd), 0.0001)}
+		# The drawn foot (the cards: it can sit past the hidden mesh leg's reach in side strides).
+		var drawn: Vector3 = _drawn(leg.foot_pivot)
+		var dslide := 0.0
+		if locked and _prev_feet.has(side) and _prev_feet[side][1]:
+			var dd: Vector3 = drawn - _prev_feet[side][2]
+			dslide = Vector2(dd.x, dd.z).length()
+		_prev_feet[side] = [pos, locked, drawn]
+		feet[side] = {"locked": locked, "slide": snappedf(slide, 0.00001), "dslide": snappedf(dslide, 0.00001), "drawn": _v(drawn), "z": snappedf((pos - _p.global_position).dot(_fwd), 0.0001)}
 	row["feet"] = feet
 	# Gameplay joints (what bench pose traces hold): must not change for visual-only work.
 	var g := []

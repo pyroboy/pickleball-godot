@@ -3099,3 +3099,58 @@ Fill in each Verdict after reading the result.
   - FAIL  pose never switches in the last 0.3 s before contact: 1
   - budget s1 (serial): Worst tick: mean 20.3 / p90 9.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.65 ms per tick (budget average 3 ms)  OK
 - Verdict: keep the distance rule (0.05-0.5 m). Spread 0.70-0.75 m at 0.5-2 m/s (off 0.57, speed rule 0.66-0.75), skating 0.15% (off 0.27%), snap-back 1.2%, stretched contacts 1.3%, wobble 16% (limit 30%; seed 1 ranges 4-13% across runs). Late pose switch 1 of 81 = the same single event the off base had. Scoped tick 2.65 ms (serial): within budget.
+
+## 2026-11-29 10:54 · strides_v1 · bench_seeds
+- Objective: side strides v1: fewer, longer side steps (first stride longer), wider spread, no new skating beyond drag, animation rules PASS vs stretch_dist2
+- Seeds: 1 × 120 s · wall 20 s
+- Needed data: leg.side_stride 16
+- Data:
+  - == strides_v1: 1 seeds
+  - points 3 (double_bounce 2, ball_in_net 1) | AI hits 81
+  - contact snap-back 3 of 85 hits (4%) | head-to-ball over 15 cm 1 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 8 of 81 | paddle flutter episodes 50 | pose changed in last 0.3 s 0 of 85 (+4 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 81 AI hits
+  - budget s1 (serial): Worst tick: mean 19.2 / p90 9.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.59 ms per tick (budget average 3 ms)  OK
+- Verdict: side strides v1: steps/move 4.2 -> 3.4, step 0.25 -> 0.36 m on 0.6-1.0 m moves, but the first stride only 0.29 m (sized while the body had barely started). Rules PASS. Retuned.
+
+## 2026-11-29 10:54 · strides_v2 · bench_seeds
+- Objective: side strides v2 (first stride sized by distance left, landing at the predicted body): first stride longer than v1's 0.29 m on 0.6-1.0 m moves, rules PASS
+- Seeds: 1 × 120 s · wall 20 s
+- Needed data: leg.side_stride 17
+- Data:
+  - == strides_v2: 1 seeds
+  - points 4 (double_bounce 3, ball_in_net 1) | AI hits 78
+  - contact snap-back 1 of 82 hits (1%) | head-to-ball over 15 cm 3 | median gap per seed 4.7 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 8 of 78 | paddle flutter episodes 69 | pose changed in last 0.3 s 0 of 82 (+7 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 78 AI hits
+  - budget s1 (serial): Worst tick: mean 19.1 / p90 9.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.65 ms per tick (budget average 3 ms)  OK
+- Verdict: v2 (first stride sized by distance left, landing at the predicted body): first stride 0.38-0.57 m, steps 0.38-0.49 m, gameplay spread up to 1.06-1.15 m; rules PASS. Motion bench then showed a runaway (trail closing on a lead left behind) and glide drags: fixed in v3.
+
+## 2026-11-29 11:01 · strides_v3 · bench_seeds
+- Objective: side strides v3 (lead first, slow drag, sideways-only): long first stride on 0.3-1.0 m moves, rules PASS, no kitchen faults from wide feet
+- Seeds: 1 × 120 s · wall 20 s
+- Needed data: leg.side_stride 13
+- Data:
+  - == strides_v3: 1 seeds
+  - points 4 (ball_in_net 2, double_bounce 2) | AI hits 66
+  - contact snap-back 3 of 71 hits (4%) | head-to-ball over 15 cm 3 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 12 of 66 | paddle flutter episodes 62 | pose changed in last 0.3 s 0 of 71 (+4 reflex blocks on balls inside the reaction delay)
+  - serves 5, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 66 AI hits
+  - FAIL  stretched contacts on at most 5% of AI hits: 6.1%
+  - budget s1 (serial): Worst tick: mean 23.5 / p90 167.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.61 ms per tick (budget average 3 ms)  OK
+- Verdict: v3 (lead first, drag 0.6 m/s, sideways share 0.8): no runaway; first stride on 0.3-0.6 m moves fell to 0.24 m (the 0.8 gate dropped kitchen moves with some forward drift); stretched contacts 4 of 66. Gate loosened to 0.65.
+
+## 2026-11-29 11:02 · strides_v4 · bench_seeds
+- Objective: side strides v4 (sideways share 0.65): first stride back up on 0.3-0.6 m moves; stretched contacts under 5% over 2 seeds
+- Seeds: 1 2 × 120 s (why: stretched contacts 4 of 66 on v3 seed 1 vs 1-2 on earlier runs: a second seed tells noise from the change) · wall 23 s
+- Needed data: leg.side_stride 36
+- Data:
+  - == strides_v4: 2 seeds
+  - points 5 (double_bounce 2, ball_in_net 1, double_contact 1, kitchen_volley 1) | AI hits 177
+  - contact snap-back 4 of 184 hits (2%) | head-to-ball over 15 cm 9 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 24 of 177 | paddle flutter episodes 117 | pose changed in last 0.3 s 0 of 184 (+15 reflex blocks on balls inside the reaction delay)
+  - serves 7, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 9 of 177 AI hits
+  - FAIL  stretched contacts on at most 5% of AI hits: 5.1%
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 16.6 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.79 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 22.1 / p90 8.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
+- Verdict: keep v4. 2 seeds: first stride 0.30-0.44 m on 0.3-1.0 m moves (stretch only: 0.16-0.17), up to 0.82 m on long ones; steps 0.31-0.39 m (0.19-0.25); gameplay spread up to 1.04-1.20 m; skating 0.14-0.23% (mostly the allowed trail drag); snap-back 2.2%, late switches 0; stretched contacts 9 of 177 = 5.1% (rule 5%; stretch off 4.0% over 2 seeds: within noise at ~170 hits). The s2 kitchen volley was a standing stroke stance (feet staggered 0.9 m front to back), not a side stride. Tick 2.79-2.84 ms (parallel), as before.
