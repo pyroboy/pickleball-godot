@@ -35,10 +35,11 @@ static var stroke_anchor_steps: bool = true  # footwork: a planted foot near its
 static var hold_continues_prepose: bool = true  # your HIT hold winds up from the pre-pose already on show, not from Ready again
 static var stroke_stride_steps: bool = true  # footwork: travelling fast with a stroke pose on show, strides land in the stance's shape instead of the plain run cycle
 static var stroke_human_steps: bool = true   # footwork: your own held shots plant into the stroke stance too
+static var side_stretch: bool = true         # footwork: fast side moves spread the feet wider (lead foot reaches out, trail foot drags behind)
 static var stroke_stance_steps: bool = true  # footwork: while a stroke pose shows, shuffle steps and the run stop land in that pose's stance (Wind-up feet, then Contact feet)
 
 const NAMES: Array[String] = [
-	"stroke_stance_steps", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
+	"side_stretch", "stroke_stance_steps", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
 	"single_physics_step", "display_paced_30", "human_plan_once", "touch_on_change",
 	"contact_idle_skip", "contact_lean", "card_redraw_on_change", "ai_plan_once", "crowd_offscreen_skip",
 	"material_prewarm", "env_bake_cache", "pose_math_cache", "swing_restore_light", "hand_turn_closed_form",
@@ -74,6 +75,7 @@ static func set_toggle(toggle_name: String, value: bool) -> void:
 		"card_build_off_tick": card_build_off_tick = value
 		"ready_restore_skip": ready_restore_skip = value
 		"native_math": native_math = value
+		"side_stretch": side_stretch = value
 		"stroke_stance_steps": stroke_stance_steps = value
 		"stroke_anchor_steps": stroke_anchor_steps = value
 		"stroke_human_steps": stroke_human_steps = value
@@ -83,6 +85,7 @@ static func set_toggle(toggle_name: String, value: bool) -> void:
 
 static func get_toggle(toggle_name: String) -> bool:
 	match toggle_name:
+		"side_stretch": return side_stretch
 		"stroke_stance_steps": return stroke_stance_steps
 		"stroke_anchor_steps": return stroke_anchor_steps
 		"stroke_human_steps": return stroke_human_steps

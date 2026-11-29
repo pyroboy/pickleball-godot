@@ -2988,3 +2988,82 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 4 (double_bounce 1, body_hit 1, out_of_bounds 1, ball_in_net 1) | rally 7.1s, between 7.9s, serve wait 0.8s | serves 4, faulted at the hit 0
 - Verdict: Pass, keep. Club court 60 s: 0 errors, 4 serves none faulted, same points as the barangay (no ball kids: between points 7.9 s vs 8.3 s, players fetch balls themselves). Scoped tick 2.58 ms vs 2.77 on the barangay; no env script cost per frame.
+
+## 2026-11-29 09:50 · probe_sidepath · bench
+- Objective: probe: which foot path do kitchen side moves take (temporary counts, no decision on gameplay)
+- Seeds: 1 × 60 s · wall 10 s
+- Data:
+  - Points 4 (double_bounce 1, body_hit 1, out_of_bounds 1, ball_in_net 1) | rally 7.1s, between 8.3s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: base for the side stretch (temporary path counts, since removed). Kitchen side moves go almost all through stance-shaped strides (stroke pose on show, mean 1.3 m/s); foot spread about 0.57 m at every side speed; legs at full reach on 7.7% of side-move ticks.
+
+## 2026-11-29 09:53 · stretch_v1 · bench
+- Objective: side stretch v1: does kitchen side-move foot spread grow with speed without legs hitting full reach more often? keep and tune if spread grows, cut back if full-reach share jumps
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 1 (ball_in_net 1) | rally 29.5s, between 10.2s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: v1 (lead +0.13, trail +0.11, gap +0.09): spread grows with speed (0.66 -> 0.86 m), skating 0.19%, but full reach 16% and the motion bench fast shuffle slid 15-21 mm. Tuned further.
+
+## 2026-11-29 09:56 · stretch_c · bench
+- Objective: side stretch c: kitchen side-move spread vs speed and full-reach share vs base probe_sidepath; keep if spread grows and full reach stays near 7.7%
+- Seeds: 1 × 60 s · wall 11 s
+- Data:
+  - Points 3 (ball_in_net 2, double_bounce 1) | rally 11.8s, between 8.5s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: c (lead .10, trail .06): spread only 0.63-0.69 m, too little; full reach 12.7%. Not kept.
+
+## 2026-11-29 10:00 · stretch_j · bench
+- Objective: side stretch j (lead .16 trail .04 gap .05): kitchen side-move spread vs speed and skating vs base probe_sidepath; keep if spread grows and skating stays under ~0.5%
+- Seeds: 1 × 60 s · wall 12 s
+- Verdict: kept j (lead .16, trail .04, gap .05, fast cycle x0.65): spread 0.57 -> 0.73-0.74 m at 1-2 m/s (p90 0.77 -> 0.95), skating 0.24% -> 0.21%, big slides 0.14% -> 0.04%, full reach 11%.
+
+## 2026-11-29 10:01 · stretch_off · bench_seeds
+- Objective: side stretch off (A/B base for animation rules)
+- Seeds: 1 × 120 s · wall 20 s
+- Data:
+  - == stretch_off: 1 seeds
+  - points 5 (ball_in_net 2, double_bounce 1, body_hit 1, out_of_bounds 1) | AI hits 57
+  - contact snap-back 2 of 63 hits (3%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 2 of 57 | paddle flutter episodes 48 | pose changed in last 0.3 s 1 of 63 (+7 reflex blocks on balls inside the reaction delay)
+  - serves 6, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 57 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - FAIL  stretched contacts on at most 5% of AI hits: 5.3%
+  - budget s1 (serial): Worst tick: mean 24.2 / p90 35.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.82 ms per tick (budget average 3 ms)  OK
+- Verdict: A/B base (side_stretch=0) for stretch_on, seed 1. See the 2-seed entry.
+
+## 2026-11-29 10:01 · stretch_on · bench_seeds
+- Objective: side stretch on: do the animation rules still PASS and do hits/misses move vs stretch_off? keep if rules hold
+- Seeds: 1 × 120 s · wall 21 s
+- Data:
+  - == stretch_on: 1 seeds
+  - points 3 (kitchen_volley 1, ball_in_net 1, double_bounce 1) | AI hits 87
+  - contact snap-back 2 of 90 hits (2%) | head-to-ball over 15 cm 3 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 11 of 87 | paddle flutter episodes 69 | pose changed in last 0.3 s 0 of 90 (+8 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 87 AI hits
+  - budget s1 (serial): Worst tick: mean 19.5 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.87 ms per tick (budget average 3 ms)  OK
+- Verdict: seed 1: all rules PASS; wobble 4% -> 13% vs off, so a second seed was added (next entry).
+
+## 2026-11-29 10:02 · stretch_on · bench_seeds
+- Objective: side stretch on: do the animation rules still PASS and do hits/misses move vs stretch_off? keep if rules hold
+- Seeds: 1 2 × 120 s (why: wobble rose 4%->13% on seed 1: one more seed shows whether it follows the change or the rally mix) · wall 21 s
+- Data:
+  - == stretch_on: 2 seeds
+  - points 7 (ball_in_net 5, kitchen_volley 1, double_bounce 1) | AI hits 152
+  - contact snap-back 4 of 160 hits (2%) | head-to-ball over 15 cm 6 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 14 of 152 | paddle flutter episodes 117 | pose changed in last 0.3 s 0 of 160 (+14 reflex blocks on balls inside the reaction delay)
+  - serves 8, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 152 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 19.5 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.87 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 20.7 / p90 8.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.77 ms per tick (budget average 3 ms)  OK
+- Verdict: keep side_stretch. 2 seeds vs off: all rules PASS (off: 1 late pose switch FAIL), wobble 9% vs 8% (follows the rally mix: seed 2 on 5%, off 12%), snap-back 3.7% -> 2.5%, stretched contacts 4.0% -> 2.6%. Scoped tick 2.77-2.87 ms vs 2.78-2.82 (parallel, inflated): no budget change. The kitchen-volley fault (s1) was a forward step, sideways speed under 0.6 m/s: not the stretch.
+
+## 2026-11-29 10:02 · stretch_off · bench_seeds
+- Objective: side stretch off (A/B base for animation rules)
+- Seeds: 1 2 × 120 s (why: wobble rose 4%->13% on seed 1: one more seed shows whether it follows the change or the rally mix) · wall 21 s
+- Data:
+  - == stretch_off: 2 seeds
+  - points 9 (ball_in_net 5, double_bounce 2, body_hit 1, out_of_bounds 1) | AI hits 124
+  - contact snap-back 5 of 135 hits (4%) | head-to-ball over 15 cm 3 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 10 of 124 | paddle flutter episodes 107 | pose changed in last 0.3 s 1 of 135 (+12 reflex blocks on balls inside the reaction delay)
+  - serves 11, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 5 of 124 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 24.2 / p90 35.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.82 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 20.4 / p90 9.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.78 ms per tick (budget average 3 ms)  OK
+- Verdict: A/B base (side_stretch=0), 2 seeds: wobble 8%, snap-back 3.7%, stretched contacts 4.0%, 1 late pose switch.

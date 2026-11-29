@@ -773,22 +773,24 @@ const STROKE_STOP_LEAD := 0.6        # share of the run-stop time the body is ex
 ##  - stance shape already right around the anchor: nothing, even if the pair is a little off centre.
 ##  - both feet far: the farther foot goes first, to its exact place; the next call anchors on it.
 ## Returns [side, target] or [].
-func _stroke_pick(ahead: Vector3) -> Array:
+func _stroke_pick(ahead: Vector3, velocity: Vector3 = Vector3.ZERO) -> Array:
 	var feet: Array[Vector3] = [right_foot_smooth, left_foot_smooth]
+	var offsets: Array[Vector3] = [_stroke_offsets[0] + _side_stretch(velocity, 0, _stroke_offsets[0]), _stroke_offsets[1] + _side_stretch(velocity, 1, _stroke_offsets[1])]
+	var gap: float = STROKE_STEP_GAP + SIDE_STRETCH_GAP * _side_stretch_amount(velocity)
 	var err: Array[float] = [0.0, 0.0]
 	for side: int in 2:
-		err[side] = Vector2(feet[side].x - ahead.x - _stroke_offsets[side].x, feet[side].z - ahead.z - _stroke_offsets[side].z).length()
+		err[side] = Vector2(feet[side].x - ahead.x - offsets[side].x, feet[side].z - ahead.z - offsets[side].z).length()
 	var far: int = 0 if err[0] >= err[1] else 1
 	var near: int = 1 - far
-	if err[far] <= STROKE_STEP_GAP: return []
-	var target: Vector3 = ahead + _stroke_offsets[far]
+	if err[far] <= gap: return []
+	var target: Vector3 = ahead + offsets[far]
 	# The anchor only works near standing: at speed a planted foot is being left behind, and a
 	# stance built around it would land behind the body. Its reach shrinks to nothing by 1.5 m/s.
 	var travel: float = Vector2(_player.current_velocity.x, _player.current_velocity.z).length()
 	var reach: float = STROKE_ANCHOR_REACH * clampf(1.0 - travel / STROKE_ANCHOR_SPEED, 0.0, 1.0)
 	if PerfToggles.stroke_anchor_steps and err[near] <= reach:
-		var shaped: Vector3 = feet[near] + _stroke_offsets[far] - _stroke_offsets[near]
-		if Vector2(feet[far].x - shaped.x, feet[far].z - shaped.z).length() <= STROKE_STEP_GAP: return []
+		var shaped: Vector3 = feet[near] + offsets[far] - offsets[near]
+		if Vector2(feet[far].x - shaped.x, feet[far].z - shaped.z).length() <= gap: return []
 		target = shaped
 	target.y = ANKLE_HEIGHT
 	return [far, _separate_target(target, far)]
@@ -796,6 +798,43 @@ func _stroke_pick(ahead: Vector3) -> Array:
 func _stroke_step_time(side: int, target: Vector3) -> float:
 	var from: Vector3 = right_foot_smooth if side == 0 else left_foot_smooth
 	return clampf(Vector2(from.x - target.x, from.z - target.z).length() / STROKE_STEP_SPEED, STROKE_STEP_TIME_MIN, STROKE_STEP_TIME)
+
+## Side stretch: travelling sideways, the lead foot lands further out toward where the body is
+## going and the trail foot is left further behind (it drags, then pushes off and closes), so the
+## feet spread wider the faster the move. Speed stands for the distance to cover: a farther spot
+## is run to faster. It fades as the body slows, so the feet still arrive in the stance they plant
+## for the hit. Kitchen side moves at 1-2 m/s: feet 0.57 m apart before (at any speed), 0.73 m now.
+const SIDE_STRETCH_START := 0.45   # m/s sideways: no stretch below
+const SIDE_STRETCH_FULL := 1.6     # m/s sideways: full stretch
+const SIDE_STRETCH_LEAD := 0.16    # m further out the lead foot lands, at full stretch
+const SIDE_STRETCH_TRAIL := 0.04   # m further behind the trail foot stays
+const SIDE_STRETCH_GAP := 0.05     # m added to the stroke-stride step gap: a planted foot drags longer, then takes a bigger step
+## Share of the stretch in the fast shuffle cycle (2+ m/s): its planted foot already travels 0.3 m
+## under the body, so the full stretch put the trail foot past the leg's reach (it slid).
+const SIDE_STRETCH_RUN := 0.65
+## Leg reach (0.84 m legs, hips about 0.75 m over the ankles): a foot landing much more than
+## about 0.5 m out from the body centre is past what the leg reaches, and the planted foot is
+## dragged along the floor. A stretched landing goes no further out than this.
+const SIDE_STRETCH_LAND := 0.55    # m: farthest out from the body centre a stretched foot lands
+
+## 0..1: how much side stretch this travel asks for.
+func _side_stretch_amount(velocity: Vector3) -> float:
+	if not PerfToggles.side_stretch or _dead_ball_walk(): return 0.0
+	return smoothstep(SIDE_STRETCH_START, SIDE_STRETCH_FULL, absf(velocity.dot(Vector3(-_heading_forward.z, 0.0, _heading_forward.x))))
+
+## Where the side stretch moves this foot's landing (side 0 = right foot, on +side axis).
+## `landing` is the unstretched landing offset from the body: the stretch never takes the
+## foot further out than SIDE_STRETCH_LAND (or where it already was).
+func _side_stretch(velocity: Vector3, side: int, landing: Vector3, weight: float = 1.0) -> Vector3:
+	var amount: float = _side_stretch_amount(velocity) * weight
+	if amount <= 0.0: return Vector3.ZERO
+	var fh := Vector3(-_heading_forward.z, 0.0, _heading_forward.x)
+	var toward: float = signf(velocity.dot(fh))
+	var lead: bool = (1.0 if side == 0 else -1.0) == toward
+	var out: float = landing.dot(fh)
+	var stretched: float = out + toward * amount * (SIDE_STRETCH_LEAD if lead else -SIDE_STRETCH_TRAIL)
+	var limit: float = maxf(absf(out), SIDE_STRETCH_LAND)
+	return fh * (clampf(stretched, -limit, limit) - out)
 
 func _flat_offsets(def) -> Array[Vector3]:
 	var targets: Array[Vector3] = _stance_targets(def, Vector3(0.0, ANKLE_HEIGHT, 0.0))
@@ -810,7 +849,7 @@ func _moving_target(base: Vector3, velocity: Vector3, side: int, duration: float
 
 
 	var half_width: float = lerpf(0.15, 0.13, ratio) if locomotion_gait == "walk" else lerpf(0.20, 0.17, ratio)
-	return _separate_target(base + velocity * duration * 1.1 + fh * half_width * (1.0 if side == 0 else -1.0), side, fh)
+	return _separate_target(base + velocity * duration * 1.1 + fh * half_width * (1.0 if side == 0 else -1.0) + _side_stretch(velocity, side, fh * half_width * (1.0 if side == 0 else -1.0)), side, fh)
 
 func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vector3) -> void :
 	var speed: float = velocity.length()
@@ -884,7 +923,7 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 		gait_arc_length += distance
 		dist_since_last_step += distance
 		if _active_side < 0 and _stroke_def != null:
-			var pick: Array = _stroke_pick(base + velocity * duration * 1.1)
+			var pick: Array = _stroke_pick(base + velocity * duration * 1.1, velocity)
 			if not pick.is_empty():
 				PerfMonitor.record("leg.stroke_step", 0)   # count: steps planted into a stroke stance
 				_begin_step(pick[0], pick[1], _stroke_step_time(pick[0], pick[1]), lift, velocity)
@@ -970,6 +1009,7 @@ func _update_running_feet(delta: float, from: Vector3, to: Vector3, velocity: Ve
 			var foot: Vector3 = right_foot_smooth if side == 0 else left_foot_smooth
 			var locked: bool = right_foot_locked if side == 0 else left_foot_locked
 			var offset: Vector3 = velocity * contact_time * 0.5 + side_axis * half_width * (1.0 if side == 0 else -1.0)
+			if shuffle > 0.0: offset += _side_stretch(velocity, side, offset, shuffle * SIDE_STRETCH_RUN)
 			if side == _crossover_entry_side: offset += velocity.normalized()*.04
 			var progress: = 1.0
 			if phase < _run_previous_phases[side]: _run_early_liftoff[side] = false
