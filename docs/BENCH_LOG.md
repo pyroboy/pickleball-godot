@@ -3753,3 +3753,18 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 2 (ball_in_net 2) | rally 35.8s, between 9.8s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: base for drawn1 (the eight motions off).
+
+## 2026-11-29 22:49 · course1 · bench_seeds
+- Objective: footwork course fixes (side-step memory cleared on a stop, push-off stride not cut short, last-reach lunge out of a faster run, drawn split / gravity step holds its place): rules still PASS as in motions2; keep if so
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like motions2 for the per-hit rules) · wall 25 s
+- Data:
+  - == course1: 3 seeds
+  - points 11 (ball_in_net 7, double_bounce 3, net_touch 1) | AI hits 232
+  - contact snap-back 8 of 245 hits (3%) | head-to-ball over 15 cm 9 | median gap per seed 4.7, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 21 of 232 | paddle flutter episodes 196 | pose changed in last 0.3 s 1 of 245 (+26 reflex blocks on balls inside the reaction delay)
+  - serves 13, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 8 of 232 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 19.0 / p90 9.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.09 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.2 / p90 10.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.09 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 18.5 / p90 9.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.08 ms per tick (budget average 3 ms)  OVER
+- Verdict: keep. After the fixes the footwork course found (tools/footwork_course.sh, 38 of 38 PASS): rules as motions2 (late pose switch 1 of 245, the old level; stretched contacts 3.4%, snap-back 3.3%, no serve or kitchen foot faults; net_touch 1, the AI overrunning a short ball again). Audit: both feet down at contact 76% normal / 88% wide / 94% low / 56% overhead.

@@ -688,7 +688,12 @@ func _keep_out_of_kitchen(target: Vector3) -> Vector3:
 	return target
 
 ## Time to this player's own contact, s (INF: none coming): the AI's chosen contact, or your held shot's.
+## Bench only (tools/footwork_course.gd): a contact to come, without a ball. Seconds to it
+## (-1: none, the game's own) and where it will be met (INF: none).
+var bench_contact_in := -1.0
+var bench_contact_point := Vector3.INF
 func _contact_in() -> float:
+	if bench_contact_in >= 0.0: return bench_contact_in
 	var pc = _player.get("pose_controller")
 	if pc == null or pc.get("split_observer") == null: return INF
 	var eta: float = float(pc.split_observer.last_context.get("time_to_contact", INF))
@@ -893,8 +898,9 @@ func _note_lunge_step() -> void:
 	if PerfToggles.lunge_step and _player.is_ai and _stroke_def != null:
 		var brain = _player.get("ai_brain")
 		var eta: float = _contact_in()
-		if brain != null and eta <= LUNGE_WINDOW and bool(brain.ai_selected_contact_reachable) and Vector2(_player.current_velocity.x, _player.current_velocity.z).length() < LUNGE_MAX_SPEED:
-			var to_ball: Vector3 = brain.ai_predicted_contact_position - _player.global_position
+		var staged: bool = bench_contact_point.is_finite()
+		if brain != null and eta <= LUNGE_WINDOW and (staged or bool(brain.ai_selected_contact_reachable)) and Vector2(_player.current_velocity.x, _player.current_velocity.z).length() < LUNGE_MAX_SPEED:
+			var to_ball: Vector3 = (bench_contact_point if staged else brain.ai_predicted_contact_position) - _player.global_position
 			var fh := Vector3(-_heading_forward.z, 0.0, _heading_forward.x)
 			var aside: float = to_ball.dot(fh)
 			var out: float = clampf(absf(aside) - LUNGE_SIDE_FROM, 0.0, LUNGE_SIDE_MAX)
@@ -1145,6 +1151,7 @@ const SIDE_FLICK_REST := 0.12      # s the body must have stood (a quick reversa
 const SIDE_FLICK_WINDOW := 0.20    # s after standing in which the first stride can be the push-off
 const SIDE_FLICK_WISH := 0.80      # share of top speed asked for (the stick pushed nearly all the way)
 const SIDE_PUSH_TIME := 0.18       # s the push-off stride is in the air
+const SIDE_PUSH_ACCEL := 15.0      # m/s2 the body is taken to speed up during it, at least (the stick: 18)
 const SIDE_PUSH_HOLD := 0.45       # s at most a push-off lasts (the stride, then the trail foot stepping in)
 const SIDE_LEASH := 0.70           # m behind the body: a planted trail foot steps (the drawn legs reach about 0.77)
 const SIDE_HURRY_MIN := 0.03       # s: the soonest a foot in the air is put down for the planted one
@@ -1153,6 +1160,7 @@ const SIDE_CLOSE_MIN_PLANTED := 0.26
 const SIDE_CLOSE_LIFT_PLANTED := 0.04    # m: every close is a lifted step
 const SIDE_SPREAD_CRUISE_PLANTED := Vector2(0.85, 1.05)   # m: widest the feet get at 1 m/s / at 2 m/s and over
 const SIDE_STRIDE_TOP_PLANTED := Vector2(2.3, 2.6)   # m/s sideways: lead / close steps up to x (y once stepping), the running shuffle past it
+const SIDE_REACH_TOP := Vector2(3.6, 3.9)   # m/s sideways: the same limits on the last reach for a ball
 const SIDE_STEP_GATE := Vector2(0.35, 0.7)   # m/s sideways: lead / close stepping fades in over this
 const SIDE_TOE_DRAG_FROM := 0.55   # m behind the body: on a last reach the trail toe drags in from here...
 const SIDE_TOE_DRAG_SPEED := 1.0   # m/s ...at most this fast...
@@ -1341,7 +1349,11 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	var length: float = 0.0
 	var reach_cap: float = reach
 	for _pass in 2:
-		var travel: float = maxf(velocity.dot(dir) * time_taken + 0.5 * maxf(accel, 0.0) * time_taken * time_taken, SIDE_STRIDE_BODY_SPEED * amount * time_taken)
+		# A push-off counts on the body speeding up at least SIDE_PUSH_ACCEL: on the first tick of a
+		# flick from a dead stop no speed-up has been measured yet, and the stride landed 0.46 m
+		# out instead of 0.7 (footwork course).
+		var speed_up: float = maxf(accel, SIDE_PUSH_ACCEL) if push else maxf(accel, 0.0)
+		var travel: float = maxf(velocity.dot(dir) * time_taken + 0.5 * speed_up * time_taken * time_taken, SIDE_STRIDE_BODY_SPEED * amount * time_taken)
 		if spot.is_finite(): travel = clampf(travel, 0.0, maxf((spot - base).dot(dir), 0.0))
 		var ahead: Vector3 = base + dir * travel + (velocity - dir * velocity.dot(dir)) * time_taken
 		reach = reach_cap
@@ -1390,6 +1402,7 @@ func _side_spread_max(base: Vector3, dir: Vector3, velocity: Vector3) -> float:
 
 ## The last reach for a ball: the AI's chosen contact is close in time, or your held shot plans a lunge.
 func _side_last_reach() -> bool:
+	if bench_contact_in >= 0.0: return bench_contact_in <= SIDE_REACH_WINDOW
 	if _player.is_ai:
 		var brain = _player.get("ai_brain")
 		return brain != null and bool(brain.ai_selected_contact_reachable) and float(brain.ai_selected_contact_time) >= 0.0 and float(brain.ai_selected_contact_time) <= SIDE_REACH_WINDOW
@@ -1409,6 +1422,9 @@ func _side_cut_stride(base: Vector3, velocity: Vector3) -> void:
 	var s: float = smoothstep(0.0, 1.0, _step_elapsed / _step_duration)
 	if s > 0.85: return             # nearly down
 	var accel: float = _side_accel.dot(dir)
+	# A push-off's first ticks: the speed-up is not measured yet (a flick from a dead stop), and
+	# without it the stride was cut 0.2 m short the moment it began.
+	if _side_push and PerfToggles.feet_stay_planted and _step_elapsed < 0.07: accel = maxf(accel, SIDE_PUSH_ACCEL)
 	var rest: float = _step_duration - _step_elapsed
 	var land: float = maxf(velocity.dot(dir), 0.0) * rest + 0.5 * maxf(accel, 0.0) * rest * rest + SIDE_DRAG_HARD
 	if smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -accel) > SIDE_REVERSE_BRAKE: land = minf(land, SIDE_REVERSE_LAND)
@@ -1529,6 +1545,9 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 	# at 1.65 m/s they were handed to the running cycle, so a quick side move switched stepping
 	# systems twice (speeding up, then braking). Past SIDE_STRIDE_TOP a player turns and runs.
 	var side_top: Vector2 = SIDE_STRIDE_TOP_PLANTED if PerfToggles.feet_stay_planted else Vector2(SIDE_STRIDE_TOP, SIDE_STRIDE_TOP_EXIT)
+	# The last reach for a ball comes out of a faster side run too: the lunge stride needs the
+	# lead / close steps (footwork course: at 3 m/s the running shuffle kept the feet and no lunge showed).
+	if PerfToggles.feet_stay_planted and _side_last_reach(): side_top = SIDE_REACH_TOP
 	# A push-off stride in the air lands before the running cycle takes the feet over.
 	var push_in_air: bool = PerfToggles.feet_stay_planted and _side_push and _active_side >= 0 and _side_lead_dir != Vector3.ZERO
 	if push_in_air: stance_strides = true
@@ -1865,6 +1884,13 @@ func _update_live_stance(delta: float, def) -> void :
 		if _active_side >= 0:
 			_begin_step(_active_side, targets[_active_side], STANCE_STEP_DURATION, STANCE_STEP_LIFT, Vector3.ZERO)
 	braking = 0.0
+	# Standing: the last side move is over. (Its lead / close memory used to survive the stop, so
+	# the next full flick from standing was not a first stride and got no push-off: footwork course.)
+	if PerfToggles.feet_stay_planted and _active_side < 0:
+		_side_last = ""
+		_side_push = false
+		_side_reach = false
+		if lunge_step_side == 0: side_lunge = 0.0   # no stale lunge on show while standing
 	if _serve_hold > 0.0:   # the serve step-through holds before the feet recover
 		_serve_hold -= delta
 		_advance_step(delta)

@@ -100,6 +100,31 @@ Rules PASS (stretched contacts 2.4%, snap-back 0.9%), except the late-pose-switc
 225 hits, the same as with every footwork switch off. Drawn legs: no new stretched leg cards
 (bench `drawn1`).
 
+## The footwork course (one bench for every motion)
+
+`tools/footwork_course.sh <name>` (about 10 s): one player runs 38 scenarios and each is checked,
+PASS / FAIL, exit code 1 on any fail. Scenarios and their checks: `COURSE` in
+`tools/footwork_course.gd`; `TRACE="text"` prints one tick by tick.
+
+- **Your stick**: the stick's own speed-up, reverse and brake. Ready stance, full flicks,
+  half and slow side steps, quick and full-speed side to side, walk, sprint and brake, run up
+  to the kitchen line, short backpedal, long retreats, forward diagonal, long side run, and
+  top speed in all eight directions.
+- **AI**: its own velocity law to a spot, with a staged contact: short and long side moves,
+  retreat, forward run, wide ball (lunge step, both sides), short ball (step-in), ball at the
+  body (no lunge), last reach on the run.
+- **Staged events**: an opponent's contact (split at the baseline, mini split at the kitchen,
+  dip while moving), a serve just hit, a jump and a scissor-kick jump.
+- **Always checked**: planted feet do not slide or float, no drawn leg over 10% past its
+  length, at most 7.5 steps a second. It also prints the legs' cost per tick.
+
+38 of 38 PASS; with the footwork switches off, 10 of 38 (it catches the old behaviour). Legs'
+cost 0.14 ms a tick, the same with the new footwork on or off. Bugs it found and that were fixed:
+a full flick after an earlier side move got no push-off stride; the push-off stride was cut 20 cm
+short on the first tick of a flick from a dead stop; the split's wide landing and the gravity
+step slid the drawn foot back along the floor; the last-reach lunge never came out of a side run
+over 2.3 m/s. Not in the course: your held shots' own footwork, Erne, dive.
+
 ## Still open
 
 - Overheads: both feet down on 59% (players are still moving at 0.7 m/s on average).

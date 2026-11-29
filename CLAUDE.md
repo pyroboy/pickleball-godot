@@ -75,6 +75,11 @@ in the game, tested and committed before the next one starts. No swarms or multi
   (about 5 s): one player walks a fixed course on a frozen court; per-segment arm swing, twist,
   steps, foot slide, hand pops, and gameplay joints vs base (`IDENTICAL` = visual only). Use it
   instead of `tools/bench.sh` when the change can't alter gameplay.
+- Footwork: `tools/footwork_course.sh <name>` (about 10 s) runs one player through every foot motion
+  (stick moves, AI moves to a spot, staged contacts, split, serve, jumps) and prints PASS / FAIL per
+  scenario; run it after any change to `player_leg_ik.gd`, `footwork_motion_state.gd` or the drawn
+  footwork in `card_motion_layer.gd`. `python3 tools/footwork_audit.py <bench seeds>` shows which
+  motions fire in real rallies. Rules and research: `docs/FOOTWORK_PLAN.md`, `docs/FOOTWORK_RESEARCH.md`.
 - The headless smoke check below starts at the title screen, so it does not compile
   gameplay scripts; `tools/bench.sh` loads the match and catches those errors.
 - Pose work: `tools/pose_review.sh s00 [b11 ...]` captures poses in the mobile editor preview

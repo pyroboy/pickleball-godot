@@ -115,6 +115,11 @@ var _flow_wide: = 0.0          # 0..1 feet landed wide after the split
 var _dip_t: = 99.0             # s since a split taken on the move (the body dips for SPLIT_DIP_TIME)
 var _dip_serial: = -1          # split landings seen
 var _hop_t: = 99.0             # s since the drawn split hop took off
+var _pull_foot: = -1           # the foot pulled in by the gravity step (-1: none)
+var _pull_w: = 0.0             # 0..1 how far it is pulled in
+var _pull_dir: = Vector3.ZERO
+var _wide_feet: Array[float] = [0.0, 0.0]   # 0..1 each foot's own share of the wide split landing
+var _wide_out: Array[float] = [0.0, 0.0]    # m each foot lands further out
 var _flow_t: = 99.0            # s since the read (the gravity step plays from 0 to GRAVITY_TIME)
 var _flow_dir: = Vector3.ZERO  # where the move goes (unit, flat)
 var _flow_was_push: = false
@@ -843,7 +848,7 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 				want_turn += clampf(rad_to_deg(fwd.signed_angle_to(to_ball.normalized(), Vector3.UP)) * WATCH_SHARE, -WATCH_TURN_DEG, WATCH_TURN_DEG)
 	_diag = lerpf(want_turn, _diag, pow(0.5, delta / 0.09)) if delta > 0.0 else want_turn
 	flow = Vector3(hop, GRAVITY_DROP * g + dip, _diag)
-	if absf(hop) <= 1e-4 and g <= 1e-3 and _flow_wide <= 1e-3 and absf(_diag) < 0.3 and dip <= 1e-4: return
+	if absf(hop) <= 1e-4 and g <= 1e-3 and _flow_wide <= 1e-3 and absf(_diag) < 0.3 and dip <= 1e-4 and maxf(_wide_feet[0], _wide_feet[1]) <= 1e-3 and _pull_foot < 0: return
 	var legs: Array = []
 	for name in ["right_leg_node", "left_leg_node"]:
 		var leg = player.get(name)
@@ -890,11 +895,34 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 	var back: float = 1.0 - smoothstep(0.55, 1.0, _flow_t / GRAVITY_TIME)   # the gameplay feet take over
 	var wide_each: float = FLOW_WIDE
 	if real: wide_each = clampf((SPLIT_WIDTH - absf((legs[0][3] - legs[1][3]).dot(side_axis))) * 0.5, 0.0, SPLIT_WIDE_MAX)
+	var leg_ik = player.get("leg_ik")
 	for i in 2:
-		var move: Vector3 = Vector3.UP * hop + side_axis * (wide_each * _flow_wide * (1.0 if i == 0 else -1.0))
-		if i == inside:
-			var step_way: Vector3 = -_flow_dir * FLOW_PULL if real else _flow_dir * FLOW_STEP   # the near foot pulls in (gravity step) / steps out (old)
-			move += (step_way * smoothstep(0.0, 1.0, u) + Vector3.UP * FLOW_STEP_LIFT * sin(PI * u)) * back
+		# Each foot moves out, and back in, only while it is in the air (the drawn hop, or its own
+		# next step): a planted foot holds its wide place. Before, the feet slid back in along the
+		# floor 0.3 s after landing (footwork course: 8% of planted ticks sliding, standing).
+		var wide_now: float = _flow_wide
+		if real and delta > 0.0:
+			var foot_free: bool = hop > 0.004 or (leg_ik != null and not bool(leg_ik.right_foot_locked if i == 0 else leg_ik.left_foot_locked))
+			if foot_free or not on: _wide_feet[i] = move_toward(_wide_feet[i], _flow_wide if on else 0.0, delta / 0.08)
+			if wide_each > 0.001: _wide_out[i] = lerpf(_wide_out[i], wide_each, 1.0 if _wide_feet[i] < 0.02 else 0.0)   # how far out is fixed at take-off
+			wide_now = _wide_feet[i]
+		var move: Vector3 = Vector3.UP * hop + side_axis * ((_wide_out[i] if real else wide_each) * wide_now * (1.0 if i == 0 else -1.0))
+		if real:
+			# The near foot pulls in under the body (gravity step): a lifted drawn step for the first
+			# half of GRAVITY_TIME. It then holds its place while planted and gives the offset back
+			# only once the foot is in the air again. (Fading it on a clock slid the planted foot
+			# 2-3 cm a tick: footwork course, 4-8% of planted ticks on every start.)
+			if _pull_foot < 0 and inside >= 0 and _flow_t < GRAVITY_TIME * 0.5:
+				_pull_foot = inside
+				_pull_dir = _flow_dir
+			if i == _pull_foot:
+				var planted_now: bool = leg_ik != null and bool(leg_ik.right_foot_locked if i == 0 else leg_ik.left_foot_locked)
+				if _flow_t < GRAVITY_TIME * 0.5: _pull_w = maxf(_pull_w, smoothstep(0.0, 1.0, u))   # never back out while planted (a new start on a foot still held)
+				elif delta > 0.0 and (not planted_now or not on): _pull_w = move_toward(_pull_w, 0.0, delta / 0.06)
+				move += -_pull_dir * FLOW_PULL * _pull_w + Vector3.UP * (FLOW_STEP_LIFT * sin(PI * u) if _flow_t < GRAVITY_TIME * 0.5 else 0.0)
+				if _pull_w <= 0.001 and _flow_t >= GRAVITY_TIME * 0.5: _pull_foot = -1
+		elif i == inside:
+			move += (_flow_dir * FLOW_STEP * smoothstep(0.0, 1.0, u) + Vector3.UP * FLOW_STEP_LIFT * sin(PI * u)) * back   # the old way: the near foot steps out
 		var leg = legs[i][0]
 		if move.length_squared() > 1e-10: add.call(leg.foot_pivot, Transform3D(Basis.IDENTITY, move))
 		# Knee: two-bone placement from the moved hip to the moved ankle, bending the way it did.
