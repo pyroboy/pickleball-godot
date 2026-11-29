@@ -50,17 +50,20 @@ Research and rules: `docs/FOOTWORK_RESEARCH.md`. Switch `feet_stay_planted` (`pe
 | 9 | Side moves at any speed step lead / close, feet 0.26-1.05 m apart; the running shuffle from 2.3 m/s | `_side_stride_amount` | gameplay feet |
 | 10 | Step landings stay out of the kitchen while the body is out of it | `_keep_out_of_kitchen` | gameplay feet |
 | 11 | Planted feet drawn where they stand, at floor height, in every move | `card_motion_layer.gd` `_shuffle_low` | drawn only |
+| 12 | Split step by the numbers (switch `split_real`): up at the opponent's contact, down 150 ms later, on every contact while standing; feet land 0.76 m apart; a 3 cm dip instead when already moving | `card_motion_layer.gd` `_footwork_flow` | drawn only |
+| 13 | Gravity step the right way round: on the read the near foot pulls 7 cm in under the body while the body drops and leans toward the ball (it stepped out before: the slow jab step) | same | drawn only |
 
 Measured (`tools/foot_skate.py`, rally segments): planted-foot slide 0% on every side move
 (was 5-33%), dragged steps 2 (was 76), floating feet 3% (was 11%). Match bench `planted2`: rules
 PASS, no kitchen foot faults.
+Split step: 89 drawn hops in a 60 s match, each after an opponent's contact (was 36, before it).
 
 ## Next, in order (sequences in `docs/FOOTWORK_RESEARCH.md` section 4)
 
-1. Split step by the numbers: land about 150 ms after the opponent's contact (now 25 ms), feet
-   about half the body height apart, far foot down first; a drifting split while coming to the net.
-2. Gravity step the right way round: the near foot pulls in under the body (now it steps out
-   toward the ball, which is the slow jab step).
+1. Split step: far foot down first (one physics tick apart at most, so it may not show); the
+   gameplay feet keep their own timing (moving them to the research timing stretched contacts:
+   bench `split1`).
+2. (done: rows 12-13)
 3. Backward: drop step, then a side-on shuffle; crossover and run for a deep lob. No long backpedal.
 4. Moves of 2 m or more: crossover first step, running steps, big outside-foot plant.
 5. Last reach: outside-foot lunge timed to contact, a hop when there is no time for two steps,

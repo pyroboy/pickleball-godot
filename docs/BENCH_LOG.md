@@ -3632,3 +3632,35 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.6 / p90 9.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 20.1 / p90 33.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
 - Verdict: keep. Step landings held out of the kitchen while the body is out of it: no kitchen foot faults in 11 points (planted1: 2 in 5); points end as with it off (ball_in_net 5, double_bounce 4). Rules all PASS: no late pose switch (off: 1), stretched contacts 4.3% (off 4.5%), snap-back 3.1% (off 2.6%), head-to-ball over 15 cm 4.5% (off 2.1%, limit 5%), wobble 15%. Motion bench (rally segments): planted-foot slide 0% on every side move (off 5-33%), dragged steps 2 (off 76), 3-6 steps a second (off up to 13), one long push-off stride on a full flick.
+
+## 2026-11-29 22:12 · split1 · bench_seeds
+- Objective: split_real (take-off at the opponent's contact, landing 150 ms later, every strike when standing): rules PASS and points / hits no worse than planted2 (same tree, split_real off); keep if so
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like planted2 for the per-hit rules) · wall 23 s
+- Data:
+  - == split1: 3 seeds
+  - points 9 (ball_in_net 5, double_bounce 3, body_hit 1) | AI hits 226
+  - contact snap-back 8 of 238 hits (3%) | head-to-ball over 15 cm 8 | median gap per seed 4.6, 4.7, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 34 of 226 | paddle flutter episodes 200 | pose changed in last 0.3 s 1 of 238 (+10 reflex blocks on balls inside the reaction delay)
+  - serves 12, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 16 of 226 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - FAIL  stretched contacts on at most 5% of AI hits: 7.1%
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 16.9 / p90 9.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.6 / p90 8.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 20.1 / p90 33.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
+- Verdict: discard. Timing the gameplay split to the research (take-off at the opponent's contact, landing 150 ms later, on every strike) holds the gameplay feet 150 ms longer after each contact: stretched contacts 7.1% FAIL (planted2 4.3%), 1 late pose switch. Reverted; the timed hop is drawn on the cards only (split2).
+
+## 2026-11-29 22:13 · split2 · bench
+- Objective: split_real drawn only: gameplay joints IDENTICAL to planted2 (visual only)
+- Seeds: 1 × 60 s · wall 11 s
+- Base: planted2_s1: IDENTICAL within 1.00 mm
+- Verdict: keep. split_real drawn only: gameplay joints IDENTICAL to planted2 (visual only).
+
+## 2026-11-29 22:14 · split3 · bench
+- Objective: split_real drawn: do the drawn hops (after each opponent contact) and moving dips show in a match? count from the frame log
+- Seeds: 1 × 60 s · wall 16 s
+- Verdict: keep. 89 drawn split hops in 60 s (4 players), each up at an opponent's contact and down 150 ms later, peak 3.9 cm, plus dips on the move (split3_off: 36 hops, before the contact).
+
+## 2026-11-29 22:14 · split3_off · bench
+- Objective: split_real off: drawn hop count base for split3
+- Seeds: 1 × 60 s · wall 15 s
+- Verdict: base for split3: 36 drawn hops in 60 s.

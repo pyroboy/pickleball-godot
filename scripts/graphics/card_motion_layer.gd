@@ -55,6 +55,17 @@ const REACT_ARM_WALK: = 0.9   # m/s: from here the arm stays down
 const FLOW_HOP: = 0.04        # m the feet leave the ground in the split step (gameplay: 0.025 at most)
 const FLOW_WIDE: = 0.045      # m each foot lands farther out
 const FLOW_STEP: = 0.11       # m the inside foot steps toward the ball on the read (the gravity step)
+## Split step by the research (PerfToggles.split_real, docs/FOOTWORK_RESEARCH.md): the feet land
+## about SPLIT_WIDTH apart (wide and low), spreading already in the air; on the read the near foot
+## pulls in under the body (the gravity step: the body falls toward the ball; stepping the near
+## foot out is the jab step, the slowest start: Bragg & Andriacchi 2001); a player already moving
+## dips instead of hopping (players split at 0.6-1.9 m/s without stopping: Filipcic et al. 2017).
+const SPLIT_WIDTH: = 0.76      # m between the feet at the split landing
+const SPLIT_WIDE_MAX: = 0.10   # m each foot moves out at most
+const FLOW_PULL: = 0.07        # m the near foot pulls in under the body on the read
+const SPLIT_FLIGHT: = 0.15     # s in the air: take-off at the opponent's contact, landing about 150 ms after it (Mecheri et al. 2019)
+const SPLIT_DIP: = 0.03        # m the body dips on a split taken while moving
+const SPLIT_DIP_TIME: = 0.22   # s
 const FLOW_STEP_LIFT: = 0.035
 const GRAVITY_TIME: = 0.30    # s the drop-and-lean into a move lasts
 const GRAVITY_DROP: = 0.04    # m the body drops as the inside foot unweights
@@ -100,6 +111,9 @@ var _expressions = null       # CardExpressions: idle / ready moods while standi
 var _expr_amount: = 0.0
 var _react_arm: = 1.0          # 0..1 how much of a reaction's arm motion shows (0 while walking)
 var _flow_wide: = 0.0          # 0..1 feet landed wide after the split
+var _dip_t: = 99.0             # s since a split taken on the move (the body dips for SPLIT_DIP_TIME)
+var _dip_serial: = -1          # split landings seen
+var _hop_t: = 99.0             # s since the drawn split hop took off
 var _flow_t: = 99.0            # s since the read (the gravity step plays from 0 to GRAVITY_TIME)
 var _flow_dir: = Vector3.ZERO  # where the move goes (unit, flat)
 var _flow_was_push: = false
@@ -781,8 +795,30 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 	if _speed < 0.15: _flow_was_still = true
 	elif _speed > 0.5: _flow_was_still = false
 	if delta > 0.0: _flow_t += delta
-	_flow_wide = move_toward(_flow_wide, 1.0 if on and phase in ["split_land", "push_off"] else 0.0, delta / 0.07) if delta > 0.0 else 0.0
+	var real: bool = PerfToggles.split_real
+	var wide_phases: Array = ["split_unweight", "split_land", "push_off"] if real else ["split_land", "push_off"]
+	_flow_wide = move_toward(_flow_wide, 1.0 if on and phase in wide_phases else 0.0, delta / (0.10 if real else 0.07)) if delta > 0.0 else 0.0
+	# A split taken on the move: no hop (the feet are stepping), the body dips and comes back.
+	# The gameplay split (split_step_timing.gd) is over 25 ms after the contact and only when the
+	# swing was seen coming; its landing count ticks at about the contact either way. The drawn
+	# hop starts there: up at the contact, down SPLIT_FLIGHT later. (Timing the gameplay feet
+	# that way held them 150 ms longer: stretched contacts 4.3% -> 7.1%, bench split1.)
+	var landings: int = int(split.get("landing_serial", _dip_serial))
+	if real and on and landings != _dip_serial and _dip_serial >= 0:
+		if _speed > 0.3: _dip_t = 0.0
+		else: _hop_t = 0.0
+	_dip_serial = landings
+	if delta > 0.0:
+		_dip_t += delta
+		_hop_t += delta
+	var in_air: bool = real and on and _hop_t < SPLIT_FLIGHT
+	if real and on and _hop_t < SPLIT_FLIGHT + 0.25: _flow_wide = move_toward(_flow_wide, 1.0, delta / 0.10) if delta > 0.0 else _flow_wide
+	var dip: float = SPLIT_DIP * sin(PI * clampf(_dip_t / SPLIT_DIP_TIME, 0.0, 1.0)) if real and on and _dip_t < SPLIT_DIP_TIME else 0.0
 	var hop: float = FLOW_HOP * clampf(float(split.get("foot_lift", 0.0)) / 0.025, 0.0, 1.0) if on else 0.0
+	if real:
+		# The gameplay feet's own small lift before the contact is drawn as staying down (the
+		# sink before take-off); the hop shown is the one after the contact.
+		hop = (FLOW_HOP * sin(PI * clampf(_hop_t / SPLIT_FLIGHT, 0.0, 1.0)) if in_air else 0.0) - (clampf(float(split.get("foot_lift", 0.0)), 0.0, 0.025) if on else 0.0)
 	var g: float = sin(PI * clampf(_flow_t / GRAVITY_TIME, 0.0, 1.0)) if on and not swinging and _flow_t < GRAVITY_TIME else 0.0
 	# --- diagonal turn
 	var want_turn: = 0.0
@@ -800,8 +836,8 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 			if to_ball.length_squared() > 1.0 and to_ball.dot(fwd) > 0.0:
 				want_turn += clampf(rad_to_deg(fwd.signed_angle_to(to_ball.normalized(), Vector3.UP)) * WATCH_SHARE, -WATCH_TURN_DEG, WATCH_TURN_DEG)
 	_diag = lerpf(want_turn, _diag, pow(0.5, delta / 0.09)) if delta > 0.0 else want_turn
-	flow = Vector3(hop, GRAVITY_DROP * g, _diag)
-	if hop <= 1e-4 and g <= 1e-3 and _flow_wide <= 1e-3 and absf(_diag) < 0.3: return
+	flow = Vector3(hop, GRAVITY_DROP * g + dip, _diag)
+	if absf(hop) <= 1e-4 and g <= 1e-3 and _flow_wide <= 1e-3 and absf(_diag) < 0.3 and dip <= 1e-4: return
 	var legs: Array = []
 	for name in ["right_leg_node", "left_leg_node"]:
 		var leg = player.get(name)
@@ -814,7 +850,7 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 	var torso: Node3D = body.get_node_or_null("TorsoMesh")
 	var hip_p: Vector3 = _drawn(hips if hips else body)
 	# --- body: up with the hop, down and leaning with the gravity step, turned for a diagonal
-	var lift: = Transform3D(Basis.IDENTITY, Vector3.UP * (hop * 0.6 - GRAVITY_DROP * g))
+	var lift: = Transform3D(Basis.IDENTITY, Vector3.UP * ((hop * 0.6 if hop > 0.0 else hop) - GRAVITY_DROP * g - dip))
 	var lean: = Transform3D.IDENTITY
 	if g > 1e-3 and _flow_dir.length_squared() > 0.5:
 		lean = _turn_about(hip_p, Vector3.UP.cross(_flow_dir).normalized(), deg_to_rad(GRAVITY_LEAN_DEG) * g)
@@ -846,9 +882,13 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 	if g > 1e-3: inside = 0 if (legs[0][3] - mid).dot(_flow_dir) >= (legs[1][3] - mid).dot(_flow_dir) else 1
 	var u: float = clampf(_flow_t / (GRAVITY_TIME * 0.5), 0.0, 1.0)
 	var back: float = 1.0 - smoothstep(0.55, 1.0, _flow_t / GRAVITY_TIME)   # the gameplay feet take over
+	var wide_each: float = FLOW_WIDE
+	if real: wide_each = clampf((SPLIT_WIDTH - absf((legs[0][3] - legs[1][3]).dot(side_axis))) * 0.5, 0.0, SPLIT_WIDE_MAX)
 	for i in 2:
-		var move: Vector3 = Vector3.UP * hop + side_axis * (FLOW_WIDE * _flow_wide * (1.0 if i == 0 else -1.0))
-		if i == inside: move += (_flow_dir * FLOW_STEP * smoothstep(0.0, 1.0, u) + Vector3.UP * FLOW_STEP_LIFT * sin(PI * u)) * back
+		var move: Vector3 = Vector3.UP * hop + side_axis * (wide_each * _flow_wide * (1.0 if i == 0 else -1.0))
+		if i == inside:
+			var step_way: Vector3 = -_flow_dir * FLOW_PULL if real else _flow_dir * FLOW_STEP   # the near foot pulls in (gravity step) / steps out (old)
+			move += (step_way * smoothstep(0.0, 1.0, u) + Vector3.UP * FLOW_STEP_LIFT * sin(PI * u)) * back
 		var leg = legs[i][0]
 		if move.length_squared() > 1e-10: add.call(leg.foot_pivot, Transform3D(Basis.IDENTITY, move))
 		# Knee: two-bone placement from the moved hip to the moved ankle, bending the way it did.
