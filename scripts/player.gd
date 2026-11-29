@@ -149,6 +149,9 @@ var left_leg_node: Node3D = null
 var skeleton: Skeleton3D = null
 var skeleton_bones: Dictionary = {}
 var current_velocity: Vector3 = Vector3.ZERO
+## The ground velocity this player is asking for before acceleration (stick fully pushed = top
+## speed). Read by the footwork only (player_leg_ik.gd: a full-speed flick from planted feet).
+var move_wish: Vector3 = Vector3.ZERO
 # Your own player (user, 2026-11-26: realistic footwork, no gliding): was 72 / 84 / 34, which
 # put you at full speed in under two ticks. Still quicker than the AI's, so the stick stays
 # responsive: full speed in about a quarter of a second.
@@ -459,11 +462,14 @@ func _perf_physics_process(delta: float) -> void:
 		input_dir = input_dir.normalized()
 
 	velocity = between.velocity_for(get_actor_id()) if between != null else input_dir * move_speed
+	move_wish = Vector3.ZERO if between != null else input_dir * move_speed
 	if between == null and is_ai and ai_brain:
 		velocity = ai_brain.ground_velocity(input_dir, delta) if ai_movement_enabled else Vector3.ZERO
 	if between == null and not is_ai and posture and posture.human_contact != null:
 		velocity = posture.human_contact.footwork.movement(delta, input_dir)
-	if special_movement: velocity = erne_action.ground_velocity()
+	if special_movement:
+		velocity = erne_action.ground_velocity()
+		move_wish = erne_action.wish_velocity() if erne_action.has_method("wish_velocity") else velocity
 	var assisted: bool = posture != null and posture.human_contact != null and posture.human_contact.footwork.active
 	if between == null and not is_ai and not assisted and not special_movement and not (posture and posture.editor_preview_mode):
 		var human = posture.human_contact if posture != null else null

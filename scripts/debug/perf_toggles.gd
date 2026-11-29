@@ -46,11 +46,12 @@ static var side_even_rhythm: bool = true    # footwork: side strides step at one
 static var side_spread_cap: bool = true     # footwork: side strides: widest feet apart follows the moment (cruise 1.1-1.35, push-off 1.45, brake 0.9, last reach 1.45 m)
 static var feet_and_knees: bool = true      # cards: moving, the lead toe turns toward the travel and knees push out over the toes (visual only)
 static var side_lunge: bool = true          # cards: side strides drawn as a lunge (trail leg straight, lead leg bent; visual only)
+static var feet_stay_planted: bool = true   # footwork: planted feet never slide or float; the long lunge stride only on a full-speed flick from planted feet or the last reach for a ball; every other step is lifted (docs/FOOTWORK_RESEARCH.md)
 static var side_strides: bool = true         # footwork: side moves step as long lead strides, trail foot pushes / drags then closes (off: stance-shaped small steps)
 static var stroke_stance_steps: bool = true  # footwork: while a stroke pose shows, shuffle steps and the run stop land in that pose's stance (Wind-up feet, then Contact feet)
 
 const NAMES: Array[String] = [
-	"side_stretch", "side_stretch_distance", "side_strides", "side_lunge", "feet_and_knees", "backpedal_lead", "side_reverse", "side_spread_cap", "side_even_rhythm", "side_strides_fast", "side_strides_fast_only", "side_no_limp", "stroke_stance_steps", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
+	"side_stretch", "side_stretch_distance", "feet_stay_planted", "side_strides", "side_lunge", "feet_and_knees", "backpedal_lead", "side_reverse", "side_spread_cap", "side_even_rhythm", "side_strides_fast", "side_strides_fast_only", "side_no_limp", "stroke_stance_steps", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
 	"single_physics_step", "display_paced_30", "human_plan_once", "touch_on_change",
 	"contact_idle_skip", "contact_lean", "card_redraw_on_change", "ai_plan_once", "crowd_offscreen_skip",
 	"material_prewarm", "env_bake_cache", "pose_math_cache", "swing_restore_light", "hand_turn_closed_form",
@@ -88,6 +89,7 @@ static func set_toggle(toggle_name: String, value: bool) -> void:
 		"native_math": native_math = value
 		"side_stretch": side_stretch = value
 		"side_strides": side_strides = value
+		"feet_stay_planted": feet_stay_planted = value
 		"side_lunge": side_lunge = value
 		"feet_and_knees": feet_and_knees = value
 		"backpedal_lead": backpedal_lead = value
@@ -109,6 +111,7 @@ static func get_toggle(toggle_name: String) -> bool:
 	match toggle_name:
 		"side_stretch": return side_stretch
 		"side_strides": return side_strides
+		"feet_stay_planted": return feet_stay_planted
 		"side_lunge": return side_lunge
 		"feet_and_knees": return feet_and_knees
 		"backpedal_lead": return backpedal_lead

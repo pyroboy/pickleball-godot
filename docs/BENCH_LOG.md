@@ -3587,3 +3587,48 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.7 / p90 14.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.91 ms per tick (budget average 3 ms)  OK
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 19.7 / p90 32.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.90 ms per tick (budget average 3 ms)  OK
 - Verdict: discard. The reach check on feet pulled in to the mesh legs' reach changed nothing (identical to nolimp1): not the link to the late switch; reverted.
+
+## 2026-11-29 22:07 · planted1 · bench_seeds
+- Objective: feet_stay_planted (no sliding planted feet, paced steps, long stride only on a flick or last reach): animation rules PASS, stretched contacts and faults no worse than the same tree with it off; keep if so
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like nolimp1 for the per-hit rules (stretched contacts about 4% of hits)) · wall 25 s
+- Needed data: leg.side_stride 55
+- Data:
+  - == planted1: 3 seeds
+  - points 5 (ball_in_net 2, momentum 1, kitchen_volley 1, double_bounce 1) | AI hits 274
+  - contact snap-back 2 of 282 hits (1%) | head-to-ball over 15 cm 4 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 25 of 274 | paddle flutter episodes 179 | pose changed in last 0.3 s 0 of 282 (+12 reflex blocks on balls inside the reaction delay)
+  - serves 8, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 8 of 274 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 17.9 / p90 9.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.94 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.3 / p90 8.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.93 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 15.7 / p90 9.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.90 ms per tick (budget average 3 ms)  OK
+- Verdict: superseded by planted2. Rules all PASS (stretched contacts 2.9%, snap-back 0.7%, no late pose switch), tick cost same as off, but 2 of 5 points ended on kitchen foot faults (kitchen_volley, momentum; off: 0 of 12): paced steps land further ahead of the body and reached over the line.
+
+## 2026-11-29 22:08 · planted1_off · bench_seeds
+- Objective: same tree, feet_stay_planted off: A/B base for planted1
+- Seeds: 1 2 3 × 120 s (why: A/B base for the 3-seed planted1) · wall 24 s
+- Data:
+  - == planted1_off: 3 seeds
+  - points 12 (ball_in_net 5, double_bounce 4, out_of_bounds 2, body_hit 1) | AI hits 222
+  - contact snap-back 6 of 235 hits (3%) | head-to-ball over 15 cm 5 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 23 of 222 | paddle flutter episodes 170 | pose changed in last 0.3 s 1 of 235 (+14 reflex blocks on balls inside the reaction delay)
+  - serves 13, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 10 of 222 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 23.1 / p90 9.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.93 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.2 / p90 8.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.92 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 19.0 / p90 33.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.96 ms per tick (budget average 3 ms)  OK
+- Verdict: A/B base for planted1 / planted2 (same totals as nolimp1: 12 points, 1 late pose switch FAIL, stretched 4.5%, snap-back 2.6%).
+
+## 2026-11-29 22:09 · planted2 · bench_seeds
+- Objective: feet_stay_planted with step landings kept out of the kitchen: kitchen foot faults gone (planted1 had 2 in 5 points, off had 0 in 12), rules still PASS; keep if so
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like planted1 (faults are rare: about 9 points a seed)) · wall 23 s
+- Needed data: leg.side_stride 47, leg.kitchen_keep_out 36
+- Data:
+  - == planted2: 3 seeds
+  - points 11 (ball_in_net 5, double_bounce 4, out_of_bounds 1, body_hit 1) | AI hits 211
+  - contact snap-back 7 of 224 hits (3%) | head-to-ball over 15 cm 10 | median gap per seed 4.7, 4.7, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 31 of 211 | paddle flutter episodes 187 | pose changed in last 0.3 s 0 of 224 (+9 reflex blocks on balls inside the reaction delay)
+  - serves 13, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 9 of 211 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 18.7 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.6 / p90 9.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 20.1 / p90 33.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
+- Verdict: keep. Step landings held out of the kitchen while the body is out of it: no kitchen foot faults in 11 points (planted1: 2 in 5); points end as with it off (ball_in_net 5, double_bounce 4). Rules all PASS: no late pose switch (off: 1), stretched contacts 4.3% (off 4.5%), snap-back 3.1% (off 2.6%), head-to-ball over 15 cm 4.5% (off 2.1%, limit 5%), wobble 15%. Motion bench (rally segments): planted-foot slide 0% on every side move (off 5-33%), dragged steps 2 (off 76), 3-6 steps a second (off up to 13), one long push-off stride on a full flick.

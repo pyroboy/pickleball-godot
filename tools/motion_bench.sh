@@ -7,6 +7,8 @@
 #               gameplay joints IDENTICAL / DIVERGED: IDENTICAL = the change is visual only)
 #   ACTOR=n     which player walks the course (default 0)
 #   PICKLEBALL_CARD_MOTION=0   card motion off (A/B)
+#   TOGGLES=a=0,b=0   PerfToggles switched for this run (scripts/debug/perf_toggles.gd)
+#   QUIET=1     no wide report (use python3 tools/foot_skate.py <name> [base] for the feet)
 # -> logs/motion_bench/<name>.json (+ .log only when it had script errors)
 # Use tools/bench.sh instead when the change can alter gameplay (shots, ball, AI, contact).
 set -uo pipefail
@@ -19,15 +21,19 @@ if [ -z "${GODOT:-}" ]; then
     [ -n "$c" ] && [ -x "$c" ] && GODOT="$c" && break
   done
 fi
+PIN=()
+IFS=, read -ra TG <<< "${TOGGLES:-}"
+for kv in ${TG[@]+"${TG[@]}"}; do PIN+=(--set=perf.${kv%%=*}=$([ "${kv#*=}" = 0 ] && echo false || echo true)); done
 OUT="$PWD/logs/motion_bench/$NAME.json"
 LOG="logs/motion_bench/$NAME.log"
 rm -f "$OUT"
 "$GODOT" --headless --path . --fixed-fps 60 -s tools/motion_bench.gd -- --mobile-runtime --autoplay --doubles \
-  --seed=1 --viewport=720x1280 --mb-out="$OUT" --mb-actor=${ACTOR:-0} > "$LOG" 2>&1
+  --seed=1 --viewport=720x1280 --mb-out="$OUT" --mb-actor=${ACTOR:-0} ${PIN[@]+"${PIN[@]}"} > "$LOG" 2>&1
 ERRS=$(grep -cE 'SCRIPT ERROR|Parse Error' "$LOG")
 echo "[$NAME] script errors: $ERRS"
 grep -hE 'SCRIPT ERROR|Parse Error' "$LOG" | sort | uniq -c | sort -rn | head -3
 [ "$ERRS" = 0 ] && rm -f "$LOG"
 [ -f "$OUT" ] || { echo "no output (see $LOG)"; exit 1; }
+[ -n "${QUIET:-}" ] && exit 0
 if [ -n "$BASE" ]; then python3 tools/motion_bench_report.py "$OUT" "$PWD/logs/motion_bench/$BASE.json"
 else python3 tools/motion_bench_report.py "$OUT"; fi

@@ -37,6 +37,36 @@ the game? Mostly not. This is what was there, what was built, and what is left.
 Dials are constants at the top of each file. Check with `tools/motion_bench.sh` (columns
 `hop`, `drop`, `turn`) and, for the split, a match frame log (`flow` in the drawn joints).
 
+## Built 2026-11-29: feet stay planted
+
+Research and rules: `docs/FOOTWORK_RESEARCH.md`. Switch `feet_stay_planted` (`perf_toggles.gd`).
+
+| # | Change | Where | Kind |
+|---|---|---|---|
+| 5 | A planted foot never slides: the foot in the air is put down before the planted one passes the leg's reach | `player_leg_ik.gd` `_side_drag` | gameplay feet |
+| 6 | The long push-off stride (and the drawn lunge) only on a full-speed flick from planted feet, once, or the last reach for a ball | `_side_flick`, `_side_stride_pick` | gameplay feet |
+| 7 | Every close is a lifted step; a toe drag (25 cm, 1 m/s at most) only on the last reach | same | gameplay feet |
+| 8 | Steps paced by speed: 2.6-5 steps a second, at most 0.9 m forward / 0.6 m backward (was up to 13 a second, 10 cm long) | `_step_period` | gameplay feet |
+| 9 | Side moves at any speed step lead / close, feet 0.26-1.05 m apart; the running shuffle from 2.3 m/s | `_side_stride_amount` | gameplay feet |
+| 10 | Step landings stay out of the kitchen while the body is out of it | `_keep_out_of_kitchen` | gameplay feet |
+| 11 | Planted feet drawn where they stand, at floor height, in every move | `card_motion_layer.gd` `_shuffle_low` | drawn only |
+
+Measured (`tools/foot_skate.py`, rally segments): planted-foot slide 0% on every side move
+(was 5-33%), dragged steps 2 (was 76), floating feet 3% (was 11%). Match bench `planted2`: rules
+PASS, no kitchen foot faults.
+
+## Next, in order (sequences in `docs/FOOTWORK_RESEARCH.md` section 4)
+
+1. Split step by the numbers: land about 150 ms after the opponent's contact (now 25 ms), feet
+   about half the body height apart, far foot down first; a drifting split while coming to the net.
+2. Gravity step the right way round: the near foot pulls in under the body (now it steps out
+   toward the ball, which is the slow jab step).
+3. Backward: drop step, then a side-on shuffle; crossover and run for a deep lob. No long backpedal.
+4. Moves of 2 m or more: crossover first step, running steps, big outside-foot plant.
+5. Last reach: outside-foot lunge timed to contact, a hop when there is no time for two steps,
+   push back off the outside leg, crossover step to recover.
+6. Plant timing against the paddle keys: outside foot down before the forward swing starts.
+
 ## Not built
 
 - A real diagonal crossover in the gameplay legs (outside leg driving across with the hips

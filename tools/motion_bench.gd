@@ -40,6 +40,21 @@ const BACK_FAST := [["ret_a", 1.8, 0.0, 4.0], ["ret_a_stop", 0.6, 0.0, 0.0], ["b
 	["ret_d", 0.9, 0.0, 4.0], ["ret_d_stop", 0.6, 0.0, 0.0], ["diag_back_l", 0.9, -3.0, -3.0], ["diag_back_l_stop", 0.8, 0.0, 0.0],
 	["ret_e", 1.0, 0.0, 4.0], ["ret_e_stop", 0.6, 0.0, 0.0], ["diag_back_full", 0.7, 4.1, -4.1], ["diag_back_full_stop", 0.8, 0.0, 0.0]]
 
+## Rally footwork, with the ball in play (the segments above run between points, where a standing
+## player is drawn in an idle stance and the first steps blend out of it). name, seconds, forehand
+## m/s, forward m/s, acceleration. Full-speed flicks from planted feet (the stick pushed all the
+## way, player.gd MANUAL_ACCEL 18): one long push-off stride, then quick steps. "push" and the
+## side_NN moves ask for less than top speed: paced lead / close steps, no long stride.
+const LIVE := [["live_stand", 0.8, 0.0, 0.0, 30.0],
+	["flick_r", 0.55, 5.8, 0.0, 18.0], ["flick_r_stop", 0.9, 0.0, 0.0, 30.0], ["flick_l", 0.55, -5.8, 0.0, 18.0], ["flick_l_stop", 0.9, 0.0, 0.0, 30.0],
+	["push_r", 0.9, 2.0, 0.0, 18.0], ["push_r_stop", 0.8, 0.0, 0.0, 30.0], ["push_l", 0.9, -2.0, 0.0, 18.0], ["push_l_stop", 0.8, 0.0, 0.0, 30.0],
+	["side_08_r", 1.4, 0.8, 0.0, 18.0], ["side_08_l", 1.4, -0.8, 0.0, 18.0], ["side_15_r", 1.4, 1.5, 0.0, 18.0], ["side_15_l", 1.4, -1.5, 0.0, 18.0],
+	["side_25_r", 1.2, 2.5, 0.0, 18.0], ["side_25_l", 1.2, -2.5, 0.0, 18.0], ["side_stop", 0.8, 0.0, 0.0, 30.0],
+	["turn_r", 0.4, 2.6, 0.0, 24.0], ["turn_l", 0.4, -2.6, 0.0, 24.0], ["turn_r", 0.4, 2.6, 0.0, 24.0], ["turn_l", 0.4, -2.6, 0.0, 24.0], ["turn_stop", 0.8, 0.0, 0.0, 30.0],
+	["fwd_12", 1.2, 0.0, 1.2, 18.0], ["fwd_stop", 0.6, 0.0, 0.0, 30.0], ["back_15", 1.2, 0.0, -1.5, 18.0], ["back_15_stop", 0.6, 0.0, 0.0, 30.0],
+	["fwd_diag_r", 1.0, 1.6, 1.6, 18.0], ["fwd_diag_stop", 0.6, 0.0, 0.0, 30.0], ["back_diag_l", 1.0, -1.6, -1.6, 18.0], ["back_diag_stop", 0.6, 0.0, 0.0, 30.0],
+	["back_diag_fast_r", 0.8, 3.0, -3.0, 18.0], ["back_diag_fast_stop", 0.8, 0.0, 0.0, 30.0], ["fwd_run", 0.9, 0.0, 4.5, 18.0], ["fwd_run_stop", 0.8, 0.0, 0.0, 30.0]]
+
 var _course: Array = []   # COURSE plus one standing segment per reaction ("react:<name>")
 var _out := ""
 var _actor := 0
@@ -66,8 +81,10 @@ class CourseMove extends RefCounted:
 	var active := true
 	var _taken_off := false
 	var vel := Vector3.ZERO
+	var wish := Vector3.ZERO   # the velocity the course asks for (the stick's push)
 	func before_physics(_d, _b) -> void: pass
 	func ground_velocity() -> Vector3: return vel
+	func wish_velocity() -> Vector3: return wish
 	func maybe_start_ai(_a = null, _b = null, _c = null) -> bool: return false
 	func notify_hit() -> void: pass
 	func reset() -> void: pass
@@ -93,6 +110,7 @@ func _initialize() -> void:
 		_course.append(["%s_stop" % z[0], 0.8, 0.0, 0.0])
 	for b in SLOW_SIDE: _course.append([b[0], b[1], b[2], b[3], ZIG_ACCEL])
 	for b in BACK_FAST: _course.append([b[0], b[1], b[2], b[3], ZIG_ACCEL])
+	for b in LIVE: _course.append([b[0], b[1], b[2], b[3], b[4], true])
 	var R = load("res://scripts/graphics/card_reactions.gd")
 	for name in R.REACTIONS:
 		_course.append(["react:" + name, R.duration(name) + 0.4, 0.0, 0.0])
@@ -148,9 +166,11 @@ func _physics(delta: float) -> void:
 	if _seg_t == 0.0 and _rig != null and _rig.get("_motion") != null and _rig._motion._expressions != null:
 		_rig._motion._expressions.force(str(seg[0]).trim_prefix("expr:") if str(seg[0]).begins_with("expr:") else ("idle" if str(seg[0]).begins_with("stance:") else ""))
 		if _rig._motion._stance != null: _rig._motion._stance.force(int(str(seg[0]).trim_prefix("stance:")) if str(seg[0]).begins_with("stance:") else -1)
+	if _game.ball != null: _game.ball.is_in_play = seg.size() > 5 and bool(seg[5])   # rally footwork segments: the ball is in play
 	var target: Vector3 = _fh * float(seg[2]) + _fwd * float(seg[3])
 	_vel = _vel.move_toward(target, (float(seg[4]) if seg.size() > 4 else ACCEL) * delta)
 	_move.vel = _vel
+	_move.wish = target
 	# No move spot, like your own joystick moves: the player is AI-driven (autoplay), and its frozen
 	# AI move target read as a spot the course walks past (side strides then stopped mid-move).
 	var brain = _p.get("ai_brain")

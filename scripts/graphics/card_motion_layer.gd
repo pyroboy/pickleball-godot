@@ -890,15 +890,24 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 	# as the farther leg needs to reach it.
 	var stride: float = 0.0
 	if enabled() and not _rig._raw and feet != null: stride = clampf(float(feet.get("side_stride_recent")), 0.0, 1.0)
+	# Feet stay planted (docs/FOOTWORK_RESEARCH.md): in every move, not only side strides, the drawn
+	# foot is where the foot really stands. The hidden mesh leg pulls a foot it cannot reach along
+	# with the body: runs and backpedals drew 10-20% of planted frames sliding. Not while standing
+	# straight between points (the standing stances place the drawn feet themselves).
+	var real_w: float = stride
+	if PerfToggles.feet_stay_planted and enabled() and not _rig._raw and feet != null and bool(feet.get("feet_initialized")):
+		real_w = maxf(real_w, 1.0 - smoothstep(0.0, 0.3, _stand_w))
 	var need: = 0.0
 	for i in 2:
 		var it: Array = legs[i]
 		var off: = Vector3.ZERO
-		if stride > 0.0:
+		if real_w > 0.0:
 			var real: Vector3 = feet.right_foot_smooth if i == 0 else feet.left_foot_smooth
 			off = real - _plain(it[0].foot_pivot)   # same clock as the drawn joints: a planted foot is drawn exactly where it stands
-			off.y = 0.0
-			off *= smoothstep(0.0, 1.0, stride)
+			# Height too: a mesh leg that cannot reach its foot holds it up off the floor (the drawn
+			# trail foot hovered up to 11 cm while planted). Off: the old flat offset.
+			if not PerfToggles.feet_stay_planted: off.y = 0.0
+			off *= smoothstep(0.0, 1.0, real_w)
 		it.append(off)
 		if off.length_squared() < 1e-6: continue
 		var reach: float = (_plain(it[0].thigh_pivot).distance_to(_plain(it[0].shin_pivot)) + _plain(it[0].shin_pivot).distance_to(_plain(it[0].foot_pivot))) * REACH_SHARE
@@ -968,7 +977,7 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 	if delta > 0.0: _reach_drop = move_toward(_reach_drop, need, delta * (REACH_SINK if need > _reach_drop else REACH_RISE))
 	else: _reach_drop = need
 	var drop: float = maxf(SHUFFLE_DROP * smoothstep(0.0, 1.0, _low), _reach_drop)
-	if drop <= 0.0005 and stride <= 0.0 and absf(_lunge_shift) <= 0.0005: return
+	if drop <= 0.0005 and real_w <= 0.0 and absf(_lunge_shift) <= 0.0005: return
 	shuffle_drop = drop
 	reach_drop = _reach_drop
 	lunge_shift = _lunge_shift
