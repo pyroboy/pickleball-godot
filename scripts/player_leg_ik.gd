@@ -894,9 +894,32 @@ const SIDE_BURST_EXTRA := 0.15        # m added to the stride's reach on a hard 
 const SIDE_BURST_ACCEL := Vector2(1.0, 5.0)   # m/s2 sideways speed-up: burst starts / is full
 const SIDE_BRAKE_ACCEL := Vector2(1.0, 6.0)   # m/s2 sideways slow-down: brake starts / is full
 const SIDE_REVERSE_BRAKE := 0.5      # brake share (SIDE_BRAKE_ACCEL) past which the trail closes without the drag delay
-## Widest the feet are apart along the travel in side strides (user's call, 2026-11-29: 1.1 m, then 1.25 m; first "allow
-## 1.1 m widest"; a steady 2.6 m/s run had the lead 0.75 m out and the trail 0.77 m behind, 1.5 m).
-const SIDE_SPREAD_MAX := 1.25
+## Widest the feet are apart along the travel in side strides: adaptive (user's call, 2026-11-29,
+## after a fixed 1.1 m then 1.25 m looked bad): a coached shuffle keeps its base, never splits.
+## Steady speed 0.95 m (1 m/s) to 1.15 m (2 m/s and over), push-off from a stop 1.25 m, braking / turning 0.80 m, a short move no wider
+## than 0.55 m + the distance still to go, and 1.25 m only on the last reach for a ball (AI contact
+## within SIDE_REACH_WINDOW, or your held shot's lunge plan). At the limit the trail steps in at once
+## (no glide to keep up).
+## Even rhythm (user, 2026-11-29: "steps look jerky"): at 2 m/s the lead strode in 0.10 s, the trail
+## fell 0.6-0.8 m behind and snapped in over 0.12 s (feet up to 7 m/s, 4x the body). In a shuffle the
+## feet's spread swings by the body's travel over one lead + close cycle, so the step time follows the
+## widest spread this moment allows and the body's speed: (widest - close width) / (2 x speed), every
+## step (lead and close) alike. The trail drag eases in instead of jumping to the body's speed.
+const SIDE_STRIDE_TOP := 3.0        # m/s sideways: side strides up to here, the running cycle past it...
+const SIDE_STRIDE_TOP_EXIT := 3.3   # ...once striding, until here
+var _side_fast := false
+const SIDE_STEP_TIME := Vector2(0.12, 0.24)    # s per side step: quickest / slowest
+func _side_step_time(velocity: Vector3, widest: float) -> float:
+	var swing: float = maxf((widest if is_finite(widest) else SIDE_SPREAD_REACH) - SIDE_CLOSE_WIDTH, 0.2)
+	return clampf(swing / (2.0 * maxf(velocity.length(), 0.3)), SIDE_STEP_TIME.x, SIDE_STEP_TIME.y)
+const SIDE_SPREAD_CRUISE := Vector2(0.95, 1.15)   # m at 1 m/s / at SIDE_SPREAD_CRUISE_SPEED and over
+const SIDE_SPREAD_CRUISE_SPEED := 2.0
+const SIDE_SPREAD_BURST := 1.25
+const SIDE_SPREAD_BRAKE := 0.80
+const SIDE_SPREAD_SHORT := 0.55
+const SIDE_SPREAD_REACH := 1.25
+const SIDE_REACH_WINDOW := 0.45   # s before contact: the last reach
+const SIDE_REACH_LEFT := 0.30     # m still to go for the last reach to be needed
 const SIDE_REVERSE_LAND := 0.40      # m out from the body: a lead stride still in the air on a hard brake lands no further
 var _side_lead_dir := Vector3.ZERO   # travel direction of the lead stride in the air (ZERO: the step in the air is not one)
 const SIDE_ACCEL_HALFLIFE := 0.02     # s: the measured acceleration is eased a little (read per physics tick; more lags the first stride)
@@ -983,9 +1006,11 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	# feet were caught 1.5 m apart at the turn and held there about 0.3 s. Now a hard brake closes
 	# the trail at once, and after a reversal the far foot (the old lead) closes first.
 	var braking: bool = PerfToggles.side_reverse and smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -_side_accel.dot(dir)) > SIDE_REVERSE_BRAKE
+	var widest: float = _side_spread_max(base, dir, velocity) if PerfToggles.side_spread_cap else INF
 	if _side_last == "lead":
 		var spread: float = (feet[lead] - feet[trail]).dot(dir)
-		close_now = (trail_behind > SIDE_TRAIL_PUSH or spread > SIDE_CLOSE_SPREAD) and (_side_clock >= _side_close_after or caught or braking or trail_behind > SIDE_DRAG_HARD - 0.04)
+		var at_limit: bool = spread >= widest - 0.05   # the feet are as wide as this moment allows: step in now
+		close_now = (trail_behind > SIDE_TRAIL_PUSH or spread > SIDE_CLOSE_SPREAD) and (_side_clock >= _side_close_after or caught or braking or at_limit or trail_behind > SIDE_DRAG_HARD - 0.04)
 		if not close_now and not caught: return []
 	elif PerfToggles.side_reverse and trail_behind > SIDE_TRAIL_PUSH and lead_out >= 0.0:
 		close_now = true   # feet split around the body (a reversal): the far foot closes before the lead strides
@@ -999,7 +1024,8 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 		var length: float = Vector2(target.x - feet[trail].x, target.z - feet[trail].z).length()
 		var close_speed: float = maxf(SIDE_DRAG_CLOSE_SPEED, velocity.length() * SIDE_DRAG_CLOSE_RATIO)
 		PerfMonitor.record("leg.side_close", int(length * 1000.0))   # count + drag length (mm)
-		return [trail, _separate_target(target, trail), clampf(length / close_speed, 0.12, 0.26), SIDE_CLOSE_LIFT, Vector3.ZERO]
+		var close_time: float = _side_step_time(velocity, widest) if PerfToggles.side_even_rhythm else clampf(length / close_speed, 0.12, 0.26)
+		return [trail, _separate_target(target, trail), close_time, SIDE_CLOSE_LIFT, Vector3.ZERO]
 	if lead_out > stance_out + SIDE_STRIDE_CATCH: return []
 	var accel: float = _side_accel.dot(dir)
 	var burst: float = smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, accel)
@@ -1023,16 +1049,35 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 		if spot.is_finite(): reach = minf(reach, (spot - ahead).dot(dir) + stance_out)
 		reach = clampf(reach, stance_out, maxf(stance_out, out_max))
 		target = ahead + dir * reach + (offsets[lead] - dir * stance_out)
-		if PerfToggles.side_spread_cap: target -= dir * maxf((target - feet[trail]).dot(dir) - SIDE_SPREAD_MAX, 0.0)
+		target -= dir * maxf((target - feet[trail]).dot(dir) - widest, 0.0)
 		target.y = ANKLE_HEIGHT
 		length = Vector2(target.x - feet[lead].x, target.z - feet[lead].z).length()
-		time_taken = clampf(length / foot_speed, 0.10, 0.22)
+		time_taken = _side_step_time(velocity, widest) if PerfToggles.side_even_rhythm else clampf(length / foot_speed, 0.10, 0.22)
 	if length < SIDE_STRIDE_MIN_LENGTH: return []
 	PerfMonitor.record("leg.side_lead_burst" if burst > 0.5 else "leg.side_lead", int(length * 1000.0))   # count + stride length (mm)
 	_side_close_after = _side_clock + time_taken + SIDE_DRAG_DELAY
 	_side_last = "lead"
 	side_burst = burst
 	return [lead, _separate_target(target, lead), time_taken, SIDE_STRIDE_LIFT, dir]
+
+## Widest the feet may be apart along `dir` now (see SIDE_SPREAD_*).
+func _side_spread_max(base: Vector3, dir: Vector3, velocity: Vector3) -> float:
+	var accel: float = _side_accel.dot(dir)
+	var cruise: float = lerpf(SIDE_SPREAD_CRUISE.x, SIDE_SPREAD_CRUISE.y, clampf(inverse_lerp(1.0, SIDE_SPREAD_CRUISE_SPEED, absf(velocity.dot(dir))), 0.0, 1.0))
+	var widest: float = lerpf(lerpf(cruise, SIDE_SPREAD_BURST, smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, accel)), SIDE_SPREAD_BRAKE, smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -accel))
+	var spot: Vector3 = _move_spot()
+	if not spot.is_finite(): return widest
+	var left: float = maxf((spot - base).dot(dir), 0.0)
+	if left > SIDE_REACH_LEFT and _side_last_reach(): return SIDE_SPREAD_REACH
+	return minf(widest, SIDE_SPREAD_SHORT + left)
+
+## The last reach for a ball: the AI's chosen contact is close in time, or your held shot plans a lunge.
+func _side_last_reach() -> bool:
+	if _player.is_ai:
+		var brain = _player.get("ai_brain")
+		return brain != null and bool(brain.ai_selected_contact_reachable) and float(brain.ai_selected_contact_time) >= 0.0 and float(brain.ai_selected_contact_time) <= SIDE_REACH_WINDOW
+	var charged = _charged_footwork()
+	return charged != null and charged.active and bool(charged.plan.get("lunge", false))
 
 ## A lead stride in the air is re-aimed each tick so it lands no further out than the drawn legs
 ## reach (SIDE_DRAG_HARD) from where the body will really be by then: the stride's guess counted on
@@ -1042,19 +1087,14 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 ## on the side the body is leaving. Only ever shorter; the foot keeps its place and lift arc (the
 ## step's start point moves so the path passes where the foot is now).
 func _side_cut_stride(base: Vector3, velocity: Vector3) -> void:
-	if not (PerfToggles.side_reverse or PerfToggles.side_spread_cap): return
+	if not PerfToggles.side_reverse: return
 	var dir: Vector3 = _side_lead_dir
 	var s: float = smoothstep(0.0, 1.0, _step_elapsed / _step_duration)
 	if s > 0.85: return             # nearly down
 	var accel: float = _side_accel.dot(dir)
 	var rest: float = _step_duration - _step_elapsed
-	var land: float = INF
-	if PerfToggles.side_reverse:
-		land = maxf(velocity.dot(dir), 0.0) * rest + 0.5 * maxf(accel, 0.0) * rest * rest + SIDE_DRAG_HARD
-		if smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -accel) > SIDE_REVERSE_BRAKE: land = minf(land, SIDE_REVERSE_LAND)
-	if PerfToggles.side_spread_cap:   # never further than SIDE_SPREAD_MAX from the other (planted) foot
-		var other: Vector3 = left_foot_smooth if _active_side == 0 else right_foot_smooth
-		land = minf(land, (other - base).dot(dir) + SIDE_SPREAD_MAX)
+	var land: float = maxf(velocity.dot(dir), 0.0) * rest + 0.5 * maxf(accel, 0.0) * rest * rest + SIDE_DRAG_HARD
+	if smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -accel) > SIDE_REVERSE_BRAKE: land = minf(land, SIDE_REVERSE_LAND)
 	var foot: Vector3 = right_foot_smooth if _active_side == 0 else left_foot_smooth
 	foot.y = _live_step_origin.lerp(_live_step_target, s).y
 	var over: float = (_live_step_target - base).dot(dir) - maxf((foot - base).dot(dir), land)
@@ -1078,11 +1118,15 @@ func _side_drag(base: Vector3, velocity: Vector3, dt: float) -> void:
 	if trail == _active_side or not (right_foot_locked if trail == 0 else left_foot_locked): return
 	var foot: Vector3 = right_foot_smooth if trail == 0 else left_foot_smooth
 	var behind: float = (base - foot).dot(dir)
-	# The feet no further apart than SIDE_SPREAD_MAX: past it the trail keeps up with the lead foot.
-	var spread_over: float = ((left_foot_smooth if trail == 0 else right_foot_smooth) - foot).dot(dir) - SIDE_SPREAD_MAX if PerfToggles.side_spread_cap else 0.0
-	if behind <= SIDE_DRAG_MAX and spread_over <= 0.0: return
-	var slide: float = clampf(behind - SIDE_DRAG_MAX, 0.0, SIDE_DRAG_SPEED * dt)
-	slide = maxf(slide, maxf(behind - SIDE_DRAG_HARD, spread_over))
+	if behind <= SIDE_DRAG_MAX: return
+	var slide: float = minf(behind - SIDE_DRAG_MAX, SIDE_DRAG_SPEED * dt)
+	if PerfToggles.side_even_rhythm:
+		# Eased in: from the drag speed at SIDE_DRAG_MAX to the body's own speed at SIDE_DRAG_HARD.
+		var keep: float = lerpf(SIDE_DRAG_SPEED, maxf(velocity.dot(dir), SIDE_DRAG_SPEED), smoothstep(SIDE_DRAG_MAX, SIDE_DRAG_HARD, behind))
+		slide = minf(behind - SIDE_DRAG_MAX, keep * dt)
+		slide = maxf(slide, behind - SIDE_DRAG_HARD)   # never past the drawn legs' reach
+	else:
+		slide = maxf(slide, behind - SIDE_DRAG_HARD)
 	foot += dir * slide
 	if trail == 0:
 		right_foot_smooth = foot; right_foot_lock_pos = foot
@@ -1124,6 +1168,14 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 	# puts that foot under the body's next position, so the feet are already in the stance's
 	# shape when the body slows, instead of running on and planting only after the stop.
 	var stance_strides: bool = PerfToggles.stroke_stride_steps and _stroke_def != null and speed < STROKE_STRIDE_MAX
+	# Side moves keep the side strides up to SIDE_STRIDE_TOP (user, 2026-11-29: "steps look jerky"):
+	# at 1.65 m/s they were handed to the running cycle, so a quick side move switched stepping
+	# systems twice (speeding up, then braking). Past SIDE_STRIDE_TOP a player turns and runs.
+	if PerfToggles.side_strides_fast and PerfToggles.side_strides and not stance_strides and locomotion_phase != "adjust" and absf(velocity.dot(Vector3(-_heading_forward.z, 0.0, _heading_forward.x))) < (SIDE_STRIDE_TOP_EXIT if _side_fast else SIDE_STRIDE_TOP) and _side_stride_amount(velocity) >= SIDE_STRIDE_MIN:
+		stance_strides = true
+		_side_fast = true
+	else:
+		_side_fast = false
 	if not stance_strides and (locomotion_gait == "jog" or locomotion_gait == "run" or locomotion_gait == "crossover" or athletic_cycle or _run_active) and speed >= (RUN_EXIT_SPEED if _run_active else RUN_ENTER_SPEED):
 		if locomotion_gait == "crossover" and not _run_active:
 			var outside: int = 0 if velocity.dot(_player._get_forehand_axis()) >= 0.0 else 1

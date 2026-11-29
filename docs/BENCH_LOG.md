@@ -3386,3 +3386,60 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.1 / p90 8.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.87 ms per tick (budget average 3 ms)  OK
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 16.9 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.86 ms per tick (budget average 3 ms)  OK
 - Verdict: keep (user's 1.25 m). Rules PASS: snap-back 0.7%, stretched contacts 2.1% (same as cap off; 1.1 m had 3.7%), no kitchen faults; tick 2.9 ms (parallel). 6 points, 2 double bounces (off: 6, 2). Burst strides about 0.45 m (1.1 m cap 0.36, off 0.53). Motion bench: widest feet 1.25 m (off 1.53-1.59), drawn drop max 0.20 m.
+
+## 2026-11-29 20:10 · adapt1_off · bench_seeds
+- Objective: same tree, side_spread_cap / side_even_rhythm / side_strides_fast off: A/B base for adapt1
+- Seeds: 1 2 3 × 120 s (why: A/B base for the 3-seed adapt1) · wall 31 s
+- Data:
+  - == adapt1_off: 3 seeds
+  - points 6 (ball_in_net 4, double_bounce 2) | AI hits 281
+  - contact snap-back 2 of 288 hits (1%) | head-to-ball over 15 cm 4 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 38 of 281 | paddle flutter episodes 162 | pose changed in last 0.3 s 0 of 288 (+19 reflex blocks on balls inside the reaction delay)
+  - serves 7, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 6 of 281 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 10.9 / p90 12.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.83 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 20.4 / p90 13.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.93 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 11.3 / p90 13.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.91 ms per tick (budget average 3 ms)  OVER
+- Verdict: A/B base for adapt1 (same totals as cap1_off: 6 points, 281 hits, stretched 2.1%).
+
+## 2026-11-29 20:10 · adapt1 · bench_seeds
+- Objective: adaptive widest stride + step time from spread and speed + side strides up to 3 m/s: rules PASS, stretched contacts, stride lengths vs the same tree with the three off
+- Seeds: 1 2 3 × 120 s (why: 3 seeds to compare with the 3-seed cap1 / cap125 runs) · wall 32 s
+- Needed data: leg.side_stride 65
+- Data:
+  - == adapt1: 3 seeds
+  - points 8 (ball_in_net 7, body_hit 1) | AI hits 262
+  - contact snap-back 7 of 272 hits (3%) | head-to-ball over 15 cm 10 | median gap per seed 4.6, 4.6, 4.7 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 29 of 262 | paddle flutter episodes 186 | pose changed in last 0.3 s 0 of 272 (+24 reflex blocks on balls inside the reaction delay)
+  - serves 10, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 12 of 262 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 11.3 / p90 13.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.82 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 11.6 / p90 13.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.90 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 11.4 / p90 13.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.01 ms per tick (budget average 3 ms)  OVER
+- Verdict: keep (user picked the adaptive widest stride). Rules PASS, but stretched contacts 4.6% (12 of 262; off 2.1%, limit 5%) and snap-back 2.6% (off 0.7%): watch. No kitchen faults. Lead strides 0.32-0.37 m (off 0.41-0.46), closes more often (5.4-6.5/s vs 3.5-4.8): an even lead / close rhythm. Motion bench: widest feet 1.25 m (off 1.59), drawn body held 16-24 cm low through a side move instead of bobbing 6-23 cm each stride (visual, joints IDENTICAL).
+
+## 2026-11-29 20:10 · adapt1_nofast · bench_seeds
+- Objective: adapt1 with side_strides_fast off: is it the source of the stretched contacts (4.6% vs 2.1%)?
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like adapt1 for the per-hit rate) · wall 32 s
+- Data:
+  - == adapt1_nofast: 3 seeds
+  - points 8 (ball_in_net 6, momentum 1, double_bounce 1) | AI hits 255
+  - contact snap-back 8 of 264 hits (3%) | head-to-ball over 15 cm 7 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 26 of 255 | paddle flutter episodes 164 | pose changed in last 0.3 s 0 of 264 (+17 reflex blocks on balls inside the reaction delay)
+  - serves 9, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 10 of 255 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 19.1 / p90 13.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.99 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.6 / p90 18.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.06 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 22.1 / p90 20.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.01 ms per tick (budget average 3 ms)  OVER
+- Verdict: side_strides_fast off: stretched 3.9%, snap-back 3.0%: not the single source.
+
+## 2026-11-29 20:10 · adapt1_norhythm · bench_seeds
+- Objective: adapt1 with side_even_rhythm off: is it the source of the stretched contacts?
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like adapt1 for the per-hit rate) · wall 33 s
+- Data:
+  - == adapt1_norhythm: 3 seeds
+  - points 6 (ball_in_net 5, net_touch 1) | AI hits 273
+  - contact snap-back 4 of 282 hits (1%) | head-to-ball over 15 cm 8 | median gap per seed 4.7, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 29 of 273 | paddle flutter episodes 170 | pose changed in last 0.3 s 0 of 282 (+18 reflex blocks on balls inside the reaction delay)
+  - serves 9, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 9 of 273 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 11.3 / p90 12.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.08 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.0 / p90 13.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.03 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 19.3 / p90 13.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.92 ms per tick (budget average 3 ms)  OVER
+- Verdict: side_even_rhythm off: stretched 3.3%, snap-back 1.4%: part of the rise; no single switch explains it (counts are small: 9-12 hits).
