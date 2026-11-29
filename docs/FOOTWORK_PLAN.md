@@ -58,17 +58,38 @@ Measured (`tools/foot_skate.py`, rally segments): planted-foot slide 0% on every
 PASS, no kitchen foot faults.
 Split step: 89 drawn hops in a 60 s match, each after an opponent's contact (was 36, before it).
 
-## Next, in order (sequences in `docs/FOOTWORK_RESEARCH.md` section 4)
+## Audit 2026-11-29: are the motions used when expected?
 
-1. Split step: far foot down first (one physics tick apart at most, so it may not show); the
-   gameplay feet keep their own timing (moving them to the research timing stretched contacts:
-   bench `split1`).
-2. (done: rows 12-13)
-3. Backward: drop step, then a side-on shuffle; crossover and run for a deep lob. No long backpedal.
-4. Moves of 2 m or more: crossover first step, running steps, big outside-foot plant.
-5. Last reach: outside-foot lunge timed to contact, a hop when there is no time for two steps,
-   push back off the outside leg, crossover step to recover.
-6. Plant timing against the paddle keys: outside foot down before the forward swing starts.
+`python3 tools/footwork_audit.py <bench seeds>` (footwork state per tick is in the pose trace).
+3 seeds of AI rallies, 250 s, 227 hits (`audit2` in `docs/BENCH_LOG.md`):
+
+| Check | Result |
+|---|---|
+| Split at the opponent's contact | 98% of standing receivers, 90% of moving ones (a dip) |
+| Recovery after a hit | 92% |
+| Side moves | 370, all shuffle, 4.2-4.5 steps a second, 30 cm steps |
+| Wide strokes: outside foot out toward the ball | 87% |
+| Normal strokes, ball 0.5 m or more aside: outside foot out | 31% |
+| **Both feet down at contact** | normal 33%, wide 23%, low 11%, overhead 8% (the foot lifts 0.20 s before and lands 0.17 s after) |
+| Crossover | never (2 side moves over 2.5 m; it needs 4 m) |
+| Drop step, turn-and-run | never (14 backward moves over 1 m were all backpedals) |
+| Jumps, scissor kick, Erne, dive | none in AI rallies |
+| Base poses never shown | Decel Plant, Jump Takeoff, Air Smash, Landing Recovery, Kitchen Neutral, Punch Volley Ready |
+
+Your own seat (scripted, `tools/_human_perf_probe.gd` with `--pose-trace`): both feet down on
+92% of normal hits; it barely moves, so its moves are not covered.
+
+## Next, in order (from the audit and `docs/FOOTWORK_RESEARCH.md` section 4)
+
+1. Feet set by contact: the outside foot is down before the forward swing (AI hits).
+2. Drop step and side-on retreat for backward moves over about 1.2 m and for overheads.
+3. Split into lunge, dink step-in and step-out: one outside-foot step for a ball about 0.5 m
+   aside, push back to the middle after.
+4. Crossover for side moves over about 2 m (shuffle into crossover, crossover into plant).
+5. Braking step when stopping from a run (the Decel Plant pose is never shown).
+6. Mini split at the kitchen line (a smaller hop than at the baseline).
+7. Stutter steps on the AI's last 0.3 m (your held shots have them already).
+8. Serve step-through after contact.
 
 ## Not built
 

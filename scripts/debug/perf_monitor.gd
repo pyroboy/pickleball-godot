@@ -352,6 +352,8 @@ func _physics_process(_delta: float) -> void:
 			joints["paddle_y"] = _v(t.origin + t.basis.y * 0.1)
 		row["p%d" % p.actor_id] = joints
 		row["i%d" % p.actor_id] = _pose_info(p)
+		row["f%d" % p.actor_id] = _foot_info(p)
+	if ball != null and "flight_id" in ball: row["b"] = [int(ball.last_hit_by), int(ball.flight_id), 1 if ball.is_in_play else 0, int(ball.last_hit_actor_id) if "last_hit_actor_id" in ball else -1]
 	_pose_file.store_line(JSON.stringify(row, "", false))
 
 # Which poses a player is playing this tick, for tools/pose_timeline.py:
@@ -390,6 +392,26 @@ func _pose_info(p) -> Array:
 			snappedf(charge, 0.01), int(brain._observed_flight_id), snappedf(brain.ai_predicted_contact_position.y, 0.01),
 			1 if brain.ai_selected_contact_reachable else 0]
 	return [int(p.paddle_posture), int(p.base_pose_state), base_mix, phase, flags, body, ai]
+
+# Footwork this tick, for tools/footwork_audit.py (lists: tools/pose_diff.py skips them):
+# [state, gait, phase, right foot planted 0/1, left 0/1, split-step phase, side step ("lead",
+#  "close" or ""), lunge 0/1, push-off 0/1, last reach 0/1, held-shot footwork state,
+#  jump (0 none, 1 two-foot leap, 2 scissor kick), special move ("" or erne phase / reach kind), speed m/s]
+func _foot_info(p) -> Array:
+	var legs = p.leg_ik
+	if legs == null: return []
+	var split := "ready"
+	if p.pose_controller != null and p.pose_controller.get("split_step") != null: split = str(p.pose_controller.split_step.phase)
+	var held := ""
+	if p.posture != null and p.posture.human_contact != null and p.posture.human_contact.footwork != null and p.posture.human_contact.footwork.active:
+		held = str(p.posture.human_contact.footwork.state)
+	var special := ""
+	if p.erne_action != null and p.erne_action.active: special = "erne:" + str(p.erne_action.get("phase"))
+	elif p.special_reach_driver != null and p.special_reach_driver.active: special = str(p.special_reach_driver.kind)
+	var striding: bool = float(legs.side_stride_recent) > 0.5
+	return [str(legs.locomotion_state), str(legs.locomotion_gait), str(legs.locomotion_phase), 1 if legs.right_foot_locked else 0, 1 if legs.left_foot_locked else 0,
+		split, str(legs._side_last) if striding else "", 1 if striding and float(legs.side_lunge) > 0.5 else 0, 1 if legs._side_push else 0, 1 if legs._side_reach else 0,
+		held, (2 if int(p.jump_style) == 1 else 1) if p.is_jumping else 0, special, snappedf(Vector2(p.current_velocity.x, p.current_velocity.z).length(), 0.01)]
 
 func _v(v: Vector3) -> Array:
 	return [snappedf(v.x, 0.0001), snappedf(v.y, 0.0001), snappedf(v.z, 0.0001)]

@@ -3664,3 +3664,32 @@ Fill in each Verdict after reading the result.
 - Objective: split_real off: drawn hop count base for split3
 - Seeds: 1 × 60 s · wall 15 s
 - Verdict: base for split3: 36 drawn hops in 60 s.
+
+## 2026-11-29 22:16 · audit1 · bench
+- Objective: footwork audit data: record footwork state per tick in the pose trace (gameplay must stay IDENTICAL to planted2)
+- Seeds: 1 × 120 s · wall 19 s
+- Base: planted2_s1: IDENTICAL within 1.00 mm
+- Data:
+  - Points 4 (ball_in_net 2, double_bounce 1, out_of_bounds 1) | rally 20.9s, between 9.2s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: keep. Footwork state per tick added to the pose trace (lists, skipped by pose_diff): gameplay joints IDENTICAL to planted2.
+
+## 2026-11-29 22:18 · audit2 · bench_seeds
+- Objective: footwork audit: which foot motions fire in AI rallies and at contact, per stroke family (data for the motion triage; trace fields only)
+- Seeds: 1 2 3 × 120 s (why: 3 seeds: about 9 points and 70 hits a seed, rare motions (lobs, wide balls) need the count) · wall 24 s
+- Data:
+  - == audit2: 3 seeds
+  - points 11 (ball_in_net 5, double_bounce 4, out_of_bounds 1, body_hit 1) | AI hits 211
+  - contact snap-back 7 of 224 hits (3%) | head-to-ball over 15 cm 10 | median gap per seed 4.7, 4.7, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 31 of 211 | paddle flutter episodes 187 | pose changed in last 0.3 s 0 of 224 (+9 reflex blocks on balls inside the reaction delay)
+  - serves 13, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 9 of 211 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 19.2 / p90 9.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.8 / p90 13.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 20.4 / p90 12.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
+- Verdict: audit done (tools/footwork_audit.py, 250 s of rally, 227 hits). Fires as expected: split marked on 98% of standing receivers at the opponent's contact (90% moving), recover state after 92% of hits, wide strokes have the outside foot out on 87%, side moves all shuffle at 4.2-4.5 steps a second. Not as expected: one foot in the air at contact on 65% (normal), 73% (wide), 89% (low), 83% (overhead) of hits (lifted 0.20 s before, landed 0.17 s after, median); normal strokes with the ball 0.5 m+ aside have the outside foot out on 31%; crossover never (2 of 370 side moves over 2.5 m, threshold 4 m); drop step / turn-and-run never (14 backward moves over 1 m all backpedal); no jumps, Erne or dives; base poses Decel Plant, Jump Takeoff, Air Smash, Landing Recovery, Kitchen Neutral never.
+
+## 2026-11-29 22:18 · audit_off · bench
+- Objective: footwork audit base: same trace with feet_stay_planted off (were feet already in the air at contact before the paced steps?)
+- Seeds: 1 × 120 s · wall 19 s
+- Data:
+  - Points 5 (ball_in_net 2, body_hit 1, out_of_bounds 1, double_bounce 1) | rally 11.3s, between 8.9s, serve wait 0.8s | serves 6, faulted at the hit 0
+- Verdict: base: with feet_stay_planted off one foot is in the air at contact on 68% (normal) to 86% (overhead) of hits too: the late plant is older than the paced steps.
