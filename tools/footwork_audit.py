@@ -10,7 +10,8 @@ Sections:
   states      share of rally time in each footwork state, and how often each one started
   base poses  the same for the body base poses (Split Step, Forehand Lunge, Crossover Run ...)
   split       at each opponent contact: receivers standing (a split should show) or moving
-  hits        feet at each own contact, by stroke family: both feet down, speed, lunge, outside foot
+  hits        feet at each own contact, by stroke family: both feet down, speed, lunge, step-in (lunge
+              step out before it), stutter (adjustment steps in the second before), outside foot
   moves       each move by direction and length: which gait carried it, steps a second
   specials    jumps, scissor kicks, Erne, dives / special reaches
 """
@@ -51,7 +52,8 @@ def main():
     base_t = collections.Counter(); base_n = collections.Counter()
     live = 0
     split = dict(stand=0, stand_split=0, move=0, move_marked=0)
-    hits = collections.defaultdict(lambda: dict(n=0, both=0, one=0, air=0, speed=0.0, fast=0, lunge=0, wide_ball=0, outside=0, spread=0.0, state=collections.Counter(), base=collections.Counter()))
+    hits = collections.defaultdict(lambda: dict(n=0, both=0, one=0, air=0, speed=0.0, fast=0, lunge=0, wide_ball=0, outside=0, spread=0.0, stutter=0, step_in=0, state=collections.Counter(), base=collections.Counter()))
+    flag_n = collections.Counter()
     moves = collections.defaultdict(lambda: dict(n=0, dist=0.0, time=0.0, steps=0, gait=collections.Counter(), cross=0, drop=0, push=0, turn=0))
     special = collections.Counter()
     recover = [0, 0]
@@ -61,7 +63,7 @@ def main():
             print(f"{name}: no footwork data in the trace (re-run the bench)"); continue
         actors = sorted(int(k[1:]) for k in rows[-1] if k[0] == "f" and k[1:].isdigit())
         if only is not None: actors = [a for a in actors if a == only]
-        prev_state = {}; prev_base = {}; prev_lock = {}; prev_flight = None; prev_special = {}; prev_jump = {}
+        prev_state = {}; prev_base = {}; prev_lock = {}; prev_flight = None; prev_special = {}; prev_jump = {}; prev_flags = {}
         ep = {}    # actor -> move episode
         pending_recover = {}   # actor -> ticks left to see a recover
         for t, r in enumerate(rows):
@@ -111,6 +113,8 @@ def main():
                 h["speed"] += f[13]; h["fast"] += f[13] > 1.5
                 back = rows[max(0, t - 12):t]
                 h["lunge"] += any(w[f"f{hitter}"][9] or w[f"f{hitter}"][7] for w in back if w.get(f"f{hitter}"))
+                h["stutter"] += any(w[f"f{hitter}"][2] == "adjust" for w in rows[max(0, t - 30):t] if w.get(f"f{hitter}"))
+                h["step_in"] += any("l" in (w[f"f{hitter}"][14] if len(w[f"f{hitter}"]) > 14 else "") for w in back if w.get(f"f{hitter}"))
                 h["state"][f[0]] += 1
                 h["base"][BASES[i[1]] if 0 <= i[1] < len(BASES) else str(i[1])] += 1
                 feet = [pj[k] for k in pj if k.startswith("FootPivot")][:2]
@@ -131,6 +135,10 @@ def main():
                 f = r.get(f"f{a}"); i = r.get(f"i{a}"); pj = r.get(f"p{a}")
                 if not f or not pj: continue
                 state_t[f[0]] += 1; gait_t[f[1]] += 1
+                flags = f[14] if len(f) > 14 else ""
+                for ch in flags:
+                    if ch not in prev_flags.get(a, ""): flag_n[ch] += 1
+                prev_flags[a] = flags
                 if prev_state.get(a) != f[0]: state_n[f[0]] += 1
                 prev_state[a] = f[0]
                 base = BASES[i[1]] if i and 0 <= i[1] < len(BASES) else "?"
@@ -158,7 +166,7 @@ def main():
                     pl = prev_lock.get(a, locks)
                     e["steps"] += (locks[0] and not pl[0]) + (locks[1] and not pl[1])
                     e["cross"] |= f[1] == "crossover" or f[0] == "lateral_crossover"
-                    e["drop"] |= f[0] == "lob_drop_step"; e["turn"] |= f[0] == "lob_pivot_run"; e["push"] |= bool(f[8])
+                    e["drop"] |= f[0] in ("lob_drop_step", "drop_step", "retreat_shuffle"); e["turn"] |= f[0] == "lob_pivot_run"; e["push"] |= bool(f[8])
                     if f[13] < 0.25 or t == len(rows) - 1:
                         dx = root[0] - e["start"][0]; dz = (root[2] - e["start"][2]) * fwd
                         dist = math.hypot(dx, dz)
@@ -184,12 +192,12 @@ def main():
     print("-- split step at the opponent's contact (receiving players)")
     print(f"   standing: {split['stand']}, split marked on {split['stand_split']} ({pct(split['stand_split'], split['stand']).strip()}) | moving: {split['move']}, marked on {split['move_marked']} ({pct(split['move_marked'], split['move']).strip()}; drawn as a dip)")
     print("-- feet at own contact, by stroke family")
-    print(f"   {'family':9s} {'hits':>4s} {'both down':>9s} {'one':>5s} {'in air':>6s} {'m/s':>5s} {'over 1.5':>8s} {'lunge':>6s} {'spread cm':>9s} {'ball 0.5 m+ aside':>17s} {'outside foot out':>16s}  state at contact / base pose")
+    print(f"   {'family':9s} {'hits':>4s} {'both down':>9s} {'one':>5s} {'in air':>6s} {'m/s':>5s} {'over 1.5':>8s} {'lunge':>6s} {'step-in':>7s} {'stutter':>7s} {'spread cm':>9s} {'ball 0.5 m+ aside':>17s} {'outside foot out':>16s}  state at contact / base pose")
     for fam in ["normal", "wide", "low", "volley", "overhead", "serve"]:
         h = hits.get(fam)
         if not h or not h["n"]: continue
         n = h["n"]
-        print(f"   {fam:9s} {n:4d} {pct(h['both'], n):>9s} {pct(h['one'], n):>5s} {pct(h['air'], n):>6s} {h['speed'] / n:5.2f} {pct(h['fast'], n):>8s} {pct(h['lunge'], n):>6s} {100 * h['spread'] / n:9.0f} {h['wide_ball']:17d} {pct(h['outside'], h['wide_ball']):>16s}  {', '.join(f'{k} {v}' for k, v in h['state'].most_common(3))} / {', '.join(f'{k} {v}' for k, v in h['base'].most_common(3))}")
+        print(f"   {fam:9s} {n:4d} {pct(h['both'], n):>9s} {pct(h['one'], n):>5s} {pct(h['air'], n):>6s} {h['speed'] / n:5.2f} {pct(h['fast'], n):>8s} {pct(h['lunge'], n):>6s} {pct(h['step_in'], n):>7s} {pct(h['stutter'], n):>7s} {100 * h['spread'] / n:9.0f} {h['wide_ball']:17d} {pct(h['outside'], h['wide_ball']):>16s}  {', '.join(f'{k} {v}' for k, v in h['state'].most_common(3))} / {', '.join(f'{k} {v}' for k, v in h['base'].most_common(3))}")
     print(f"-- recovery: a recover state within 1 s after {recover[0]} of {recover[1]} hits ({pct(recover[0], recover[1]).strip()})")
     print("-- moves (ball in play): which gait carried them")
     print(f"   {'direction':18s} {'length':10s} {'n':>4s} {'m':>5s} {'steps/s':>7s} {'step cm':>7s}  main gait | crossover, drop step, turn-and-run, push-off stride")
@@ -199,6 +207,8 @@ def main():
             if not m: continue
             print(f"   {way:18s} {size:10s} {m['n']:4d} {m['dist'] / m['n']:5.2f} {m['steps'] / max(m['time'], 0.01):7.1f} {100 * m['dist'] / max(m['steps'], 1):7.0f}  {', '.join(f'{k} {v}' for k, v in m['gait'].most_common(3))} | {m['cross']}, {m['drop']}, {m['turn']}, {m['push']}")
     print("-- specials: " + (", ".join(f"{k} {v}" for k, v in special.most_common()) or "none"))
+    names = {"p": "feet held / put down for a contact", "l": "lunge steps", "b": "braking steps", "s": "serve step-throughs"}
+    print("-- new motions started: " + ", ".join(f"{names[k]} {flag_n.get(k, 0)}" for k in "plbs") + f", drop steps {state_n.get('drop_step', 0)}, retreat shuffles {state_n.get('retreat_shuffle', 0)}, crossovers {state_n.get('lateral_crossover', 0)}")
 
 
 if __name__ == "__main__":

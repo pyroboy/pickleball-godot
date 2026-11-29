@@ -3693,3 +3693,63 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 5 (ball_in_net 2, body_hit 1, out_of_bounds 1, double_bounce 1) | rally 11.3s, between 8.9s, serve wait 0.8s | serves 6, faulted at the hit 0
 - Verdict: base: with feet_stay_planted off one foot is in the air at contact on 68% (normal) to 86% (overhead) of hits too: the late plant is older than the paced steps.
+
+## 2026-11-29 22:33 · motions1 · bench_seeds
+- Objective: all eight new foot motions on (feet set by contact, lunge step, AI stutter, drop-step retreat, long crossover, braking step, mini split, serve step-through): rules PASS and faults no worse than planted2; audit shows them firing; per-switch A/B for any rule that fails
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like planted2 for the per-hit rules and enough hits for the audit) · wall 24 s
+- Needed data: leg.plant_hurry 49, leg.serve_step 15
+- Data:
+  - == motions1: 3 seeds
+  - points 14 (ball_in_net 8, double_bounce 5, net_touch 1) | AI hits 210
+  - contact snap-back 5 of 225 hits (2%) | head-to-ball over 15 cm 9 | median gap per seed 4.7, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 21 of 210 | paddle flutter episodes 173 | pose changed in last 0.3 s 2 of 225 (+22 reflex blocks on balls inside the reaction delay)
+  - serves 15, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 6 of 210 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 2
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 21.6 / p90 10.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.07 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 20.7 / p90 13.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.95 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 18.8 / p90 9.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.06 ms per tick (budget average 3 ms)  OVER
+- Verdict: superseded by motions2 (feet kept off the net added). Rules PASS except 1 late-pose-switch rule (2 of 225; the tree before had 1); stretched contacts 2.9%, snap-back 2.2%. Audit: both feet down at contact 73% normal / 87% wide / 84% low / 56% overhead (before: 33 / 23 / 11 / 8%). One net_touch point: an AI ran 5 m/s into the kitchen after a short ball and its hand reached the net (root movement, not feet; net_touch shows in older benches too).
+
+## 2026-11-29 22:34 · motions2 · bench_seeds
+- Objective: all eight motions with feet kept off the net: net_touch gone, late pose switch (motions1: 2) back to planted2's level? rules PASS
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like motions1) · wall 24 s
+- Data:
+  - == motions2: 3 seeds
+  - points 13 (ball_in_net 9, double_bounce 2, net_touch 1, out_of_bounds 1) | AI hits 210
+  - contact snap-back 2 of 225 hits (1%) | head-to-ball over 15 cm 8 | median gap per seed 4.7, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 22 of 210 | paddle flutter episodes 167 | pose changed in last 0.3 s 1 of 225 (+22 reflex blocks on balls inside the reaction delay)
+  - serves 15, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 5 of 210 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 19.0 / p90 8.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.88 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 26.2 / p90 170.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.04 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 18.5 / p90 9.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.98 ms per tick (budget average 3 ms)  OK
+- Verdict: keep. All eight motions on: rules PASS except the late pose switch (1 of 225, the same count as the tree with every footwork switch off); stretched contacts 2.4% (planted2 4.3%), snap-back 0.9% (3.1%), wobble 10%, no serve or kitchen foot faults; net_touch 1 as in motions1 (AI overran a short ball). Audit (228 hits): both feet down at contact 73% normal / 87% wide / 89% low / 59% overhead; lunge step before 90% of wide hits; 15 of 15 serves step through; 22 drop steps and 10 retreat shuffles (12 of 14 backward moves of 1-2.5 m), 17 crossovers, 99 braking steps, split marked on 97% of standing receivers.
+
+## 2026-11-29 22:35 · motions2_nobrake · bench_seeds
+- Objective: A/B: same tree, braking_step off (the Decel Plant base pose showed 6% of rally time): is it behind the late pose switches?
+- Seeds: 1 2 3 × 120 s (why: 3 seeds, A/B for motions2) · wall 25 s
+- Data:
+  - == motions2_nobrake: 3 seeds
+  - points 12 (ball_in_net 7, double_bounce 4, net_touch 1) | AI hits 225
+  - contact snap-back 11 of 239 hits (5%) | head-to-ball over 15 cm 11 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 20 of 225 | paddle flutter episodes 169 | pose changed in last 0.3 s 1 of 239 (+22 reflex blocks on balls inside the reaction delay)
+  - serves 14, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 10 of 225 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 20.5 / p90 9.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.18 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.2 / p90 8.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.17 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 18.1 / p90 9.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.09 ms per tick (budget average 3 ms)  OVER
+- Verdict: A/B: braking_step off changes nothing in the late pose switch (1 either way), and is worse on stretched contacts (4.4% vs 2.4%) and snap-back (4.6% vs 0.9%): braking_step stays on.
+
+## 2026-11-29 22:36 · drawn1 · bench
+- Objective: drawn legs with the eight motions on: any stretched leg cards (drawn hip-to-ankle over the leg length), how often the drawn lunge shows
+- Seeds: 1 × 90 s · wall 21 s
+- Data:
+  - Points 3 (ball_in_net 2, net_touch 1) | rally 8.9s, between 7.5s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: keep. Drawn legs with the eight motions on: stretched over 2% of leg length on 0.26% of drawn legs (off: 0.32%), longest 1.23 (off 1.21): no new stretched leg cards.
+
+## 2026-11-29 22:36 · drawn1_off · bench
+- Objective: drawn legs base: the eight motions off
+- Seeds: 1 × 90 s · wall 22 s
+- Data:
+  - Points 2 (ball_in_net 2) | rally 35.8s, between 9.8s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: base for drawn1 (the eight motions off).

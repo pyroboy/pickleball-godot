@@ -1253,6 +1253,14 @@ func _draw_cards(delta: float) -> void:
 				cam_pos = cam.global_position
 	if record_drawn: drawn["grip_slip"] = Vector3(_motion.grip_slip, _motion._stand_w, 0.0)   # bench: paddle off the hand before the reseat
 	if record_drawn: drawn["flow"] = _motion.flow   # bench: split hop m, gravity drop m, diagonal turn deg
+	if record_drawn:   # bench: drawn leg stretch (hip to ankle over the leg's length; over 1 = the cards stretch), right / left, and the drawn lunge shift m
+		var stretch: Array[float] = [0.0, 0.0]
+		for side: int in 2:
+			var leg = _player.right_leg_node if side == 0 else _player.left_leg_node
+			if leg == null or leg.get("thigh_pivot") == null: continue
+			var length: float = leg.thigh_pivot.global_position.distance_to(leg.shin_pivot.global_position) + leg.shin_pivot.global_position.distance_to(leg.foot_pivot.global_position)
+			stretch[side] = _xf(leg.thigh_pivot).origin.distance_to(_xf(leg.foot_pivot).origin) / maxf(length, 0.01)
+		drawn["legs"] = Vector3(stretch[0], stretch[1], _motion.lunge_shift)
 	if record_drawn: drawn["arm_state"] = _motion.arm_state(_paddle_arm)   # bench: paddle arm relax, free arm relax, why not relaxed
 	PerfMonitor.record("card.motion", Time.get_ticks_usec() - _mt)
 	var face_cam: Vector3 = cam_pos

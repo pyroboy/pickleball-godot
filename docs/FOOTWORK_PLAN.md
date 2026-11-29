@@ -79,17 +79,34 @@ Split step: 89 drawn hops in a 60 s match, each after an opponent's contact (was
 Your own seat (scripted, `tools/_human_perf_probe.gd` with `--pose-trace`): both feet down on
 92% of normal hits; it barely moves, so its moves are not covered.
 
-## Next, in order (from the audit and `docs/FOOTWORK_RESEARCH.md` section 4)
+## Built 2026-11-29: eight motions from the audit
 
-1. Feet set by contact: the outside foot is down before the forward swing (AI hits).
-2. Drop step and side-on retreat for backward moves over about 1.2 m and for overheads.
-3. Split into lunge, dink step-in and step-out: one outside-foot step for a ball about 0.5 m
-   aside, push back to the middle after.
-4. Crossover for side moves over about 2 m (shuffle into crossover, crossover into plant).
-5. Braking step when stopping from a run (the Decel Plant pose is never shown).
-6. Mini split at the kitchen line (a smaller hop than at the baseline).
-7. Stutter steps on the AI's last 0.3 m (your held shots have them already).
-8. Serve step-through after contact.
+One switch each in `perf_toggles.gd`. Match bench `motions2`, audit of 228 hits.
+
+| # | Motion (switch) | What it does | Seen in the audit |
+|---|---|---|---|
+| 14 | Feet set by contact (`feet_set_contact`) | Inside 0.4 s of your own contact a step in the air lands 60 ms before it; a nearly standing player starts no step that cannot | Both feet down at contact: normal 73%, wide 87%, low 89%, overhead 59% (was 33 / 23 / 11 / 8%) |
+| 15 | Lunge step, step-in and step-out (`lunge_step`) | AI: contact 0.7 m or more aside, or 0.6 m in front: the outside foot steps toward it (28 cm aside, 20 cm in), back after the hit; drawn as a lunge | Before 90% of wide hits, 15% of normal and low |
+| 16 | AI stutter steps (`ai_stutter`) | Last 0.3 m to the spot with a hit coming: quick small steps | 0.1 s bursts, 3.6% of rally time |
+| 17 | Drop step and retreat shuffle (`retreat_drop_step`) | A retreat with 1.2 m to go (or 0.6 m gone): hips open 60 deg, drop step 0.22 s, side-on shuffle, facing the net again 0.45 s before contact | 22 drop steps; 12 of 14 backward moves of 1-2.5 m |
+| 18 | Long-move crossover (`crossover_long`) | 2 m or more to go sideways: cross over and run, shuffle inside 0.9 m of the spot | 17 in 228 s |
+| 19 | Braking step (`braking_step`) | Hard stop from a run: steps land 16 cm further ahead, the Decel Plant pose shows | 99; Decel Plant 6% of rally time (was never) |
+| 20 | Mini split (`split_mini`) | Split hop about 1.5 cm near the kitchen line, 4 cm at the baseline | drawn only |
+| 21 | Serve step-through (`serve_step_through`) | Once the serve is hit the back foot steps 28 cm past the front foot, holds 0.6 s | 15 of 15 serves |
+
+Also: step landings never come within 35 cm of the net.
+
+Rules PASS (stretched contacts 2.4%, snap-back 0.9%), except the late-pose-switch rule at 1 of
+225 hits, the same as with every footwork switch off. Drawn legs: no new stretched leg cards
+(bench `drawn1`).
+
+## Still open
+
+- Overheads: both feet down on 59% (players are still moving at 0.7 m/s on average).
+- Turn-and-run for a deep lob fired once; jumps, scissor kick, Erne and dive did not come up in
+  AI rallies: test from your own seat.
+- Your own joystick moves are not covered by a bench (the scripted seat barely moves).
+- Far foot down first in the split: one physics tick apart at most, so it may not show.
 
 ## Not built
 

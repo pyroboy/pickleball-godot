@@ -65,6 +65,7 @@ const SPLIT_WIDE_MAX: = 0.10   # m each foot moves out at most
 const FLOW_PULL: = 0.07        # m the near foot pulls in under the body on the read
 const SPLIT_FLIGHT: = 0.15     # s in the air: take-off at the opponent's contact, landing about 150 ms after it (Mecheri et al. 2019)
 const SPLIT_DIP: = 0.03        # m the body dips on a split taken while moving
+const SPLIT_MINI: = 0.4        # share of the hop left at the kitchen line (about 1.5 cm)
 const SPLIT_DIP_TIME: = 0.22   # s
 const FLOW_STEP_LIFT: = 0.035
 const GRAVITY_TIME: = 0.30    # s the drop-and-lean into a move lasts
@@ -818,7 +819,12 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 	if real:
 		# The gameplay feet's own small lift before the contact is drawn as staying down (the
 		# sink before take-off); the hop shown is the one after the contact.
-		hop = (FLOW_HOP * sin(PI * clampf(_hop_t / SPLIT_FLIGHT, 0.0, 1.0)) if in_air else 0.0) - (clampf(float(split.get("foot_lift", 0.0)), 0.0, 0.025) if on else 0.0)
+		# Mini split (PerfToggles.split_mini): near the kitchen line the heels barely leave the ground.
+		var size: float = 1.0
+		if PerfToggles.split_mini:
+			var from_net: float = absf(player.global_position.z) - PickleballConstants.NON_VOLLEY_ZONE
+			size = lerpf(SPLIT_MINI, 1.0, smoothstep(0.6, 3.0, from_net))
+		hop = (FLOW_HOP * size * sin(PI * clampf(_hop_t / SPLIT_FLIGHT, 0.0, 1.0)) if in_air else 0.0) - (clampf(float(split.get("foot_lift", 0.0)), 0.0, 0.025) if on else 0.0)
 	var g: float = sin(PI * clampf(_flow_t / GRAVITY_TIME, 0.0, 1.0)) if on and not swinging and _flow_t < GRAVITY_TIME else 0.0
 	# --- diagonal turn
 	var want_turn: = 0.0
@@ -918,7 +924,7 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 	var player = _rig._player
 	var feet = player.get("leg_ik")
 	var want: = 0.0
-	if enabled() and not _rig._raw and not swinging and feet != null and str(feet.get("locomotion_state")) == "lateral_shuffle" and _stand_w <= 0.01:
+	if enabled() and not _rig._raw and not swinging and feet != null and str(feet.get("locomotion_state")) in ["lateral_shuffle", "retreat_shuffle"] and _stand_w <= 0.01:
 		want = smoothstep(1.0, 1.8, _speed)
 	_low = move_toward(_low, want, delta / SHUFFLE_EASE) if delta > 0.0 else want
 	var legs: Array = []
@@ -963,6 +969,7 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		across = across.normalized()
 		var lat: float = player.current_velocity.dot(across)
 		if absf(lat) > 0.15: _lunge_side = signf(lat)
+		elif int(feet.get("lunge_step_side")) != 0: _lunge_side = float(int(feet.get("lunge_step_side")))   # a lunge step from standing: toward the foot that is out
 		if _lunge_side != 0.0:
 			var dir: Vector3 = across * _lunge_side
 			var lead: int = 0 if _lunge_side > 0.0 else 1

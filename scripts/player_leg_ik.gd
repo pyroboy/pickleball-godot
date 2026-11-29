@@ -538,10 +538,17 @@ func _update_heading(delta: float, velocity: Vector3, traveled: float) -> void:
 		_heading_inputs_ready = _updating
 	var ready_angle := -deg_to_rad(_ready_facing_deg)
 	var unsettled := _run_active or _active_side >= 0 or absf(angle_difference(_heading_angle, ready_angle)) > deg_to_rad(2.0)
+	var spot: Vector3 = _move_spot()
+	motion_state.spot_offset = spot - _player.global_position if spot.is_finite() else Vector3.INF
+	motion_state.spot_offset.y = 0.0 if spot.is_finite() else INF
+	motion_state.contact_in = _contact_in()
 	motion_state.update(delta, velocity, traveled, court.rotated(Vector3.UP, ready_angle), _heading_motion_context, _heading_charged_phase, _heading_ball_behind, unsettled, _heading_shot_context)
 	locomotion_state = motion_state.state
 	locomotion_phase = motion_state.phase
 	locomotion_gait = motion_state.gait
+	if PerfToggles.ai_stutter and _player.is_ai and locomotion_phase == "travel" and speed > 0.3 and speed < RUN_ENTER_SPEED and spot.is_finite() \
+			and motion_state.contact_in < STUTTER_ETA and motion_state.spot_offset.length() < STUTTER_DISTANCE:
+		locomotion_phase = "adjust"   # the last bit to the spot: quick small steps
 	if drive_preparation.active() and speed <= SUPPORT_READY_SPEED:
 		locomotion_state = "drive_" + drive_preparation.state + "_" + drive_preparation.stance_kind
 		locomotion_phase = "plant_load" if (drive_preparation.state == "setup" or drive_preparation.state == "hold") else "recover"
@@ -662,11 +669,17 @@ func _separate_target(target: Vector3, side: int, moving_axis: Vector3 = Vector3
 ## a volley (first bench: 2 of 5 points ended on kitchen foot faults; none before).
 const KITCHEN_FOOT_CLEAR := 0.17   # m from the kitchen line to the ankle (half a shoe is 0.13)
 const KITCHEN_ENTRY_TIME := 0.25   # s: a body that will be inside the kitchen by then is going in
+## ...and never up to the net: a braking step, a lunge step or a long paced step toward the net
+## could put a shoe into it (bench motions1: one net_touch point; none before).
+const NET_FOOT_CLEAR := 0.35   # m from the net to the ankle
 func _keep_out_of_kitchen(target: Vector3) -> Vector3:
 	if not PerfToggles.feet_stay_planted: return target
 	var line: float = PickleballConstants.NON_VOLLEY_ZONE
 	var body_z: float = _player.global_position.z
 	var side_of_net: float = signf(body_z)
+	if side_of_net != 0.0 and target.z * side_of_net < NET_FOOT_CLEAR and absf(body_z) >= NET_FOOT_CLEAR:
+		PerfMonitor.record("leg.net_keep_off", 0)   # count: step landings held back from the net
+		target.z = side_of_net * NET_FOOT_CLEAR
 	if side_of_net == 0.0 or absf(body_z) < line: return target
 	if absf(body_z + _player.current_velocity.z * KITCHEN_ENTRY_TIME) < line: return target
 	if target.z * side_of_net < line + KITCHEN_FOOT_CLEAR:
@@ -674,7 +687,95 @@ func _keep_out_of_kitchen(target: Vector3) -> Vector3:
 		target.z = side_of_net * (line + KITCHEN_FOOT_CLEAR)
 	return target
 
+## Time to this player's own contact, s (INF: none coming): the AI's chosen contact, or your held shot's.
+func _contact_in() -> float:
+	var pc = _player.get("pose_controller")
+	if pc == null or pc.get("split_observer") == null: return INF
+	var eta: float = float(pc.split_observer.last_context.get("time_to_contact", INF))
+	return eta if eta >= 0.0 else INF
+
+## Feet set by contact (PerfToggles.feet_set_contact; docs/FOOTWORK_RESEARCH.md: the hit comes
+## off a planted outside foot). Audit before: one foot in the air at 65% (normal) to 89% (low)
+## of AI hits, lifted 0.20 s before contact and landed 0.17 s after. Inside PLANT_WINDOW of the
+## player's own contact a step in the air lands PLANT_BEFORE ahead of it, and a nearly standing
+## player starts no step that cannot. The steps left over play after the hit (the follow-through).
+const PLANT_WINDOW := 0.40      # s before contact
+const PLANT_BEFORE := 0.06      # s: both feet down this long before contact
+const PLANT_MIN_STEP := 0.07    # s: the shortest step worth starting
+const PLANT_HURRY_MIN := 0.03   # s: the soonest a foot in the air is put down
+const PLANT_MAX_SPEED := 0.5    # m/s: faster than this the feet must keep stepping
+var _plant_tick := -10          # last tick a step was held back or put down early for a contact
+
+## Lunge step (PerfToggles.lunge_step): the AI's contact is wide of the body or well in front, and
+## the player is nearly standing: the outside foot (the ball's side) steps toward it before the
+## hit, the other foot is the anchor; after the hit it steps back (lunge return, dink step-in
+## and step-out). The gameplay body stays up; the cards draw the lunge (card_motion_layer.gd).
+const LUNGE_WINDOW := 0.60      # s before contact: the step may start
+const LUNGE_MAX_SPEED := 0.8    # m/s
+const LUNGE_SIDE_FROM := 0.70   # m the contact is aside of the body: the step starts (a normal swing meets the ball about 0.6 m out)
+const LUNGE_SIDE_MAX := 0.28    # m the outside foot steps out at most
+const LUNGE_FWD_FROM := 0.60    # m the contact is in front of the body
+const LUNGE_FWD_MAX := 0.20     # m the foot steps in at most
+var lunge_step_side := 0        # +1: the right foot is out, -1: the left, 0: none
+var _lunge_was := false
+
+## Braking step (PerfToggles.braking_step): stopping hard from a run, the running feet land
+## BRAKE_AHEAD further in front of the body (a stop step lands about 0.3 m per m/s ahead).
+const BRAKE_DECEL := Vector2(5.0, 12.0)   # m/s2 slow-down: braking starts / is full
+const BRAKE_AHEAD := 0.16
+var braking := 0.0
+
+## Serve step-through (PerfToggles.serve_step_through): once the serve is hit, the back foot
+## steps SERVE_STEP_PAST beyond the front foot, holds SERVE_STEP_HOLD, then the feet recover.
+const SERVE_STEP_PAST := 0.28
+const SERVE_STEP_TIME := 0.30
+const SERVE_STEP_HOLD := 0.60
+var _was_serving := false
+var _serve_step_pending := 0.0
+var _serve_hold := 0.0
+
+## AI stutter steps (PerfToggles.ai_stutter): the last STUTTER_DISTANCE to the AI's spot, with a
+## hit coming inside STUTTER_ETA, is stepped as quick small adjustment steps (STUTTER_*).
+const STUTTER_DISTANCE := 0.30
+const STUTTER_ETA := 1.2
+
+## What the footwork is doing this tick, for the bench trace: p feet held / put down for a
+## contact, l lunge step out, b braking, s serve step-through.
+func foot_flags() -> String:
+	var flags := ""
+	if Engine.get_physics_frames() - _plant_tick <= 1: flags += "p"
+	if lunge_step_side != 0: flags += "l"
+	if braking > 0.3: flags += "b"
+	if _serve_hold > 0.0: flags += "s"
+	return flags
+
+func _try_serve_step(delta: float) -> void:
+	_serve_step_pending -= delta
+	if _active_side >= 0 or not (right_foot_locked and left_foot_locked): return
+	var ball = _player._get_ball_ref() if _player.has_method("_get_ball_ref") else null
+	if ball == null or not ball.is_in_play or not "last_hit_actor_id" in ball or int(ball.last_hit_actor_id) != int(_player.get_actor_id()): return
+	_serve_step_pending = 0.0
+	var forward: Vector3 = _player._get_forward_axis()
+	var feet: Array[Vector3] = [right_foot_smooth, left_foot_smooth]
+	var rear: int = 0 if feet[0].dot(forward) <= feet[1].dot(forward) else 1
+	var target: Vector3 = feet[rear] + forward * ((feet[1 - rear] - feet[rear]).dot(forward) + SERVE_STEP_PAST)
+	PerfMonitor.record("leg.serve_step", 0)   # count: serve step-throughs
+	_begin_step(rear, target, SERVE_STEP_TIME, 0.05, Vector3.ZERO)
+	if _active_side == rear:
+		_live_stance_initialized = true
+		_serve_hold = SERVE_STEP_HOLD
+
 func _begin_step(side: int, target: Vector3, duration: float, lift: float, velocity: Vector3) -> void :
+	var plant_cap := INF
+	if PerfToggles.feet_set_contact and not _dead_ball_walk():
+		var eta: float = _contact_in()
+		if eta <= PLANT_WINDOW and Vector2(_player.current_velocity.x, _player.current_velocity.z).length() < PLANT_MAX_SPEED:
+			plant_cap = eta - PLANT_BEFORE
+			_plant_tick = Engine.get_physics_frames()
+			if plant_cap < PLANT_MIN_STEP:
+				PerfMonitor.record("leg.plant_hold", 0)   # count: steps held back until after the hit
+				return
+			duration = minf(duration, plant_cap)
 	_side_lead_dir = Vector3.ZERO
 	_start_yaw_swing(side)
 	_active_side = side
@@ -684,6 +785,7 @@ func _begin_step(side: int, target: Vector3, duration: float, lift: float, veloc
 	if velocity.length_squared() <= 0.01 and (charged == null or charged.state == "idle"):
 		var turn := maxf(absf(angle_difference(_yaw_from[side], _yaw_target[side])), absf(angle_difference(_knee_yaw_from[side], _knee_yaw_target[side])))
 		_step_duration = maxf(_step_duration, 1.5 * turn / deg_to_rad(TURN_RATE))
+	_step_duration = minf(_step_duration, plant_cap)   # a turning step too lands before the contact
 	_step_lift = lift
 	_step_velocity = velocity
 	_live_step_side = side
@@ -706,6 +808,16 @@ func _begin_step(side: int, target: Vector3, duration: float, lift: float, veloc
 
 func _advance_step(delta: float) -> void :
 	if _active_side < 0: return
+	if PerfToggles.feet_set_contact and _step_elapsed > 0.0:
+		# A step in the air lands before the contact: same place on its path, the rest quicker.
+		var eta: float = _contact_in()
+		var allow: float = maxf(eta - PLANT_BEFORE, PLANT_HURRY_MIN)
+		if eta <= PLANT_WINDOW and _step_duration - _step_elapsed > allow and not _dead_ball_walk():
+			var done: float = clampf(_step_elapsed / _step_duration, 0.0, 0.95)
+			_step_duration = allow / (1.0 - done)
+			_step_elapsed = done * _step_duration
+			_plant_tick = Engine.get_physics_frames()
+			PerfMonitor.record("leg.plant_hurry", 0)   # count: steps put down early for a contact
 	_step_elapsed = minf(_step_elapsed + delta, _step_duration)
 	var progress: float = _step_elapsed / _step_duration
 	_live_step_progress = progress
@@ -746,6 +858,12 @@ var _stroke_def = null
 var _stroke_offsets: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
 
 func _note_stroke_def(def_override) -> void:
+	lunge_step_side = 0
+	_note_stroke_stance(def_override)
+	if _lunge_was and lunge_step_side == 0: side_lunge = 0.0   # the lunge is over: the foot steps back as a plain step
+	_lunge_was = lunge_step_side != 0
+
+func _note_stroke_stance(def_override) -> void:
 	_stroke_def = null
 	if def_override == null or not PerfToggles.stroke_stance_steps or _player.posture.editor_preview_mode: return
 	if drive_preparation.active() or _dead_ball_walk(): return
@@ -765,9 +883,30 @@ func _note_stroke_def(def_override) -> void:
 			var per_second: Vector3 = (shown[side] - _stroke_shown[side]) * float(Engine.physics_ticks_per_second) / float(tick - _stroke_seen_tick)
 			lead = (per_second * STROKE_DRIFT_LEAD).limit_length(STROKE_DRIFT_MAX)
 		_stroke_offsets[side] = shown[side] + lead
+	_note_lunge_step()
 	if tick != _stroke_seen_tick:
 		_stroke_shown = shown
 		_stroke_seen_tick = tick
+
+func _note_lunge_step() -> void:
+	lunge_step_side = 0
+	if PerfToggles.lunge_step and _player.is_ai and _stroke_def != null:
+		var brain = _player.get("ai_brain")
+		var eta: float = _contact_in()
+		if brain != null and eta <= LUNGE_WINDOW and bool(brain.ai_selected_contact_reachable) and Vector2(_player.current_velocity.x, _player.current_velocity.z).length() < LUNGE_MAX_SPEED:
+			var to_ball: Vector3 = brain.ai_predicted_contact_position - _player.global_position
+			var fh := Vector3(-_heading_forward.z, 0.0, _heading_forward.x)
+			var aside: float = to_ball.dot(fh)
+			var out: float = clampf(absf(aside) - LUNGE_SIDE_FROM, 0.0, LUNGE_SIDE_MAX)
+			var ahead: float = clampf(to_ball.dot(_heading_forward) - LUNGE_FWD_FROM, 0.0, LUNGE_FWD_MAX)
+			if out > 0.06 or ahead > 0.06:
+				var side: int = 0 if aside >= 0.0 else 1
+				_stroke_offsets[side] += fh * signf(aside) * out + _heading_forward * ahead
+				lunge_step_side = 1 if side == 0 else -1
+				if out > 0.06:   # drawn as a lunge: the gameplay body stays up, the cards sit low over the wide feet
+					side_stride_recent = 1.0
+					side_lunge = 1.0
+					side_burst = 0.0
 
 const STROKE_DRIFT_LEAD := 0.15      # s the feet aim ahead of a stance that is still easing in
 const STROKE_DRIFT_MAX := 0.10       # m
@@ -1081,6 +1220,7 @@ func _side_stride_amount(velocity: Vector3) -> float:
 	var lateral: float = velocity.dot(fh)
 	if absf(lateral) < SIDE_STRIDE_START_SPEED or absf(lateral) < velocity.length() * SIDE_STRIDE_SHARE: return 0.0
 	var spot: Vector3 = _move_spot() if PerfToggles.side_stretch_distance else Vector3.INF
+	if PerfToggles.crossover_long and locomotion_state == "lateral_crossover": return 0.0   # a long side move crosses over and runs
 	if PerfToggles.feet_stay_planted:
 		# Every side move steps lead / close (the steps are lifted and paced by the speed); a
 		# push-off under way keeps it on from the first tick. Near a known spot it hands over to
@@ -1383,6 +1523,8 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 	# puts that foot under the body's next position, so the feet are already in the stance's
 	# shape when the body slows, instead of running on and planting only after the stop.
 	var stance_strides: bool = PerfToggles.stroke_stride_steps and _stroke_def != null and speed < STROKE_STRIDE_MAX
+	if PerfToggles.crossover_long and locomotion_state == "lateral_crossover" and speed >= RUN_ENTER_SPEED: stance_strides = false
+	_serve_hold = 0.0
 	# Side moves keep the side strides up to SIDE_STRIDE_TOP (user, 2026-11-29: "steps look jerky"):
 	# at 1.65 m/s they were handed to the running cycle, so a quick side move switched stepping
 	# systems twice (speeding up, then braking). Past SIDE_STRIDE_TOP a player turns and runs.
@@ -1482,7 +1624,7 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 				if not stride.is_empty():
 					PerfMonitor.record("leg.side_stride", 0)   # count: side strides and closes
 					_begin_step(stride[0], stride[1], stride[2], stride[3], velocity)
-					_side_lead_dir = stride[4]
+					if _active_side == stride[0]: _side_lead_dir = stride[4]
 			_side_drag(base, velocity, dt)
 		if _side_lead_dir != Vector3.ZERO and _active_side >= 0: _side_cut_stride(base, velocity)
 		elif _active_side < 0 and _stroke_def != null and not side_only:
@@ -1518,8 +1660,12 @@ func _update_running_feet(delta: float, from: Vector3, to: Vector3, velocity: Ve
 	var cadence: float = lerpf(3.2, 4.6, ratio)
 	# How much of a side shuffle this is: travelling along the body's own side axis.
 	var shuffle: float = 0.0
-	if locomotion_state == "lateral_shuffle" and speed > 0.1:
+	if (locomotion_state == "lateral_shuffle" or locomotion_state == "retreat_shuffle") and speed > 0.1:
 		shuffle = smoothstep(0.5, 0.9, absf((velocity / speed).dot(Vector3(-_heading_forward.z, 0.0, _heading_forward.x))))
+	_note_side_accel(velocity)
+	braking = 0.0
+	if PerfToggles.braking_step and speed > 0.5 and not _dead_ball_walk():
+		braking = smoothstep(BRAKE_DECEL.x, BRAKE_DECEL.y, -_side_accel.dot(velocity / speed)) * smoothstep(1.2, 2.0, speed)
 	cadence *= lerpf(1.0, SHUFFLE_CADENCE, shuffle)
 	if _run_active and _travel_velocity.dot(velocity) < 0.0: _turn_cadence_remaining = .22
 	_turn_cadence_remaining = maxf(0.0,_turn_cadence_remaining-delta)
@@ -1573,6 +1719,7 @@ func _update_running_feet(delta: float, from: Vector3, to: Vector3, velocity: Ve
 			var locked: bool = right_foot_locked if side == 0 else left_foot_locked
 			var offset: Vector3 = velocity * contact_time * 0.5 + _back_lead(velocity) + side_axis * half_width * (1.0 if side == 0 else -1.0)
 			if shuffle > 0.0: offset += _side_stretch(velocity, side, offset, shuffle * SIDE_STRETCH_RUN)
+			if braking > 0.0: offset = _keep_out_of_kitchen(base + offset + velocity / speed * (BRAKE_AHEAD * braking)) - base   # the braking step lands further in front (never over the kitchen line or up to the net)
 			if side == _crossover_entry_side: offset += velocity.normalized()*.04
 			var progress: = 1.0
 			if phase < _run_previous_phases[side]: _run_early_liftoff[side] = false
@@ -1717,6 +1864,11 @@ func _update_live_stance(delta: float, def) -> void :
 
 		if _active_side >= 0:
 			_begin_step(_active_side, targets[_active_side], STANCE_STEP_DURATION, STANCE_STEP_LIFT, Vector3.ZERO)
+	braking = 0.0
+	if _serve_hold > 0.0:   # the serve step-through holds before the feet recover
+		_serve_hold -= delta
+		_advance_step(delta)
+		return
 	if _active_side < 0 and _stroke_def != null:
 		var pick: Array = _stroke_pick(base)
 		if not pick.is_empty():
@@ -2010,6 +2162,10 @@ func _perf_update_leg_ik(delta: float, def_override = null) -> void:
 
 
 	var serving: bool = "hitting" in _player and _player.hitting != null and _player.hitting.serving_visual_active
+	if PerfToggles.serve_step_through:
+		if _was_serving and not serving: _serve_step_pending = 0.25
+		if _serve_step_pending > 0.0: _try_serve_step(delta)
+	_was_serving = serving
 	if _hold_service_stance(serving, velocity, displacement):
 		_last_body_position = base
 		_solve_legs(delta, def)

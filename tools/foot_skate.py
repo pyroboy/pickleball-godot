@@ -109,7 +109,7 @@ def analyse(frames):
 
 
 def moving(m):
-    return not m["seg"].startswith(("react:", "expr:", "stance:"))
+    return not m["seg"].startswith(("react:", "expr:", "stance:", "place"))
 
 
 def row(m):

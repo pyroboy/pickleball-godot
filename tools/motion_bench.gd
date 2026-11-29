@@ -53,7 +53,15 @@ const LIVE := [["live_stand", 0.8, 0.0, 0.0, 30.0],
 	["turn_r", 0.4, 2.6, 0.0, 24.0], ["turn_l", 0.4, -2.6, 0.0, 24.0], ["turn_r", 0.4, 2.6, 0.0, 24.0], ["turn_l", 0.4, -2.6, 0.0, 24.0], ["turn_stop", 0.8, 0.0, 0.0, 30.0],
 	["fwd_12", 1.2, 0.0, 1.2, 18.0], ["fwd_stop", 0.6, 0.0, 0.0, 30.0], ["back_15", 1.2, 0.0, -1.5, 18.0], ["back_15_stop", 0.6, 0.0, 0.0, 30.0],
 	["fwd_diag_r", 1.0, 1.6, 1.6, 18.0], ["fwd_diag_stop", 0.6, 0.0, 0.0, 30.0], ["back_diag_l", 1.0, -1.6, -1.6, 18.0], ["back_diag_stop", 0.6, 0.0, 0.0, 30.0],
-	["back_diag_fast_r", 0.8, 3.0, -3.0, 18.0], ["back_diag_fast_stop", 0.8, 0.0, 0.0, 30.0], ["fwd_run", 0.9, 0.0, 4.5, 18.0], ["fwd_run_stop", 0.8, 0.0, 0.0, 30.0]]
+	["back_diag_fast_r", 0.8, 3.0, -3.0, 18.0], ["back_diag_fast_stop", 0.8, 0.0, 0.0, 30.0], ["fwd_run", 0.9, 0.0, 4.5, 18.0], ["fwd_run_stop", 0.8, 0.0, 0.0, 30.0],
+	# Moves to a known spot (7th value: metres to it along the move, as the AI's move target):
+	# a long side move crosses over, a long retreat opens with a drop step, a hard stop brakes.
+	# "place" puts the player at (forehand m from the centre line, m from the net) first, so the move has room.
+	["place", 0.5, 0.0, 5.0, 30.0], ["cross_r", 0.9, 4.2, 0.0, 14.0, 3.2], ["cross_r_stop", 0.8, 0.0, 0.0, 16.0], ["cross_l", 0.9, -4.2, 0.0, 14.0, 3.2], ["cross_l_stop", 0.8, 0.0, 0.0, 16.0],
+	["place", 0.5, 0.0, 3.2, 30.0], ["retreat", 1.1, 0.0, -2.6, 14.0, 2.6], ["retreat_stop", 0.8, 0.0, 0.0, 16.0],
+	["place", 0.5, 0.0, 3.2, 30.0], ["retreat_diag", 1.1, -1.6, -2.4, 14.0, 2.8], ["retreat_diag_stop", 0.8, 0.0, 0.0, 16.0],
+	["place", 0.5, 0.0, 3.2, 30.0], ["back_short", 0.5, 0.0, -1.8, 14.0, 0.7], ["back_short_stop", 0.6, 0.0, 0.0, 16.0],
+	["place", 0.5, 0.0, 7.0, 30.0], ["run_brake", 0.8, 0.0, 4.5, 14.0], ["brake_stop", 0.8, 0.0, 0.0, 16.0]]
 
 var _course: Array = []   # COURSE plus one standing segment per reaction ("react:<name>")
 var _out := ""
@@ -66,6 +74,7 @@ var _phase := "load"
 var _seg := 0
 var _seg_t := 0.0
 var _vel := Vector3.ZERO
+var _spot := Vector3.INF   # the move target given to the footwork for this segment (INF: none, a plain stick move)
 var _fwd := Vector3.ZERO
 var _fh := Vector3.ZERO
 var _frames: Array = []
@@ -110,7 +119,7 @@ func _initialize() -> void:
 		_course.append(["%s_stop" % z[0], 0.8, 0.0, 0.0])
 	for b in SLOW_SIDE: _course.append([b[0], b[1], b[2], b[3], ZIG_ACCEL])
 	for b in BACK_FAST: _course.append([b[0], b[1], b[2], b[3], ZIG_ACCEL])
-	for b in LIVE: _course.append([b[0], b[1], b[2], b[3], b[4], true])
+	for b in LIVE: _course.append([b[0], b[1], b[2], b[3], b[4], true, float(b[5]) if b.size() > 5 else 0.0])
 	var R = load("res://scripts/graphics/card_reactions.gd")
 	for name in R.REACTIONS:
 		_course.append(["react:" + name, R.duration(name) + 0.4, 0.0, 0.0])
@@ -167,6 +176,15 @@ func _physics(delta: float) -> void:
 		_rig._motion._expressions.force(str(seg[0]).trim_prefix("expr:") if str(seg[0]).begins_with("expr:") else ("idle" if str(seg[0]).begins_with("stance:") else ""))
 		if _rig._motion._stance != null: _rig._motion._stance.force(int(str(seg[0]).trim_prefix("stance:")) if str(seg[0]).begins_with("stance:") else -1)
 	if _game.ball != null: _game.ball.is_in_play = seg.size() > 5 and bool(seg[5])   # rally footwork segments: the ball is in play
+	if str(seg[0]) == "place":   # stand at a court position (a jump: the feet reset there)
+		if _seg_t == 0.0: _p.global_position = _fh * float(seg[2]) - _fwd * float(seg[3]) + Vector3.UP * _p.global_position.y
+		_vel = Vector3.ZERO
+		_move.vel = _vel; _move.wish = _vel
+		_seg_t += delta
+		if _seg_t >= float(seg[1]):
+			_seg_t = 0.0
+			_seg += 1
+		return
 	var target: Vector3 = _fh * float(seg[2]) + _fwd * float(seg[3])
 	_vel = _vel.move_toward(target, (float(seg[4]) if seg.size() > 4 else ACCEL) * delta)
 	_move.vel = _vel
@@ -174,7 +192,8 @@ func _physics(delta: float) -> void:
 	# No move spot, like your own joystick moves: the player is AI-driven (autoplay), and its frozen
 	# AI move target read as a spot the course walks past (side strides then stopped mid-move).
 	var brain = _p.get("ai_brain")
-	if brain != null: brain.ai_target_position = Vector3.INF
+	if _seg_t == 0.0: _spot = _p.global_position + target.normalized() * float(seg[6]) if seg.size() > 6 and float(seg[6]) > 0.0 else Vector3.INF
+	if brain != null: brain.ai_target_position = _spot
 	_seg_t += delta
 	if _seg_t >= float(seg[1]):
 		_seg_t = 0.0
@@ -274,7 +293,7 @@ func _sample(_delta: float) -> void:
 	row["feet"] = feet
 	var lik = _p.leg_ik
 	if lik != null:   # which stepping system moves the feet (side strides, stance strides, run cycle)
-		row["leg"] = {"side": snappedf(float(lik.side_stride_recent), 0.01), "run": bool(lik._run_active), "stroke": lik._stroke_def != null, "fast": bool(lik._side_fast), "phase": str(lik.locomotion_phase), "gait": str(lik.locomotion_gait), "spot": (_v(lik._move_spot() - _p.global_position) if lik._move_spot().is_finite() else null), "amount": snappedf(lik._side_stride_amount(_vel), 0.01), "early_lift": [lik._run_early_liftoff[0], lik._run_early_liftoff[1]], "lunge": snappedf(lik.side_lunge, 0.01), "burst": snappedf(lik.side_burst, 0.01), "ik": [_v(lik.right_foot_smooth), _v(lik.left_foot_smooth)]}
+		row["leg"] = {"side": snappedf(float(lik.side_stride_recent), 0.01), "run": bool(lik._run_active), "stroke": lik._stroke_def != null, "fast": bool(lik._side_fast), "phase": str(lik.locomotion_phase), "gait": str(lik.locomotion_gait), "spot": (_v(lik._move_spot() - _p.global_position) if lik._move_spot().is_finite() else null), "amount": snappedf(lik._side_stride_amount(_vel), 0.01), "early_lift": [lik._run_early_liftoff[0], lik._run_early_liftoff[1]], "lunge": snappedf(lik.side_lunge, 0.01), "state": str(lik.locomotion_state), "flags": lik.foot_flags(), "heading": snappedf(float(lik.locomotion_hip_yaw_deg), 0.1), "burst": snappedf(lik.side_burst, 0.01), "ik": [_v(lik.right_foot_smooth), _v(lik.left_foot_smooth)]}
 	# Orientation and balance, drawn (the cards): each foot's toe direction against the body's
 	# facing (deg, + = turned out, away from the body's middle), each knee against its toes (deg
 	# between the knee's push-out direction and the foot's, on the floor), and where the drawn hips

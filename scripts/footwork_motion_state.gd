@@ -46,6 +46,33 @@ var _lob_flight := -1
 ## Metres left to where this player is walking between points (between_point_controller.gd
 ## writes it every tick it moves the player); INF: not known.
 var walk_remaining := INF
+## Set by the legs before update(): where this player is moving to, from the body (INF: not
+## known, a plain stick move), and the time to their own contact (INF: none coming).
+var spot_offset := Vector3.INF
+var contact_in := INF
+## Retreat (PerfToggles.retreat_drop_step; docs/FOOTWORK_RESEARCH.md: "never backpedal to an
+## overhead", drop step then shuffle side-on): a retreat with RETREAT_FAR or more to go, or one
+## that has already gone RETREAT_AFTER, opens the hips RETREAT_TURN_DEG to the side it leans to
+## (a drop step for RETREAT_STEP_TIME, then a side-on shuffle), and faces the net again
+## RETREAT_FACE_TIME before the player's own contact or near the spot.
+const RETREAT_FAR := 1.2
+const RETREAT_AFTER := 0.6
+const RETREAT_SPEED := 1.2
+const RETREAT_TURN_DEG := 60.0
+const RETREAT_STEP_TIME := 0.22
+const RETREAT_FACE_TIME := 0.45
+const RETREAT_NEAR := 0.35
+var back_distance := 0.0
+var retreat_side := 0.0
+var retreat_elapsed := 0.0
+## Long side moves (PerfToggles.crossover_long): with CROSS_START or more still to go sideways
+## the player crosses over and runs, and shuffles again inside CROSS_KEEP of the spot (crossover
+## into plant). Without a known spot: a side run held at CROSS_SPEED or more.
+const CROSS_START := 2.0
+const CROSS_KEEP := 0.9
+const CROSS_SPEED := 4.0
+const CROSS_SPEED_KEEP := 3.2
+const CROSS_STEP_TIME := 0.35
 ## 0..1 while a dead-ball walk asks for a turn to its travel direction (1 mid-walk, 0 arriving
 ## or no turn). The controller keeps the first steps slow by it, so the player pivots, then walks.
 var walk_turning := 0.0
@@ -53,7 +80,13 @@ var _walk_turn_side := 0.0
 var _walk_total := 0.0
 var _walk_last := INF
 
+## A side run held at speed without a known spot (your own stick): a long move.
+var _side_fast_time := 0.0
+func sustained_side(speed: float) -> bool:
+	return speed >= (CROSS_SPEED_KEEP if state == "lateral_crossover" else CROSS_SPEED) and _side_fast_time >= 0.25
+
 func reset() -> void:
+	back_distance = 0.0; retreat_side = 0.0; retreat_elapsed = 0.0; spot_offset = Vector3.INF; contact_in = INF; _side_fast_time = 0.0
 	state = "ready"
 	previous_state = state
 	state_elapsed = 0.0
@@ -78,7 +111,9 @@ func update(delta: float, velocity: Vector3, traveled: float, court: Vector3,
 	phase = "ready"
 	reason = "stationary"
 	walk_turning = 0.0
+	_side_fast_time = _side_fast_time + delta if speed >= CROSS_SPEED_KEEP else 0.0
 	if speed <= IDLE_SPEED:
+		back_distance = 0.0; retreat_side = 0.0
 		_walk_turn_side = 0.0; _walk_total = 0.0; _walk_last = INF
 		lateral_distance = 0.0
 		route_distance = 0.0
@@ -108,6 +143,11 @@ func update(delta: float, velocity: Vector3, traveled: float, court: Vector3,
 		var backward_limit := BACKWARD_EXIT if state in ["backpedal", "backward_strafe"] else BACKWARD_ENTER
 		var lateral_limit := LATERAL_EXIT if state in ["lateral_shuffle", "backward_strafe"] else LATERAL_ENTER
 		var forced_shuffle := charged_phase in ["shuffle", "adjust", "plant", "load", "swing"]
+		var retreating_now := false
+		var to_go_along: float = maxf(spot_offset.dot(travel), 0.0) if spot_offset.is_finite() else -1.0
+		var long_side: bool = PerfToggles.crossover_long and context == "rally" and lateral > lateral_limit and backward <= backward_limit and not forced_shuffle and (
+			(to_go_along >= (CROSS_KEEP if state == "lateral_crossover" else CROSS_START) and speed > 1.2)
+			or (to_go_along < 0.0 and sustained_side(speed)))
 		phase = "adjust" if charged_phase == "adjust" else "travel"
 		var turn_distance := WALL_TURN_DISTANCE if context == "wall" else LATERAL_TURN_DISTANCE
 		var sustained := route_time >= TURN_ROUTE_TIME
@@ -141,6 +181,27 @@ func update(delta: float, velocity: Vector3, traveled: float, court: Vector3,
 			next = "backward_strafe" if lateral > 0.35 else "backpedal"
 			reason = "retreat while facing play"
 			gait = "shuffle"
+			if PerfToggles.retreat_drop_step and context == "rally":
+				retreating_now = true
+				back_distance += traveled * backward
+				var back_to_go: float = -spot_offset.dot(court) if spot_offset.is_finite() else -1.0
+				if retreat_side == 0.0 and (back_to_go >= RETREAT_FAR or back_distance >= RETREAT_AFTER) and speed >= RETREAT_SPEED and contact_in > RETREAT_FACE_TIME + 0.2 and not forced_shuffle:
+					var way := court.signed_angle_to(travel, Vector3.UP)
+					retreat_side = signf(way) if way != 0.0 else 1.0
+					retreat_elapsed = 0.0
+				if retreat_side != 0.0:
+					if contact_in <= RETREAT_FACE_TIME or (back_to_go >= 0.0 and back_to_go < RETREAT_NEAR) or forced_shuffle:
+						retreat_side = 0.0   # face the net again: the feet replant through steps
+						back_distance = 0.0
+					else:
+						retreat_elapsed += delta
+						desired_heading = retreat_side * deg_to_rad(RETREAT_TURN_DEG)
+						next = "drop_step" if retreat_elapsed < RETREAT_STEP_TIME else "retreat_shuffle"
+						gait = "drop_step" if retreat_elapsed < RETREAT_STEP_TIME else "shuffle"
+						reason = "drop step, then a side-on shuffle back"
+		elif long_side:
+			next = "lateral_crossover"; reason = "long side move: cross over and run, shuffle into the plant"
+			gait = "crossover" if state != "lateral_crossover" or state_elapsed < CROSS_STEP_TIME else "run"
 		elif charged_phase == "crossover" or lateral > lateral_limit and speed > 1.65 and (lateral_distance if context != "wall" else route_distance) > turn_distance and sustained and not forced_shuffle:
 			next = "lateral_crossover"; reason = "sustained lateral coverage, Ready-facing"
 			# Travel direction does not redefine Ready/paddle presentation heading.
@@ -152,6 +213,9 @@ func update(delta: float, velocity: Vector3, traveled: float, court: Vector3,
 			next = "advance"; reason = "forward travel, Ready-facing"
 			gait = "walk" if speed < 1.65 else ("jog" if speed < 3.2 else "run")
 		if charged_phase == "recover": phase = "recover"
+		if not retreating_now:
+			back_distance = 0.0
+			retreat_side = 0.0
 	# A latched live retrieval has one opening step, a bounded turn/run, then a
 	# court-facing replant. Losing a ball prediction cannot restart its pivot.
 	var flight: int = int(shot_context.get("flight_id", -1))

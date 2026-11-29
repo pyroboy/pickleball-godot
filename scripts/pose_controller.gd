@@ -118,6 +118,10 @@ func update_runtime_pose_state(delta: float) -> void :
 	split_observer.update(_player, split_step, delta)
 	if _prev_speed - speed > DECEL_TRIGGER_SPEED_DELTA:
 		decel_timer = maxf(decel_timer, DECEL_PLANT_FALLBACK)
+	# Braking step (PerfToggles.braking_step): the old trigger needed 2.2 m/s lost in one tick
+	# (66 m/s2: never). A hard stop from a run (9 m/s2 or more, from 2 m/s or faster) shows it.
+	elif PerfToggles.braking_step and _prev_speed >= 2.0 and _prev_speed - speed > 0.3:
+		decel_timer = maxf(decel_timer, 0.22)
 
 	landing_recovery_timer = maxf(landing_recovery_timer - delta, 0.0)
 	lunge_recovery_timer = maxf(lunge_recovery_timer - delta, 0.0)

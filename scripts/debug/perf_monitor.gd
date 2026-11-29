@@ -396,7 +396,8 @@ func _pose_info(p) -> Array:
 # Footwork this tick, for tools/footwork_audit.py (lists: tools/pose_diff.py skips them):
 # [state, gait, phase, right foot planted 0/1, left 0/1, split-step phase, side step ("lead",
 #  "close" or ""), lunge 0/1, push-off 0/1, last reach 0/1, held-shot footwork state,
-#  jump (0 none, 1 two-foot leap, 2 scissor kick), special move ("" or erne phase / reach kind), speed m/s]
+#  jump (0 none, 1 two-foot leap, 2 scissor kick), special move ("" or erne phase / reach kind), speed m/s,
+#  flags: p feet held / put down for a contact, l lunge step out, b braking, s serve step-through]
 func _foot_info(p) -> Array:
 	var legs = p.leg_ik
 	if legs == null: return []
@@ -411,7 +412,8 @@ func _foot_info(p) -> Array:
 	var striding: bool = float(legs.side_stride_recent) > 0.5
 	return [str(legs.locomotion_state), str(legs.locomotion_gait), str(legs.locomotion_phase), 1 if legs.right_foot_locked else 0, 1 if legs.left_foot_locked else 0,
 		split, str(legs._side_last) if striding else "", 1 if striding and float(legs.side_lunge) > 0.5 else 0, 1 if legs._side_push else 0, 1 if legs._side_reach else 0,
-		held, (2 if int(p.jump_style) == 1 else 1) if p.is_jumping else 0, special, snappedf(Vector2(p.current_velocity.x, p.current_velocity.z).length(), 0.01)]
+		held, (2 if int(p.jump_style) == 1 else 1) if p.is_jumping else 0, special, snappedf(Vector2(p.current_velocity.x, p.current_velocity.z).length(), 0.01),
+		legs.foot_flags() if legs.has_method("foot_flags") else ""]
 
 func _v(v: Vector3) -> Array:
 	return [snappedf(v.x, 0.0001), snappedf(v.y, 0.0001), snappedf(v.z, 0.0001)]
