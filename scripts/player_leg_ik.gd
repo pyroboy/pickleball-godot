@@ -894,6 +894,9 @@ const SIDE_BURST_EXTRA := 0.15        # m added to the stride's reach on a hard 
 const SIDE_BURST_ACCEL := Vector2(1.0, 5.0)   # m/s2 sideways speed-up: burst starts / is full
 const SIDE_BRAKE_ACCEL := Vector2(1.0, 6.0)   # m/s2 sideways slow-down: brake starts / is full
 const SIDE_REVERSE_BRAKE := 0.5      # brake share (SIDE_BRAKE_ACCEL) past which the trail closes without the drag delay
+## Widest the feet are apart along the travel in side strides (user's call, 2026-11-29: "allow
+## 1.1 m widest"; a steady 2.6 m/s run had the lead 0.75 m out and the trail 0.77 m behind, 1.5 m).
+const SIDE_SPREAD_MAX := 1.10
 const SIDE_REVERSE_LAND := 0.40      # m out from the body: a lead stride still in the air on a hard brake lands no further
 var _side_lead_dir := Vector3.ZERO   # travel direction of the lead stride in the air (ZERO: the step in the air is not one)
 const SIDE_ACCEL_HALFLIFE := 0.02     # s: the measured acceleration is eased a little (read per physics tick; more lags the first stride)
@@ -1020,6 +1023,7 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 		if spot.is_finite(): reach = minf(reach, (spot - ahead).dot(dir) + stance_out)
 		reach = clampf(reach, stance_out, maxf(stance_out, out_max))
 		target = ahead + dir * reach + (offsets[lead] - dir * stance_out)
+		if PerfToggles.side_spread_cap: target -= dir * maxf((target - feet[trail]).dot(dir) - SIDE_SPREAD_MAX, 0.0)
 		target.y = ANKLE_HEIGHT
 		length = Vector2(target.x - feet[lead].x, target.z - feet[lead].z).length()
 		time_taken = clampf(length / foot_speed, 0.10, 0.22)
@@ -1038,14 +1042,19 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 ## on the side the body is leaving. Only ever shorter; the foot keeps its place and lift arc (the
 ## step's start point moves so the path passes where the foot is now).
 func _side_cut_stride(base: Vector3, velocity: Vector3) -> void:
-	if not PerfToggles.side_reverse: return
+	if not (PerfToggles.side_reverse or PerfToggles.side_spread_cap): return
 	var dir: Vector3 = _side_lead_dir
 	var s: float = smoothstep(0.0, 1.0, _step_elapsed / _step_duration)
 	if s > 0.85: return             # nearly down
 	var accel: float = _side_accel.dot(dir)
 	var rest: float = _step_duration - _step_elapsed
-	var land: float = maxf(velocity.dot(dir), 0.0) * rest + 0.5 * maxf(accel, 0.0) * rest * rest + SIDE_DRAG_HARD
-	if smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -accel) > SIDE_REVERSE_BRAKE: land = minf(land, SIDE_REVERSE_LAND)
+	var land: float = INF
+	if PerfToggles.side_reverse:
+		land = maxf(velocity.dot(dir), 0.0) * rest + 0.5 * maxf(accel, 0.0) * rest * rest + SIDE_DRAG_HARD
+		if smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -accel) > SIDE_REVERSE_BRAKE: land = minf(land, SIDE_REVERSE_LAND)
+	if PerfToggles.side_spread_cap:   # never further than SIDE_SPREAD_MAX from the other (planted) foot
+		var other: Vector3 = left_foot_smooth if _active_side == 0 else right_foot_smooth
+		land = minf(land, (other - base).dot(dir) + SIDE_SPREAD_MAX)
 	var foot: Vector3 = right_foot_smooth if _active_side == 0 else left_foot_smooth
 	foot.y = _live_step_origin.lerp(_live_step_target, s).y
 	var over: float = (_live_step_target - base).dot(dir) - maxf((foot - base).dot(dir), land)
@@ -1069,9 +1078,11 @@ func _side_drag(base: Vector3, velocity: Vector3, dt: float) -> void:
 	if trail == _active_side or not (right_foot_locked if trail == 0 else left_foot_locked): return
 	var foot: Vector3 = right_foot_smooth if trail == 0 else left_foot_smooth
 	var behind: float = (base - foot).dot(dir)
-	if behind <= SIDE_DRAG_MAX: return
-	var slide: float = minf(behind - SIDE_DRAG_MAX, SIDE_DRAG_SPEED * dt)
-	slide = maxf(slide, behind - SIDE_DRAG_HARD)
+	# The feet no further apart than SIDE_SPREAD_MAX: past it the trail keeps up with the lead foot.
+	var spread_over: float = ((left_foot_smooth if trail == 0 else right_foot_smooth) - foot).dot(dir) - SIDE_SPREAD_MAX if PerfToggles.side_spread_cap else 0.0
+	if behind <= SIDE_DRAG_MAX and spread_over <= 0.0: return
+	var slide: float = clampf(behind - SIDE_DRAG_MAX, 0.0, SIDE_DRAG_SPEED * dt)
+	slide = maxf(slide, maxf(behind - SIDE_DRAG_HARD, spread_over))
 	foot += dir * slide
 	if trail == 0:
 		right_foot_smooth = foot; right_foot_lock_pos = foot

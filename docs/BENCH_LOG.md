@@ -3315,3 +3315,59 @@ Fill in each Verdict after reading the result.
   - budget s1 (parallel seeds, timings inflated): Worst tick: mean 17.2 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.81 ms per tick (budget average 3 ms)  OK
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.6 / p90 9.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
 - Verdict: keep. Rules PASS: snap-back 0.5%, stretched contacts 1.6% (off 2.4%), wobble 14%, no kitchen faults; tick 2.8 ms (parallel). Burst strides kept (mean ~0.60 m vs 0.54 off). Motion bench zigzag (joystick 24 m/s2 reversals): while turning, feet over 1.2 m apart 9% -> 0% of frames, widest 1.57 -> 1.04 m, worst leg-card stretch 1.11 -> 1.04; plain shuffles unchanged.
+
+## 2026-11-29 19:30 · cap1 · bench_seeds
+- Objective: side_spread_cap 1.1 m: rules PASS (stretched contacts, snap-back, kitchen faults) and how stride lengths move vs reverse2
+- Seeds: 1 2 × 120 s (why: per-hit rules need ~150 hits: 2 seeds like reverse2) · wall 21 s
+- Needed data: leg.side_stride 34
+- Data:
+  - == cap1: 2 seeds
+  - points 8 (double_bounce 4, ball_in_net 3, body_hit 1) | AI hits 144
+  - contact snap-back 2 of 153 hits (1%) | head-to-ball over 15 cm 3 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 20 of 144 | paddle flutter episodes 112 | pose changed in last 0.3 s 0 of 153 (+7 reflex blocks on balls inside the reaction delay)
+  - serves 9, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 144 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 21.0 / p90 32.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.79 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.2 / p90 9.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
+- Verdict: superseded by the 3-seed cap1 below (seed 1 had 3 smash winners, 4 double bounces vs 1 off).
+
+## 2026-11-29 19:31 · cap1_off · bench_seeds
+- Objective: same tree, side_spread_cap off: A/B base for cap1 (are its 4 double bounces the cap?)
+- Seeds: 1 2 × 120 s (why: A/B base for the 2-seed cap1) · wall 22 s
+- Data:
+  - == cap1_off: 2 seeds
+  - points 4 (ball_in_net 3, double_bounce 1) | AI hits 185
+  - contact snap-back 1 of 190 hits (1%) | head-to-ball over 15 cm 2 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 26 of 185 | paddle flutter episodes 105 | pose changed in last 0.3 s 0 of 190 (+12 reflex blocks on balls inside the reaction delay)
+  - serves 5, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 185 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 17.6 / p90 31.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.75 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.3 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.80 ms per tick (budget average 3 ms)  OK
+- Verdict: A/B base for cap1 (same tree, cap off): same totals as reverse2 (4 points, 185 hits).
+
+## 2026-11-29 19:32 · cap1 · bench_seeds
+- Objective: side_spread_cap 1.1 m: rules PASS and how stride lengths move vs reverse2
+- Seeds: 1 2 3 × 120 s (why: seed 3: are cap1's extra smash winners (4 double bounces vs 1 off) from the cap or chance) · wall 23 s
+- Needed data: leg.side_stride 51
+- Data:
+  - == cap1: 3 seeds
+  - points 9 (double_bounce 4, ball_in_net 4, body_hit 1) | AI hits 246
+  - contact snap-back 6 of 257 hits (2%) | head-to-ball over 15 cm 5 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 29 of 246 | paddle flutter episodes 177 | pose changed in last 0.3 s 0 of 257 (+16 reflex blocks on balls inside the reaction delay)
+  - serves 11, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 9 of 246 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 21.0 / p90 32.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.79 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.2 / p90 9.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 17.4 / p90 8.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.80 ms per tick (budget average 3 ms)  OK
+- Verdict: keep (user's 1.1 m). Rules PASS: snap-back 0.7%, stretched contacts 3.7% (off 2.1%, still under 5%), wobble 14%, no kitchen faults; tick 2.8 ms (parallel). Double bounces 4 vs 2 off over 3 seeds: seed 1's three smash winners, seed 3 had none (a 98 s rally): chance, not the cap. Burst strides shorter (~0.34 vs 0.44-0.73 m): the trail is behind, so 1.1 m apart caps them. Motion bench: widest feet 1.10 m on every side segment (was 1.25-1.59), drawn drop max 0.16 m (was 0.25).
+
+## 2026-11-29 19:32 · cap1_off · bench_seeds
+- Objective: same tree, side_spread_cap off: A/B base for cap1
+- Seeds: 1 2 3 × 120 s (why: seed 3 to match cap1) · wall 23 s
+- Data:
+  - == cap1_off: 3 seeds
+  - points 6 (ball_in_net 4, double_bounce 2) | AI hits 281
+  - contact snap-back 2 of 288 hits (1%) | head-to-ball over 15 cm 4 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 38 of 281 | paddle flutter episodes 162 | pose changed in last 0.3 s 0 of 288 (+19 reflex blocks on balls inside the reaction delay)
+  - serves 7, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 6 of 281 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 17.6 / p90 31.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.75 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.3 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.80 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 16.8 / p90 9.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.79 ms per tick (budget average 3 ms)  OK
+- Verdict: A/B base for the 3-seed cap1.
