@@ -23,9 +23,9 @@ const TAIL_TIME := 1.0     # s after the last step (stick released / AI at its s
 # checks  see tools/footwork_course.py
 const COURSE := [
 	{"name": "ready stance", "drive": "stick", "place": [0.0, 5.0], "steps": [[1.0, 0.0, 0.0]], "checks": [["still"]]},
-	{"name": "split step, baseline", "drive": "stick", "place": [0.0, 6.4], "steps": [[1.2, 0.0, 0.0]], "events": [[0.3, "strike"]], "checks": [["hop", 0.03, 0.05], ["still"]]},
-	{"name": "mini split, kitchen line", "drive": "stick", "place": [0.0, 2.5], "steps": [[1.2, 0.0, 0.0]], "events": [[0.3, "strike"]], "checks": [["hop", 0.008, 0.028], ["still"]]},
-	{"name": "split while moving (dip)", "drive": "stick", "place": [-1.0, 5.0], "steps": [[1.0, 0.25, 0.0]], "events": [[0.5, "strike"]], "checks": [["dip", 0.02, 0.045], ["hop", -0.03, 0.012]]},
+	{"name": "split step, baseline", "drive": "stick", "place": [0.0, 6.4], "steps": [[1.2, 0.0, 0.0]], "events": [[0.3, "strike"]], "checks": [["hop", 0.08, 0.12], ["dip", 0.05, 0.09], ["wide_min", 0.8], ["still"]]},
+	{"name": "mini split, kitchen line", "drive": "stick", "place": [0.0, 2.5], "steps": [[1.2, 0.0, 0.0]], "events": [[0.3, "strike"]], "checks": [["hop", 0.04, 0.07], ["dip", 0.025, 0.055], ["still"]]},
+	{"name": "split while moving (dip)", "drive": "stick", "place": [-1.0, 5.0], "steps": [[1.0, 0.25, 0.0]], "events": [[0.5, "strike"]], "checks": [["dip", 0.04, 0.07], ["hop", -0.03, 0.012]]},
 	{"name": "full flick right", "drive": "stick", "place": [-2.0, 5.0], "steps": [[0.5, 1.0, 0.0]], "checks": [["push", 1], ["first_step", 0.65, 1.45], ["wide_min", 1.15]]},
 	{"name": "full flick left", "drive": "stick", "place": [2.0, 5.0], "steps": [[0.5, -1.0, 0.0]], "checks": [["push", 1], ["first_step", 0.65, 1.45], ["wide_min", 1.15]]},
 	{"name": "half stick side step", "drive": "stick", "place": [-2.0, 5.0], "steps": [[1.0, 0.35, 0.0]], "checks": [["push", 0], ["state", "lateral_shuffle"], ["rate", 3.0, 6.5], ["gap", 0.2, 1.15]]},

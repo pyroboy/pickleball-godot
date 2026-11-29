@@ -141,9 +141,11 @@ arithmetic or inference. Nothing here is from memory alone.
    never together), feet at most 0.85-1.05 m apart. Over 2.3 m/s sideways the running shuffle
    takes over, with both feet briefly in the air as in real fast side steps.
 6. **Feet are drawn where they stand** in every move.
-7. **Split step, drawn**: up at the opponent's contact, down 150 ms later, about 4 cm, feet
-   landing 0.76 m apart; on the read the near foot pulls in under the body and the body falls
-   toward the ball (gravity step). A player already moving dips 3 cm instead of hopping. The
+7. **Split step, drawn**: up at the opponent's contact, down 180 ms later, feet 10 cm off the
+   floor (5.5 cm at the kitchen line), a 7 cm knee bend on landing, feet landing 0.88 m apart.
+   That is larger than a real split (2.5-5 cm) on purpose: at real size it was about one card
+   pixel and did not show; on the read the near foot pulls in under the body and the body falls
+   toward the ball (gravity step). A player already moving dips 5 cm instead of hopping. The
    gameplay feet keep their own small split: timing them this way held them 150 ms longer and
    stretched contacts (bench `split1`).
 

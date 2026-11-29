@@ -60,12 +60,20 @@ const FLOW_STEP: = 0.11       # m the inside foot steps toward the ball on the r
 ## pulls in under the body (the gravity step: the body falls toward the ball; stepping the near
 ## foot out is the jab step, the slowest start: Bragg & Andriacchi 2001); a player already moving
 ## dips instead of hopping (players split at 0.6-1.9 m/s without stopping: Filipcic et al. 2017).
-const SPLIT_WIDTH: = 0.76      # m between the feet at the split landing
-const SPLIT_WIDE_MAX: = 0.10   # m each foot moves out at most
+## Sizes (user, 2026-11-29: "split step and mini split are too subtle"): at 4 cm the hop was
+## 1.4 card pixels, the mini split half a pixel. Now the feet leave the floor 10 cm (mini: 5.5),
+## the body rises with them, lands into a 7 cm knee bend, and the feet land wider. Larger than
+## a real split (2.5-5 cm), so it reads at the size the players are drawn.
+const SPLIT_HOP: = 0.10        # m the feet leave the floor
+const SPLIT_BODY: = 0.75       # share of the hop the body rises
+const SPLIT_LAND_DIP: = 0.07   # m the body sinks into the landing (knees bend), then comes back up
+const SPLIT_LAND_TIME: = 0.26  # s
+const SPLIT_WIDTH: = 0.88      # m between the feet at the split landing
+const SPLIT_WIDE_MAX: = 0.15   # m each foot moves out at most
 const FLOW_PULL: = 0.07        # m the near foot pulls in under the body on the read
-const SPLIT_FLIGHT: = 0.15     # s in the air: take-off at the opponent's contact, landing about 150 ms after it (Mecheri et al. 2019)
-const SPLIT_DIP: = 0.03        # m the body dips on a split taken while moving
-const SPLIT_MINI: = 0.4        # share of the hop left at the kitchen line (about 1.5 cm)
+const SPLIT_FLIGHT: = 0.18     # s in the air: take-off at the opponent's contact, landing 150-200 ms after it (Mecheri et al. 2019; Aviles et al. 2002)
+const SPLIT_DIP: = 0.05        # m the body dips on a split taken while moving
+const SPLIT_MINI: = 0.55       # share of the hop and the landing left at the kitchen line (5.5 cm)
 const SPLIT_DIP_TIME: = 0.22   # s
 const FLOW_STEP_LIFT: = 0.035
 const GRAVITY_TIME: = 0.30    # s the drop-and-lean into a move lasts
@@ -829,7 +837,10 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 		if PerfToggles.split_mini:
 			var from_net: float = absf(player.global_position.z) - PickleballConstants.NON_VOLLEY_ZONE
 			size = lerpf(SPLIT_MINI, 1.0, smoothstep(0.6, 3.0, from_net))
-		hop = (FLOW_HOP * size * sin(PI * clampf(_hop_t / SPLIT_FLIGHT, 0.0, 1.0)) if in_air else 0.0) - (clampf(float(split.get("foot_lift", 0.0)), 0.0, 0.025) if on else 0.0)
+		hop = (SPLIT_HOP * size * sin(PI * clampf(_hop_t / SPLIT_FLIGHT, 0.0, 1.0)) if in_air else 0.0) - (clampf(float(split.get("foot_lift", 0.0)), 0.0, 0.025) if on else 0.0)
+		# Landing: the body sinks into bent knees and comes back up.
+		if on and _hop_t >= SPLIT_FLIGHT and _hop_t < SPLIT_FLIGHT + SPLIT_LAND_TIME:
+			dip += SPLIT_LAND_DIP * size * sin(PI * (_hop_t - SPLIT_FLIGHT) / SPLIT_LAND_TIME)
 	var g: float = sin(PI * clampf(_flow_t / GRAVITY_TIME, 0.0, 1.0)) if on and not swinging and _flow_t < GRAVITY_TIME else 0.0
 	# --- diagonal turn
 	var want_turn: = 0.0
@@ -861,7 +872,7 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 	var torso: Node3D = body.get_node_or_null("TorsoMesh")
 	var hip_p: Vector3 = _drawn(hips if hips else body)
 	# --- body: up with the hop, down and leaning with the gravity step, turned for a diagonal
-	var lift: = Transform3D(Basis.IDENTITY, Vector3.UP * ((hop * 0.6 if hop > 0.0 else hop) - GRAVITY_DROP * g - dip))
+	var lift: = Transform3D(Basis.IDENTITY, Vector3.UP * ((hop * (SPLIT_BODY if real else 0.6) if hop > 0.0 else hop) - GRAVITY_DROP * g - dip))
 	var lean: = Transform3D.IDENTITY
 	if g > 1e-3 and _flow_dir.length_squared() > 0.5:
 		lean = _turn_about(hip_p, Vector3.UP.cross(_flow_dir).normalized(), deg_to_rad(GRAVITY_LEAN_DEG) * g)

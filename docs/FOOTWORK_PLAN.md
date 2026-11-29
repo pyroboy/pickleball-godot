@@ -50,7 +50,7 @@ Research and rules: `docs/FOOTWORK_RESEARCH.md`. Switch `feet_stay_planted` (`pe
 | 9 | Side moves at any speed step lead / close, feet 0.26-1.05 m apart; the running shuffle from 2.3 m/s | `_side_stride_amount` | gameplay feet |
 | 10 | Step landings stay out of the kitchen while the body is out of it | `_keep_out_of_kitchen` | gameplay feet |
 | 11 | Planted feet drawn where they stand, at floor height, in every move | `card_motion_layer.gd` `_shuffle_low` | drawn only |
-| 12 | Split step by the numbers (switch `split_real`): up at the opponent's contact, down 150 ms later, on every contact while standing; feet land 0.76 m apart; a 3 cm dip instead when already moving | `card_motion_layer.gd` `_footwork_flow` | drawn only |
+| 12 | Split step by the numbers (switch `split_real`): up at the opponent's contact, down 180 ms later, on every contact while standing: feet 10 cm off the floor, a 7 cm knee bend on landing, feet 0.88 m apart; a 5 cm dip instead when already moving (sizes raised after "too subtle": the hop was 4 cm, 1.4 card pixels) | `card_motion_layer.gd` `_footwork_flow` | drawn only |
 | 13 | Gravity step the right way round: on the read the near foot pulls 7 cm in under the body while the body drops and leans toward the ball (it stepped out before: the slow jab step) | same | drawn only |
 
 Measured (`tools/foot_skate.py`, rally segments): planted-foot slide 0% on every side move
@@ -91,7 +91,7 @@ One switch each in `perf_toggles.gd`. Match bench `motions2`, audit of 228 hits.
 | 17 | Drop step and retreat shuffle (`retreat_drop_step`) | A retreat with 1.2 m to go (or 0.6 m gone): hips open 60 deg, drop step 0.22 s, side-on shuffle, facing the net again 0.45 s before contact | 22 drop steps; 12 of 14 backward moves of 1-2.5 m |
 | 18 | Long-move crossover (`crossover_long`) | 2 m or more to go sideways: cross over and run, shuffle inside 0.9 m of the spot | 17 in 228 s |
 | 19 | Braking step (`braking_step`) | Hard stop from a run: steps land 16 cm further ahead, the Decel Plant pose shows | 99; Decel Plant 6% of rally time (was never) |
-| 20 | Mini split (`split_mini`) | Split hop about 1.5 cm near the kitchen line, 4 cm at the baseline | drawn only |
+| 20 | Mini split (`split_mini`) | Split hop 5.5 cm near the kitchen line, 10 cm at the baseline | drawn only |
 | 21 | Serve step-through (`serve_step_through`) | Once the serve is hit the back foot steps 28 cm past the front foot, holds 0.6 s | 15 of 15 serves |
 
 Also: step landings never come within 35 cm of the net.

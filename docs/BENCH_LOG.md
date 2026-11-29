@@ -3785,3 +3785,11 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.4 / p90 9.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.98 ms per tick (budget average 3 ms)  OK
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 21.3 / p90 9.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.00 ms per tick (budget average 3 ms)  OK
 - Verdict: keep (the drop step no longer collapses: footwork course, AI retreat, hips sink 8 cm, was 77). Rules: late pose switch 1 (the old level); paddle head over 15 cm from the ball on 11 of 219 hits = 5.0%, FAIL by one hit against the 5% limit (recent runs: 8, 9, 9, 10, 11 of 219-245, so the count is inside its usual range; fewer hits this run); stretched contacts 3.9%, snap-back 0.9%, wobble 7%, no faults at serve or kitchen. Audit: both feet down at contact 71% normal / 86% wide / 94% low / 65% overhead.
+
+## 2026-11-29 23:20 · splitbig1 · bench
+- Objective: bigger drawn split step and mini split: gameplay joints IDENTICAL to dropfix1 (visual only)
+- Seeds: 1 × 60 s · wall 11 s
+- Base: dropfix1_s1: IDENTICAL within 1.00 mm
+- Data:
+  - Points 2 (double_bounce 1, ball_in_net 1) | rally 8.9s, between 9.3s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: keep. Bigger drawn split (hop 10 cm, mini 5.5 cm, 7 cm landing knee bend, feet 0.88 m apart): gameplay joints IDENTICAL to dropfix1 (visual only). Footwork course 38 of 38.
