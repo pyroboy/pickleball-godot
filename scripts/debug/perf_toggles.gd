@@ -38,13 +38,14 @@ static var stroke_human_steps: bool = true   # footwork: your own held shots pla
 static var side_stretch: bool = true         # footwork: fast side moves spread the feet wider (lead foot reaches out, trail foot drags behind)
 static var side_stretch_distance: bool = true  # footwork: the side stretch follows the sideways distance left to the move spot (off: sideways speed)
 static var backpedal_lead: bool = true      # footwork: backpedalling, the feet land a little further back (weight over the feet)
+static var side_reverse: bool = true        # footwork: side strides close the feet on a hard brake / reversal (no held splits)
 static var feet_and_knees: bool = true      # cards: moving, the lead toe turns toward the travel and knees push out over the toes (visual only)
 static var side_lunge: bool = true          # cards: side strides drawn as a lunge (trail leg straight, lead leg bent; visual only)
 static var side_strides: bool = true         # footwork: side moves step as long lead strides, trail foot pushes / drags then closes (off: stance-shaped small steps)
 static var stroke_stance_steps: bool = true  # footwork: while a stroke pose shows, shuffle steps and the run stop land in that pose's stance (Wind-up feet, then Contact feet)
 
 const NAMES: Array[String] = [
-	"side_stretch", "side_stretch_distance", "side_strides", "side_lunge", "feet_and_knees", "backpedal_lead", "stroke_stance_steps", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
+	"side_stretch", "side_stretch_distance", "side_strides", "side_lunge", "feet_and_knees", "backpedal_lead", "side_reverse", "stroke_stance_steps", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
 	"single_physics_step", "display_paced_30", "human_plan_once", "touch_on_change",
 	"contact_idle_skip", "contact_lean", "card_redraw_on_change", "ai_plan_once", "crowd_offscreen_skip",
 	"material_prewarm", "env_bake_cache", "pose_math_cache", "swing_restore_light", "hand_turn_closed_form",
@@ -85,6 +86,7 @@ static func set_toggle(toggle_name: String, value: bool) -> void:
 		"side_lunge": side_lunge = value
 		"feet_and_knees": feet_and_knees = value
 		"backpedal_lead": backpedal_lead = value
+		"side_reverse": side_reverse = value
 		"side_stretch_distance": side_stretch_distance = value
 		"stroke_stance_steps": stroke_stance_steps = value
 		"stroke_anchor_steps": stroke_anchor_steps = value
@@ -100,6 +102,7 @@ static func get_toggle(toggle_name: String) -> bool:
 		"side_lunge": return side_lunge
 		"feet_and_knees": return feet_and_knees
 		"backpedal_lead": return backpedal_lead
+		"side_reverse": return side_reverse
 		"side_stretch_distance": return side_stretch_distance
 		"stroke_stance_steps": return stroke_stance_steps
 		"stroke_anchor_steps": return stroke_anchor_steps

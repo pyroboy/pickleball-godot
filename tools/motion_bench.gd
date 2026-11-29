@@ -26,6 +26,10 @@ const COURSE := [
 	["diagonal", 1.4, 1.8, -2.4],
 	["settle", 1.2, 0.0, 0.0],
 ]
+## Quick side-to-side zigzag at the joystick's own acceleration (player.gd MANUAL_ACCEL 18,
+## MANUAL_REVERSE_ACCEL 24): checks the feet do not split on fast reversals.
+const ZIGZAG := [["zig", 0.40, 2.6, 6], ["zig_fast", 0.26, 2.4, 8], ["zig_full", 0.40, 5.8, 6]]   # name, s per leg, m/s, legs
+const ZIG_ACCEL := 24.0
 
 var _course: Array = []   # COURSE plus one standing segment per reaction ("react:<name>")
 var _out := ""
@@ -74,6 +78,10 @@ func _initialize() -> void:
 		if a.begins_with("--mb-actor="): _actor = int(a.trim_prefix("--mb-actor="))
 	_t0 = Time.get_ticks_msec()
 	_course = COURSE.duplicate(true)
+	for z in ZIGZAG:
+		for i in int(z[3]):
+			_course.append(["%s_%s" % [z[0], "r" if i % 2 == 0 else "l"], z[1], z[2] * (1.0 if i % 2 == 0 else -1.0), 0.0, ZIG_ACCEL])
+		_course.append(["%s_stop" % z[0], 0.8, 0.0, 0.0])
 	var R = load("res://scripts/graphics/card_reactions.gd")
 	for name in R.REACTIONS:
 		_course.append(["react:" + name, R.duration(name) + 0.4, 0.0, 0.0])
@@ -130,7 +138,7 @@ func _physics(delta: float) -> void:
 		_rig._motion._expressions.force(str(seg[0]).trim_prefix("expr:") if str(seg[0]).begins_with("expr:") else ("idle" if str(seg[0]).begins_with("stance:") else ""))
 		if _rig._motion._stance != null: _rig._motion._stance.force(int(str(seg[0]).trim_prefix("stance:")) if str(seg[0]).begins_with("stance:") else -1)
 	var target: Vector3 = _fh * float(seg[2]) + _fwd * float(seg[3])
-	_vel = _vel.move_toward(target, ACCEL * delta)
+	_vel = _vel.move_toward(target, (float(seg[4]) if seg.size() > 4 else ACCEL) * delta)
 	_move.vel = _vel
 	_seg_t += delta
 	if _seg_t >= float(seg[1]):

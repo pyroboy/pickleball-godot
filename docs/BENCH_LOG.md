@@ -3274,3 +3274,44 @@ Fill in each Verdict after reading the result.
   - budget s1 (parallel seeds, timings inflated): Worst tick: mean 16.8 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.80 ms per tick (budget average 3 ms)  OK
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.9 / p90 9.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.80 ms per tick (budget average 3 ms)  OK
 - Verdict: keep. Backpedal lead (feet land 0.05 s of backward speed further back): body mass ahead of the feet when moving backward 2.4-6.1 cm (strides_burst5: -1.7 to 1.5). Rules PASS: snap-back 1.6%, stretched contacts 2.2%, wobble 14%, no kitchen faults. Cards (visual, gameplay joints IDENTICAL in the motion bench): side-move knees off their toes 39-52 deg -> 4-14 deg, lead toe turned out 17-25 deg, lunge hips 62-66% toward the lead foot (was 59-63; the straight trail leg cannot reach further with the 25 cm drop), leg cards over 1.01 of length 1.4-2.0% of frames. Tick 2.80 ms (parallel).
+
+## 2026-11-29 19:11 · reverse1_off · bench_seeds
+- Objective: same tree, side_reverse off: the A/B base for reverse1
+- Seeds: 1 2 × 120 s (why: A/B base for the 2-seed reverse1) · wall 24 s
+- Data:
+  - == reverse1_off: 2 seeds
+  - points 5 (ball_in_net 4, momentum 1) | AI hits 170
+  - contact snap-back 1 of 177 hits (1%) | head-to-ball over 15 cm 2 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 22 of 170 | paddle flutter episodes 108 | pose changed in last 0.3 s 0 of 177 (+13 reflex blocks on balls inside the reaction delay)
+  - serves 7, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 170 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 17.4 / p90 10.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.06 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.6 / p90 8.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.04 ms per tick (budget average 3 ms)  OVER
+- Verdict: A/B base (same tree, side_reverse off). Rules PASS: snap-back 0.6%, stretched contacts 2.4%, no kitchen faults. Burst lead strides 600 / 459 mm (s1 / s2).
+
+## 2026-11-29 19:11 · reverse1 · bench_seeds
+- Objective: side_reverse (close on hard brake, far foot closes first after a reversal, lead strides re-aimed in the air): rules PASS (stretched contacts, snap-back, kitchen faults) vs the same tree with side_reverse off
+- Seeds: 1 2 × 120 s (why: per-hit rules need ~150 hits: 2 seeds like the previous runs) · wall 25 s
+- Needed data: leg.side_cut 37, leg.side_stride 38
+- Data:
+  - == reverse1: 2 seeds
+  - points 4 (ball_in_net 3, double_bounce 1) | AI hits 177
+  - contact snap-back 0 of 183 hits (0%) | head-to-ball over 15 cm 2 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 20 of 177 | paddle flutter episodes 113 | pose changed in last 0.3 s 0 of 183 (+8 reflex blocks on balls inside the reaction delay)
+  - serves 6, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 177 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 17.2 / p90 9.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.95 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 17.8 / p90 8.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.95 ms per tick (budget average 3 ms)  OK
+- Verdict: superseded by reverse2. Rules PASS (stretched contacts 2.3%), but re-aiming lead strides in the air to their own out_max cut 12-16 strides a second by ~150 mm and shrank burst strides to 443 / 436 mm (off: 600 / 459): the cap moved to the drawn reach.
+
+## 2026-11-29 19:12 · reverse2 · bench_seeds
+- Objective: side_reverse v2 (in-air re-aim only past the drawn reach or on a hard brake): burst strides back to the off lengths, rules PASS vs reverse1_off
+- Seeds: 1 2 × 120 s (why: per-hit rules need ~150 hits: 2 seeds like reverse1_off) · wall 22 s
+- Needed data: leg.side_stride 39
+- Data:
+  - == reverse2: 2 seeds
+  - points 4 (ball_in_net 3, double_bounce 1) | AI hits 185
+  - contact snap-back 1 of 190 hits (1%) | head-to-ball over 15 cm 2 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 26 of 185 | paddle flutter episodes 105 | pose changed in last 0.3 s 0 of 190 (+12 reflex blocks on balls inside the reaction delay)
+  - serves 5, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 185 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 17.2 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.81 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.6 / p90 9.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
+- Verdict: keep. Rules PASS: snap-back 0.5%, stretched contacts 1.6% (off 2.4%), wobble 14%, no kitchen faults; tick 2.8 ms (parallel). Burst strides kept (mean ~0.60 m vs 0.54 off). Motion bench zigzag (joystick 24 m/s2 reversals): while turning, feet over 1.2 m apart 9% -> 0% of frames, widest 1.57 -> 1.04 m, worst leg-card stretch 1.11 -> 1.04; plain shuffles unchanged.

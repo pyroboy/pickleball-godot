@@ -658,6 +658,7 @@ func _separate_target(target: Vector3, side: int, moving_axis: Vector3 = Vector3
 	return target
 
 func _begin_step(side: int, target: Vector3, duration: float, lift: float, velocity: Vector3) -> void :
+	_side_lead_dir = Vector3.ZERO
 	_start_yaw_swing(side)
 	_active_side = side
 	_step_elapsed = 0.0
@@ -892,6 +893,9 @@ const SIDE_STRIDE_OUT_BRAKE := 0.55   # m out while braking hard
 const SIDE_BURST_EXTRA := 0.15        # m added to the stride's reach on a hard speed-up
 const SIDE_BURST_ACCEL := Vector2(1.0, 5.0)   # m/s2 sideways speed-up: burst starts / is full
 const SIDE_BRAKE_ACCEL := Vector2(1.0, 6.0)   # m/s2 sideways slow-down: brake starts / is full
+const SIDE_REVERSE_BRAKE := 0.5      # brake share (SIDE_BRAKE_ACCEL) past which the trail closes without the drag delay
+const SIDE_REVERSE_LAND := 0.40      # m out from the body: a lead stride still in the air on a hard brake lands no further
+var _side_lead_dir := Vector3.ZERO   # travel direction of the lead stride in the air (ZERO: the step in the air is not one)
 const SIDE_ACCEL_HALFLIFE := 0.02     # s: the measured acceleration is eased a little (read per physics tick; more lags the first stride)
 var _side_accel := Vector3.ZERO       # eased body acceleration (m/s2)
 var _side_prev_velocity := Vector3.ZERO
@@ -972,10 +976,16 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	#    once when the trail is still far behind (a close on a lead foot left behind does not count).
 	var caught: bool = lead_out <= stance_out + SIDE_STRIDE_CATCH
 	var close_now: bool = false
+	# Quick side-to-side (user, 2026-11-29: "weird splits when I move sideways alternately"): the
+	# feet were caught 1.5 m apart at the turn and held there about 0.3 s. Now a hard brake closes
+	# the trail at once, and after a reversal the far foot (the old lead) closes first.
+	var braking: bool = PerfToggles.side_reverse and smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -_side_accel.dot(dir)) > SIDE_REVERSE_BRAKE
 	if _side_last == "lead":
 		var spread: float = (feet[lead] - feet[trail]).dot(dir)
-		close_now = (trail_behind > SIDE_TRAIL_PUSH or spread > SIDE_CLOSE_SPREAD) and (_side_clock >= _side_close_after or caught or trail_behind > SIDE_DRAG_HARD - 0.04)
+		close_now = (trail_behind > SIDE_TRAIL_PUSH or spread > SIDE_CLOSE_SPREAD) and (_side_clock >= _side_close_after or caught or braking or trail_behind > SIDE_DRAG_HARD - 0.04)
 		if not close_now and not caught: return []
+	elif PerfToggles.side_reverse and trail_behind > SIDE_TRAIL_PUSH and lead_out >= 0.0:
+		close_now = true   # feet split around the body (a reversal): the far foot closes before the lead strides
 	elif not caught and trail_behind <= SIDE_TRAIL_PUSH:
 		return []
 	if close_now:
@@ -986,7 +996,7 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 		var length: float = Vector2(target.x - feet[trail].x, target.z - feet[trail].z).length()
 		var close_speed: float = maxf(SIDE_DRAG_CLOSE_SPEED, velocity.length() * SIDE_DRAG_CLOSE_RATIO)
 		PerfMonitor.record("leg.side_close", int(length * 1000.0))   # count + drag length (mm)
-		return [trail, _separate_target(target, trail), clampf(length / close_speed, 0.12, 0.26), SIDE_CLOSE_LIFT]
+		return [trail, _separate_target(target, trail), clampf(length / close_speed, 0.12, 0.26), SIDE_CLOSE_LIFT, Vector3.ZERO]
 	if lead_out > stance_out + SIDE_STRIDE_CATCH: return []
 	var accel: float = _side_accel.dot(dir)
 	var burst: float = smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, accel)
@@ -1018,7 +1028,36 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	_side_close_after = _side_clock + time_taken + SIDE_DRAG_DELAY
 	_side_last = "lead"
 	side_burst = burst
-	return [lead, _separate_target(target, lead), time_taken, SIDE_STRIDE_LIFT]
+	return [lead, _separate_target(target, lead), time_taken, SIDE_STRIDE_LIFT, dir]
+
+## A lead stride in the air is re-aimed each tick so it lands no further out than the drawn legs
+## reach (SIDE_DRAG_HARD) from where the body will really be by then: the stride's guess counted on
+## the speed-up going on, and at the joystick's 24 m/s2 a foot landed 1.1 m out once the body hit
+## its top speed (capping at the stride's own out_max instead cut the burst strides in matches).
+## A hard brake (a quick reversal) lands it SIDE_REVERSE_LAND out at most, instead of 0.6-0.8 m out
+## on the side the body is leaving. Only ever shorter; the foot keeps its place and lift arc (the
+## step's start point moves so the path passes where the foot is now).
+func _side_cut_stride(base: Vector3, velocity: Vector3) -> void:
+	if not PerfToggles.side_reverse: return
+	var dir: Vector3 = _side_lead_dir
+	var s: float = smoothstep(0.0, 1.0, _step_elapsed / _step_duration)
+	if s > 0.85: return             # nearly down
+	var accel: float = _side_accel.dot(dir)
+	var rest: float = _step_duration - _step_elapsed
+	var land: float = maxf(velocity.dot(dir), 0.0) * rest + 0.5 * maxf(accel, 0.0) * rest * rest + SIDE_DRAG_HARD
+	if smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -accel) > SIDE_REVERSE_BRAKE: land = minf(land, SIDE_REVERSE_LAND)
+	var foot: Vector3 = right_foot_smooth if _active_side == 0 else left_foot_smooth
+	foot.y = _live_step_origin.lerp(_live_step_target, s).y
+	var over: float = (_live_step_target - base).dot(dir) - maxf((foot - base).dot(dir), land)
+	if over <= 0.01: return
+	var target: Vector3 = _live_step_target - dir * over
+	PerfMonitor.record("leg.side_cut", int(over * 1000.0))   # count + metres taken off the stride (mm)
+	_live_step_origin = (foot - target * s) / (1.0 - s)
+	_live_step_target = target
+	if _active_side == 0:
+		right_step_origin = _live_step_origin; right_step_target = target
+	else:
+		left_step_origin = _live_step_origin; left_step_target = target
 
 ## The planted trail foot slides (drags) along the floor rather than being left past the leg's push.
 func _side_drag(base: Vector3, velocity: Vector3, dt: float) -> void:
@@ -1149,7 +1188,9 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 				if not stride.is_empty():
 					PerfMonitor.record("leg.side_stride", 0)   # count: side strides and closes
 					_begin_step(stride[0], stride[1], stride[2], stride[3], velocity)
+					_side_lead_dir = stride[4]
 			_side_drag(base, velocity, dt)
+		if _side_lead_dir != Vector3.ZERO and _active_side >= 0: _side_cut_stride(base, velocity)
 		elif _active_side < 0 and _stroke_def != null:
 			var pick: Array = _stroke_pick(base + velocity * duration * 1.1 + _back_lead(velocity), velocity)
 			if not pick.is_empty():
