@@ -126,6 +126,7 @@ var _hop_t: = 99.0             # s since the drawn split hop took off
 var _pull_foot: = -1           # the foot pulled in by the gravity step (-1: none)
 var _pull_w: = 0.0             # 0..1 how far it is pulled in
 var _pull_dir: = Vector3.ZERO
+var _lunge_step_w: = 0.0       # 0..1 a lunge step from standing is on show
 var _wide_feet: Array[float] = [0.0, 0.0]   # 0..1 each foot's own share of the wide split landing
 var _wide_out: Array[float] = [0.0, 0.0]    # m each foot lands further out
 var _flow_t: = 99.0            # s since the read (the gravity step plays from 0 to GRAVITY_TIME)
@@ -151,6 +152,13 @@ const LUNGE_WEIGHT_BURST: = 0.78
 const LUNGE_SHIFT_MAX: = 0.30      # m the drawn hips shift toward the lead foot at most
 const LUNGE_DROP_LEAD: = 0.04      # m: the weight shift may count on the body sinking this much further
 const LUNGE_SPREAD: = Vector2(0.55, 0.85)   # m between the feet: the lunge fades in over this
+## A lunge step from standing (player_leg_ik.gd lunge_step_side): less weight shift and knee bend
+## than a stride at speed, and the lead knee bends over its toes (forward and a little out), not
+## straight out to the side. Before, the hips slid 30 cm over a foot that was 28 cm out and the
+## knee folded out past the foot: a sideways squat ("lunge step looks weird").
+const LUNGE_WEIGHT_STEP: = 0.60
+const LUNGE_BEND_STEP: = 0.93
+const LUNGE_KNEE_FORWARD: = 0.75   # share of the lead knee's bend direction taken from the toes
 const LUNGE_SHIFT_SPEED: = 0.9     # m/s the drawn hips shift
 var _lunge_shift: = 0.0
 var _lunge_side: = 0.0             # +1: travelling toward the right hip's side, -1: the left's
@@ -975,6 +983,8 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 	# as the farther leg needs to reach it.
 	var stride: float = 0.0
 	if enabled() and not _rig._raw and feet != null: stride = clampf(float(feet.get("side_stride_recent")), 0.0, 1.0)
+	var step_lunge: bool = enabled() and not _rig._raw and feet != null and int(feet.get("lunge_step_side")) != 0
+	_lunge_step_w = move_toward(_lunge_step_w, 1.0 if step_lunge else 0.0, delta / 0.15) if delta > 0.0 else (1.0 if step_lunge else 0.0)
 	# Feet stay planted (docs/FOOTWORK_RESEARCH.md): in every move, not only side strides, the drawn
 	# foot is where the foot really stands. The hidden mesh leg pulls a foot it cannot reach along
 	# with the body: runs and backpedals drew 10-20% of planted frames sliding. Not while standing
@@ -1022,7 +1032,7 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 				var length_l: float = _plain(legs[lead][0].thigh_pivot).distance_to(_plain(legs[lead][0].shin_pivot)) + _plain(legs[lead][0].shin_pivot).distance_to(_plain(legs[lead][0].foot_pivot))
 				var length_t: float = _plain(legs[trail][0].thigh_pivot).distance_to(_plain(legs[trail][0].shin_pivot)) + _plain(legs[trail][0].shin_pivot).distance_to(_plain(legs[trail][0].foot_pivot))
 				var r_t: float = length_t * LUNGE_STRAIGHT
-				var r_l: float = length_l * lerpf(LUNGE_BEND, LUNGE_BEND_BURST, clampf(float(feet.get("side_burst")), 0.0, 1.0))
+				var r_l: float = length_l * lerpf(lerpf(LUNGE_BEND, LUNGE_BEND_BURST, clampf(float(feet.get("side_burst")), 0.0, 1.0)), LUNGE_BEND_STEP, _lunge_step_w)
 				var to_t: Vector3 = ankle_t - legs[trail][1]
 				var to_l: Vector3 = ankle_l - legs[lead][1]
 				var p: float = to_t.dot(dir)
@@ -1034,7 +1044,7 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 					# At least far enough toward the lead foot to put the weight over the bent leg.
 					var hips_mid: Vector3 = (legs[lead][1] + legs[trail][1]) * 0.5
 					var span: float = (ankle_l - ankle_t).dot(dir)
-					var share: float = lerpf(LUNGE_WEIGHT, LUNGE_WEIGHT_BURST, clampf(float(feet.get("side_burst")), 0.0, 1.0))
+					var share: float = lerpf(lerpf(LUNGE_WEIGHT, LUNGE_WEIGHT_BURST, clampf(float(feet.get("side_burst")), 0.0, 1.0)), LUNGE_WEIGHT_STEP, _lunge_step_w)
 					shift = maxf(shift, (ankle_t + dir * span * share - hips_mid).dot(dir))
 					# ...but never so far that the straight trail leg cannot reach its foot with the
 					# body at its lowest (a 72% share stretched the leg cards up to 29% past length).
@@ -1087,7 +1097,11 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		if arm == null or arm.get("upper_pivot") == null: continue
 		add.call(arm.upper_pivot, down)                                                    # shoulder: all the way
 		add.call(arm.forearm_pivot, Transform3D(Basis.IDENTITY, move * 0.5))   # elbow: half; the hand stays
+	var lead_leg: int = -1
+	if _lunge_step_w > 0.01 and _lunge_side != 0.0 and across.length_squared() > 0.5: lead_leg = 0 if _lunge_side > 0.0 else 1
+	var leg_index: int = -1
 	for it in legs:
+		leg_index += 1
 		var leg = it[0]
 		add.call(leg.thigh_pivot, down)
 		var hip: Vector3 = it[1] + move
@@ -1099,6 +1113,12 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		var d: float = clampf(axis.length(), 1e-4, l1 + l2 - 1e-4)
 		var dir: Vector3 = axis.normalized()
 		var pole: Vector3 = it[2] - it[1]
+		if leg_index == lead_leg:
+			# The lunge leg's knee bends over its toes: forward, a little toward the ball.
+			var toes: Vector3 = (body.get_global_transform_interpolated().basis * player._get_forward_axis()).normalized() * 0.9 + across * _lunge_side * 0.45
+			toes.y = 0.0
+			if pole.length_squared() > 1e-8 and toes.length_squared() > 1e-8:
+				pole = pole.normalized().lerp(toes.normalized(), LUNGE_KNEE_FORWARD * _lunge_step_w) * pole.length()
 		pole -= dir * pole.dot(dir)
 		if pole.length_squared() < 1e-8: continue
 		pole = pole.normalized()

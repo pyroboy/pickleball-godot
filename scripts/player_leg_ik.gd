@@ -715,13 +715,23 @@ var _plant_tick := -10          # last tick a step was held back or put down ear
 ## the player is nearly standing: the outside foot (the ball's side) steps toward it before the
 ## hit, the other foot is the anchor; after the hit it steps back (lunge return, dink step-in
 ## and step-out). The gameplay body stays up; the cards draw the lunge (card_motion_layer.gd).
-const LUNGE_WINDOW := 0.60      # s before contact: the step may start
+## Timing and size (user, 2026-11-29: "lunge step looks weird"): the foot went out 28 cm 0.4 s
+## before the hit, waited, and snapped back the tick after it, while the drawn hips slid 30 cm
+## over it (the knee folded out past the foot). Now it steps LUNGE_WINDOW before the hit, up to
+## LUNGE_SIDE_MAX, and stays out LUNGE_HOLD after it.
+const LUNGE_WINDOW := 0.34      # s before contact: the step starts (it lands about 0.2 s before the hit)
+const LUNGE_HOLD := 0.28        # s after the hit the foot stays out
 const LUNGE_MAX_SPEED := 0.8    # m/s
-const LUNGE_SIDE_FROM := 0.70   # m the contact is aside of the body: the step starts (a normal swing meets the ball about 0.6 m out)
-const LUNGE_SIDE_MAX := 0.28    # m the outside foot steps out at most
+const LUNGE_SIDE_FROM := 0.65   # m the contact is aside of the body: the step starts (a normal swing meets the ball about 0.6 m out)
+const LUNGE_SIDE_MAX := 0.40    # m the outside foot steps out at most
 const LUNGE_FWD_FROM := 0.60    # m the contact is in front of the body
 const LUNGE_FWD_MAX := 0.20     # m the foot steps in at most
 var lunge_step_side := 0        # +1: the right foot is out, -1: the left, 0: none
+var _lunge_hold := 0.0
+var _lunge_foot := 0
+var _lunge_out := 0.0
+var _lunge_ahead := 0.0
+var _lunge_tick := -10
 var _lunge_was := false
 
 ## Braking step (PerfToggles.braking_step): stopping hard from a run, the running feet land
@@ -936,24 +946,37 @@ func _note_stroke_stance(def_override) -> void:
 
 func _note_lunge_step() -> void:
 	lunge_step_side = 0
-	if PerfToggles.lunge_step and _player.is_ai and _stroke_def != null:
-		var brain = _player.get("ai_brain")
-		var eta: float = _contact_in()
-		var staged: bool = bench_contact_point.is_finite()
-		if brain != null and eta <= LUNGE_WINDOW and (staged or bool(brain.ai_selected_contact_reachable)) and Vector2(_player.current_velocity.x, _player.current_velocity.z).length() < LUNGE_MAX_SPEED:
-			var to_ball: Vector3 = (bench_contact_point if staged else brain.ai_predicted_contact_position) - _player.global_position
-			var fh := Vector3(-_heading_forward.z, 0.0, _heading_forward.x)
-			var aside: float = to_ball.dot(fh)
-			var out: float = clampf(absf(aside) - LUNGE_SIDE_FROM, 0.0, LUNGE_SIDE_MAX)
-			var ahead: float = clampf(to_ball.dot(_heading_forward) - LUNGE_FWD_FROM, 0.0, LUNGE_FWD_MAX)
-			if out > 0.06 or ahead > 0.06:
-				var side: int = 0 if aside >= 0.0 else 1
-				_stroke_offsets[side] += fh * signf(aside) * out + _heading_forward * ahead
-				lunge_step_side = 1 if side == 0 else -1
-				if out > 0.06:   # drawn as a lunge: the gameplay body stays up, the cards sit low over the wide feet
-					side_stride_recent = 1.0
-					side_lunge = 1.0
-					side_burst = 0.0
+	if not (PerfToggles.lunge_step and _player.is_ai and _stroke_def != null):
+		_lunge_hold = 0.0
+		return
+	var fh := Vector3(-_heading_forward.z, 0.0, _heading_forward.x)
+	var brain = _player.get("ai_brain")
+	var eta: float = _contact_in()
+	var staged: bool = bench_contact_point.is_finite()
+	var wanted: bool = false
+	if brain != null and eta <= LUNGE_WINDOW and (staged or bool(brain.ai_selected_contact_reachable)) and Vector2(_player.current_velocity.x, _player.current_velocity.z).length() < LUNGE_MAX_SPEED:
+		var to_ball: Vector3 = (bench_contact_point if staged else brain.ai_predicted_contact_position) - _player.global_position
+		var aside: float = to_ball.dot(fh)
+		var out: float = clampf(absf(aside) - LUNGE_SIDE_FROM, 0.0, LUNGE_SIDE_MAX)
+		var ahead: float = clampf(to_ball.dot(_heading_forward) - LUNGE_FWD_FROM, 0.0, LUNGE_FWD_MAX)
+		if out > 0.06 or ahead > 0.06:
+			wanted = true
+			if _lunge_hold <= 0.0:   # the step is aimed once; it does not chase small changes of the prediction
+				_lunge_foot = 0 if aside >= 0.0 else 1
+				_lunge_out = signf(aside) * out
+				_lunge_ahead = ahead
+			_lunge_hold = LUNGE_HOLD
+	# After the hit the foot stays out for LUNGE_HOLD (the weight is on it), then steps back.
+	var tick: int = Engine.get_physics_frames()
+	if not wanted and _lunge_hold > 0.0 and tick != _lunge_tick: _lunge_hold -= 1.0 / float(Engine.physics_ticks_per_second)
+	_lunge_tick = tick
+	if wanted or _lunge_hold > 0.0:
+		_stroke_offsets[_lunge_foot] += fh * _lunge_out + _heading_forward * _lunge_ahead
+		lunge_step_side = 1 if _lunge_foot == 0 else -1
+		if absf(_lunge_out) > 0.06:   # drawn as a lunge: the gameplay body stays up, the cards sit low over the wide feet
+			side_stride_recent = 1.0
+			side_lunge = 1.0
+			side_burst = 0.0
 
 const STROKE_DRIFT_LEAD := 0.15      # s the feet aim ahead of a stance that is still easing in
 const STROKE_DRIFT_MAX := 0.10       # m

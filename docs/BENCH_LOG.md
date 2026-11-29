@@ -3793,3 +3793,18 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 2 (double_bounce 1, ball_in_net 1) | rally 8.9s, between 9.3s, serve wait 0.8s | serves 3, faulted at the hit 0
 - Verdict: keep. Bigger drawn split (hop 10 cm, mini 5.5 cm, 7 cm landing knee bend, feet 0.88 m apart): gameplay joints IDENTICAL to dropfix1 (visual only). Footwork course 38 of 38.
+
+## 2026-11-29 23:26 · lunge1 · bench_seeds
+- Objective: lunge step rework (40 cm, starts 0.34 s before the hit, held 0.28 s after; drawn knee and weight changed): rules as dropfix1, stretched contacts no worse; keep if so
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like dropfix1 for the per-hit rules) · wall 23 s
+- Data:
+  - == lunge1: 3 seeds
+  - points 12 (ball_in_net 8, double_bounce 2, body_hit 2) | AI hits 208
+  - contact snap-back 2 of 223 hits (1%) | head-to-ball over 15 cm 11 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 16 of 207 | paddle flutter episodes 158 | pose changed in last 0.3 s 1 of 223 (+20 reflex blocks on balls inside the reaction delay)
+  - serves 15, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 7 of 208 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 19.3 / p90 9.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.96 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 22.8 / p90 10.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.05 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 20.5 / p90 10.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.93 ms per tick (budget average 3 ms)  OK
+- Verdict: keep. Lunge step rework: rules as dropfix1 (late pose switch 1, the old level; paddle head over 15 cm 4.9% PASS, 11 of 223; stretched contacts 3.4%, snap-back 0.9%). Audit: lunge step before 93% of wide hits, both feet down at contact on 88% of them. Footwork course 38 of 38 (outside foot 70 cm out at contact, was 57).

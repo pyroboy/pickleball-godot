@@ -86,7 +86,7 @@ One switch each in `perf_toggles.gd`. Match bench `motions2`, audit of 228 hits.
 | # | Motion (switch) | What it does | Seen in the audit |
 |---|---|---|---|
 | 14 | Feet set by contact (`feet_set_contact`) | Inside 0.4 s of your own contact a step in the air lands 60 ms before it; a nearly standing player starts no step that cannot | Both feet down at contact: normal 73%, wide 87%, low 89%, overhead 59% (was 33 / 23 / 11 / 8%) |
-| 15 | Lunge step, step-in and step-out (`lunge_step`) | AI: contact 0.7 m or more aside, or 0.6 m in front: the outside foot steps toward it (28 cm aside, 20 cm in), back after the hit; drawn as a lunge | Before 90% of wide hits, 15% of normal and low |
+| 15 | Lunge step, step-in and step-out (`lunge_step`) | AI: contact 0.65 m or more aside, or 0.6 m in front: the outside foot steps toward it (up to 40 cm aside, 20 cm in) 0.34 s before the hit and stays out 0.28 s after it; drawn as a lunge with the knee over the toes and 60% of the weight on that leg (reworked after "looks weird": it was 28 cm, 0.4 s early, back the tick after the hit, with the hips slid over the foot and the knee folded out sideways) | Before 90% of wide hits, 15% of normal and low |
 | 16 | AI stutter steps (`ai_stutter`) | Last 0.3 m to the spot with a hit coming: quick small steps | 0.1 s bursts, 3.6% of rally time |
 | 17 | Drop step and retreat shuffle (`retreat_drop_step`) | A retreat with 1.2 m to go (or 0.6 m gone): hips open 60 deg, drop step 0.22 s, side-on shuffle, facing the net again 0.45 s before contact | 22 drop steps; 12 of 14 backward moves of 1-2.5 m |
 | 18 | Long-move crossover (`crossover_long`) | 2 m or more to go sideways: cross over and run, shuffle inside 0.9 m of the spot | 17 in 228 s |
