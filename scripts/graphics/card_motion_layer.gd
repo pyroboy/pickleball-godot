@@ -73,9 +73,6 @@ const REACH_SHARE: = 0.985      # of the leg's length the drawn leg may reach (1
 const REACH_DROP_MAX: = 0.25    # m the drawn body sits lower at most
 const REACH_SINK: = 1.8         # m/s it sinks (2.5 jumped 8 cm a physics tick once strides followed the speed-up)
 const REACH_RISE: = 0.7         # m/s it comes back up
-## While side strides go on, the body stays low between strides instead of rising and sinking with
-## every step (user, 2026-11-29: "steps look jerky"; the drop bobbed at up to 1.2 m/s each stride).
-const REACH_RISE_STRIDING: = 0.12   # m/s it rises while striding (back to REACH_RISE once the strides stop)
 const STANCE_LEAN: = 0.8      # share of the way to a foot the hips shift at full weight on it (card_stance.gd)
 const SWING_OMEGA: = 28.0     # rad/s: critically damped spring on the swing (no frame pops)
 
@@ -966,8 +963,7 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		if delta > 0.0: _lunge_shift = move_toward(_lunge_shift, shift_goal, delta * LUNGE_SHIFT_SPEED)
 		else: _lunge_shift = shift_goal
 	need = minf(need, REACH_DROP_MAX)
-	var rise: float = REACH_RISE_STRIDING if PerfToggles.side_even_rhythm and stride >= 0.9 else REACH_RISE
-	if delta > 0.0: _reach_drop = move_toward(_reach_drop, need, delta * (REACH_SINK if need > _reach_drop else rise))
+	if delta > 0.0: _reach_drop = move_toward(_reach_drop, need, delta * (REACH_SINK if need > _reach_drop else REACH_RISE))
 	else: _reach_drop = need
 	var drop: float = maxf(SHUFFLE_DROP * smoothstep(0.0, 1.0, _low), _reach_drop)
 	if drop <= 0.0005 and stride <= 0.0 and absf(_lunge_shift) <= 0.0005: return

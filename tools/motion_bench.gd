@@ -140,6 +140,10 @@ func _physics(delta: float) -> void:
 	var target: Vector3 = _fh * float(seg[2]) + _fwd * float(seg[3])
 	_vel = _vel.move_toward(target, (float(seg[4]) if seg.size() > 4 else ACCEL) * delta)
 	_move.vel = _vel
+	# No move spot, like your own joystick moves: the player is AI-driven (autoplay), and its frozen
+	# AI move target read as a spot the course walks past (side strides then stopped mid-move).
+	var brain = _p.get("ai_brain")
+	if brain != null: brain.ai_target_position = Vector3.INF
 	_seg_t += delta
 	if _seg_t >= float(seg[1]):
 		_seg_t = 0.0
@@ -237,6 +241,9 @@ func _sample(_delta: float) -> void:
 		var stretch: float = _drawn(leg.thigh_pivot).distance_to(drawn) / maxf(length, 0.01)
 		feet[side] = {"locked": locked, "slide": snappedf(slide, 0.00001), "dslide": snappedf(dslide, 0.00001), "drawn": _v(drawn), "stretch": snappedf(stretch, 0.001), "z": snappedf((pos - _p.global_position).dot(_fwd), 0.0001)}
 	row["feet"] = feet
+	var lik = _p.leg_ik
+	if lik != null:   # which stepping system moves the feet (side strides, stance strides, run cycle)
+		row["leg"] = {"side": snappedf(float(lik.side_stride_recent), 0.01), "run": bool(lik._run_active), "stroke": lik._stroke_def != null, "fast": bool(lik._side_fast), "phase": str(lik.locomotion_phase), "gait": str(lik.locomotion_gait), "spot": (_v(lik._move_spot() - _p.global_position) if lik._move_spot().is_finite() else null), "amount": snappedf(lik._side_stride_amount(_vel), 0.01)}
 	# Orientation and balance, drawn (the cards): each foot's toe direction against the body's
 	# facing (deg, + = turned out, away from the body's middle), each knee against its toes (deg
 	# between the knee's push-out direction and the foot's, on the floor), and where the drawn hips

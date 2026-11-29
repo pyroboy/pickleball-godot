@@ -895,9 +895,10 @@ const SIDE_BURST_ACCEL := Vector2(1.0, 5.0)   # m/s2 sideways speed-up: burst st
 const SIDE_BRAKE_ACCEL := Vector2(1.0, 6.0)   # m/s2 sideways slow-down: brake starts / is full
 const SIDE_REVERSE_BRAKE := 0.5      # brake share (SIDE_BRAKE_ACCEL) past which the trail closes without the drag delay
 ## Widest the feet are apart along the travel in side strides: adaptive (user's call, 2026-11-29,
-## after a fixed 1.1 m then 1.25 m looked bad): a coached shuffle keeps its base, never splits.
-## Steady speed 0.95 m (1 m/s) to 1.15 m (2 m/s and over), push-off from a stop 1.25 m, braking / turning 0.80 m, a short move no wider
-## than 0.55 m + the distance still to go, and 1.25 m only on the last reach for a ball (AI contact
+## after a fixed 1.1 m then 1.25 m looked bad; then "I want wide strides that look natural"): wide
+## where the move asks for it, with slower steps the wider they are (the step time follows the spread).
+## Steady speed 1.10 m (1 m/s) to 1.35 m (2 m/s and over), push-off from a stop 1.45 m, braking / turning 0.90 m, a short move no wider
+## than 0.65 m + the distance still to go, and 1.45 m on the last reach for a ball (AI contact
 ## within SIDE_REACH_WINDOW, or your held shot's lunge plan). At the limit the trail steps in at once
 ## (no glide to keep up).
 ## Even rhythm (user, 2026-11-29: "steps look jerky"): at 2 m/s the lead strode in 0.10 s, the trail
@@ -908,16 +909,16 @@ const SIDE_REVERSE_BRAKE := 0.5      # brake share (SIDE_BRAKE_ACCEL) past which
 const SIDE_STRIDE_TOP := 3.0        # m/s sideways: side strides up to here, the running cycle past it...
 const SIDE_STRIDE_TOP_EXIT := 3.3   # ...once striding, until here
 var _side_fast := false
-const SIDE_STEP_TIME := Vector2(0.12, 0.24)    # s per side step: quickest / slowest
+const SIDE_STEP_TIME := Vector2(0.12, 0.28)    # s per side step: quickest / slowest
 func _side_step_time(velocity: Vector3, widest: float) -> float:
 	var swing: float = maxf((widest if is_finite(widest) else SIDE_SPREAD_REACH) - SIDE_CLOSE_WIDTH, 0.2)
 	return clampf(swing / (2.0 * maxf(velocity.length(), 0.3)), SIDE_STEP_TIME.x, SIDE_STEP_TIME.y)
-const SIDE_SPREAD_CRUISE := Vector2(0.95, 1.15)   # m at 1 m/s / at SIDE_SPREAD_CRUISE_SPEED and over
+const SIDE_SPREAD_CRUISE := Vector2(1.10, 1.35)   # m at 1 m/s / at SIDE_SPREAD_CRUISE_SPEED and over
 const SIDE_SPREAD_CRUISE_SPEED := 2.0
-const SIDE_SPREAD_BURST := 1.25
-const SIDE_SPREAD_BRAKE := 0.80
-const SIDE_SPREAD_SHORT := 0.55
-const SIDE_SPREAD_REACH := 1.25
+const SIDE_SPREAD_BURST := 1.45
+const SIDE_SPREAD_BRAKE := 0.90
+const SIDE_SPREAD_SHORT := 0.65
+const SIDE_SPREAD_REACH := 1.45
 const SIDE_REACH_WINDOW := 0.45   # s before contact: the last reach
 const SIDE_REACH_LEFT := 0.30     # m still to go for the last reach to be needed
 const SIDE_REVERSE_LAND := 0.40      # m out from the body: a lead stride still in the air on a hard brake lands no further

@@ -3443,3 +3443,57 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.0 / p90 13.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.03 ms per tick (budget average 3 ms)  OVER
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 19.3 / p90 13.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.92 ms per tick (budget average 3 ms)  OVER
 - Verdict: side_even_rhythm off: stretched 3.3%, snap-back 1.4%: part of the rise; no single switch explains it (counts are small: 9-12 hits).
+
+## 2026-11-29 20:18 · wide1 · bench_seeds
+- Objective: wider adaptive strides (cruise 1.1-1.35, push-off / reach 1.45, brake 0.9): rules PASS, stretched contacts vs adapt1 (4.6%) and the same tree off
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like adapt1 for the per-hit rate) · wall 30 s
+- Needed data: leg.side_stride 69
+- Data:
+  - == wide1: 3 seeds
+  - points 12 (ball_in_net 6, double_bounce 4, body_hit 2) | AI hits 217
+  - contact snap-back 5 of 231 hits (2%) | head-to-ball over 15 cm 6 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 22 of 217 | paddle flutter episodes 148 | pose changed in last 0.3 s 1 of 231 (+25 reflex blocks on balls inside the reaction delay)
+  - serves 14, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 7 of 217 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 11.1 / p90 13.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.03 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 11.3 / p90 13.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.94 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 22.1 / p90 12.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.93 ms per tick (budget average 3 ms)  OVER
+- Verdict: open (user to decide). FAIL: 1 late pose switch (p0 Low Backhand > Low Wide Backhand 0.03 s before contact, 1 of 217 hits); other rules PASS: stretched contacts 3.2% (adapt1 4.6%, off 2.1%), snap-back 2.2%, no kitchen faults. Shorter rallies (12 points vs 6). Motion bench (now with no move spot, like your joystick): steady 2 m/s shuffle an even 0.20 s per step, 1.23-1.35 m wide then 0.50 m (off: 0.17-0.27 s, 1.16-1.48 m); turns at most 1.22 m apart (off 1.60).
+
+## 2026-11-29 20:18 · wide1_off · bench_seeds
+- Objective: same tree, the three adaptive switches off: A/B base for wide1
+- Seeds: 1 2 3 × 120 s (why: A/B base for the 3-seed wide1) · wall 31 s
+- Data:
+  - == wide1_off: 3 seeds
+  - points 6 (ball_in_net 4, double_bounce 2) | AI hits 281
+  - contact snap-back 2 of 288 hits (1%) | head-to-ball over 15 cm 4 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 38 of 281 | paddle flutter episodes 162 | pose changed in last 0.3 s 0 of 288 (+19 reflex blocks on balls inside the reaction delay)
+  - serves 7, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 6 of 281 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 11.3 / p90 13.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.81 ms per tick (budget average 3 ms)  OVER
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 22.7 / p90 19.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.93 ms per tick (budget average 3 ms)  OVER
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 11.5 / p90 13.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.85 ms per tick (budget average 3 ms)  OVER
+- Verdict: A/B base for wide1 (same totals as adapt1_off).
+
+## 2026-11-29 20:19 · wide1_nofast · bench_seeds
+- Objective: wide1 seed 1 with side_strides_fast off: does the late pose switch (and short rallies) go away?
+- Seeds: 1 × 120 s · wall 22 s
+- Data:
+  - == wide1_nofast: 1 seeds
+  - points 4 (ball_in_net 2, body_hit 1, double_bounce 1) | AI hits 75
+  - contact snap-back 0 of 79 hits (0%) | head-to-ball over 15 cm 0 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 10 of 75 | paddle flutter episodes 47 | pose changed in last 0.3 s 0 of 79 (+6 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 75 AI hits
+  - budget s1 (serial): Worst tick: mean 19.8 / p90 8.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.82 ms per tick (budget average 3 ms)  OK
+- Verdict: seed 1 with side_strides_fast off: rules PASS (no late switch), 4 points; one seed, so it does not pin the cause.
+
+## 2026-11-29 20:19 · wide1_norhythm · bench_seeds
+- Objective: wide1 seed 1 with side_even_rhythm off: does the late pose switch go away?
+- Seeds: 1 × 120 s · wall 22 s
+- Data:
+  - == wide1_norhythm: 1 seeds
+  - points 2 (ball_in_net 2) | AI hits 91
+  - contact snap-back 0 of 94 hits (0%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 20 of 91 | paddle flutter episodes 73 | pose changed in last 0.3 s 0 of 94 (+10 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 1 of 91 AI hits
+  - budget s1 (serial): Worst tick: mean 17.3 / p90 8.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.86 ms per tick (budget average 3 ms)  OK
+- Verdict: seed 1 with side_even_rhythm off: rules PASS (no late switch), 2 points, stretched 1.1%; one seed, so it does not pin the cause.
