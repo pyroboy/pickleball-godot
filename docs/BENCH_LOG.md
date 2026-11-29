@@ -3253,3 +3253,10 @@ Fill in each Verdict after reading the result.
   - budget s1 (parallel seeds, timings inflated): Worst tick: mean 22.3 / p90 31.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.76 ms per tick (budget average 3 ms)  OK
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.3 / p90 12.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.76 ms per tick (budget average 3 ms)  OK
 - Verdict: keep v5 (no lead stride under 15 cm, braking cap 0.55). Burst lead strides 584 / 312 mm (s1 / s2) vs ordinary 439-440 mm, mean of v4+v5 burst about 0.55 m vs 0.43; steps per move as build 222 (2.9 on 0.6-1.0 m moves). Rules PASS: snap-back 1.3%, stretched contacts 2.0%, wobble 11%. Skating 0.61-0.73% (trail drag, intended). Tick 2.76 ms (parallel). Per-second note counts from fps-weighted seconds are not comparable between runs: use steps per move. Card layer: the eased / anticipated drawn drop was reverted (it bent the legs or stretched the cards); kept build 222's drop with sink 1.8 m/s.
+
+## 2026-11-29 12:01 · lunge_smoke · bench
+- Objective: side lunge (cards only): compiles and runs a match with no script errors
+- Seeds: 1 × 30 s · wall 7 s
+- Data:
+  - Points 2 (ball_in_net 1, body_hit 1) | rally 6.2s, between 10.5s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: no script errors with the drawn side lunge. Motion bench: gameplay joints IDENTICAL with side_lunge on / off; feet wide: trail leg 0.966 of its length, lead 0.839, trail the straighter leg in 96% of frames (off: 51%); leg cards over 1.01 of length on about 13 frames (max 1.034, trail leg while the body rises or at the 25 cm drop cap).

@@ -927,6 +927,9 @@ const SIDE_DRAG_CLOSE_RATIO := 1.8
 var _side_clock := 0.0             # s of side striding (for the drag delay)
 var _side_close_after := 0.0       # _side_clock time from which the trail foot may close
 var _side_last := ""               # the last side step: "lead", "close" or "" (none yet in this move)
+## 0..1: how much of a burst (hard speed-up) the last lead stride was; the card layer bends the
+## lead leg more for it (card_motion_layer.gd _shuffle_low, the drawn lunge).
+var side_burst := 0.0
 ## 0..1, 1 at each side stride and fading over 0.4 s: the card layer draws the feet where they
 ## really are (beyond the mesh legs' reach) while it is on.
 var side_stride_recent := 0.0
@@ -1014,6 +1017,7 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	PerfMonitor.record("leg.side_lead_burst" if burst > 0.5 else "leg.side_lead", int(length * 1000.0))   # count + stride length (mm)
 	_side_close_after = _side_clock + time_taken + SIDE_DRAG_DELAY
 	_side_last = "lead"
+	side_burst = burst
 	return [lead, _separate_target(target, lead), time_taken, SIDE_STRIDE_LIFT]
 
 ## The planted trail foot slides (drags) along the floor rather than being left past the leg's push.
@@ -1124,7 +1128,9 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 		side_stride_recent = maxf(0.0, side_stride_recent - dt * 2.5)
 		_note_side_accel(velocity)
 		var striding: bool = PerfToggles.side_strides and locomotion_phase != "adjust" and _side_stride_amount(velocity) >= SIDE_STRIDE_MIN
-		if not striding: _side_last = ""
+		if not striding:
+			_side_last = ""
+			side_burst = maxf(0.0, side_burst - dt * 2.5)
 		if striding:
 			side_stride_recent = 1.0
 			_side_clock += dt

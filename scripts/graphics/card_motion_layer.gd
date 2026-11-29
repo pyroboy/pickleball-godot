@@ -109,6 +109,19 @@ var flow: = Vector3.ZERO       # bench: (hop m, gravity drop m, diagonal turn de
 var _low: = 0.0                # 0..1 how far the body is lowered for a side shuffle
 var shuffle_drop: = 0.0        # m lowered this frame (bench)
 var _reach_drop: = 0.0          # m the body is lowered so the drawn legs reach wide feet
+## Drawn lunge on side strides (user's call, 2026-11-29: "one leg straight and one leg bent"): the
+## drawn hips shift toward the lead foot and sit just low enough that the trail leg is straight
+## (LUNGE_STRAIGHT of its length) and the lead leg bent (LUNGE_BEND, more on a burst). Two circles
+## in the vertical plane along the travel: hip shift s and height solve both leg lengths at once.
+const LUNGE_STRAIGHT: = 0.99       # trail leg: hip to ankle over its length (straight)
+const LUNGE_BEND: = 0.88           # lead leg on a plain side stride (knee about 57 deg bent)
+const LUNGE_BEND_BURST: = 0.80     # lead leg on a burst stride (about 74 deg)
+const LUNGE_SHIFT_MAX: = 0.16      # m the drawn hips shift toward the lead foot at most
+const LUNGE_SPREAD: = Vector2(0.55, 0.85)   # m between the feet: the lunge fades in over this
+const LUNGE_SHIFT_SPEED: = 0.9     # m/s the drawn hips shift
+var _lunge_shift: = 0.0
+var _lunge_side: = 0.0             # +1: travelling toward the right hip's side, -1: the left's
+var lunge_shift: = 0.0             # m shifted this frame (bench)
 var reach_drop: = 0.0           # m lowered this frame for that (bench)
 var _stance = null            # CardStance: this player's standing leg stances between points
 var _stand_w: = 0.0           # 0 athletic crouch .. 1 standing straight (between points), eased
@@ -887,14 +900,63 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		var flat: float = Vector2(ankle.x - it[1].x, ankle.z - it[1].z).length()
 		var height: float = sqrt(maxf(reach * reach - flat * flat, 0.0))
 		need = maxf(need, (it[1].y - ankle.y) - height)
+	# The lunge: what shift and drop make the trail leg straight and the lead leg bent.
+	var shift_goal: = 0.0
+	var across: Vector3 = legs[0][1] - legs[1][1]   # right hip minus left hip
+	across.y = 0.0
+	if stride > 0.0 and PerfToggles.side_lunge and across.length() > 0.01:
+		across = across.normalized()
+		var lat: float = player.current_velocity.dot(across)
+		if absf(lat) > 0.15: _lunge_side = signf(lat)
+		if _lunge_side != 0.0:
+			var dir: Vector3 = across * _lunge_side
+			var lead: int = 0 if _lunge_side > 0.0 else 1
+			var trail: int = 1 - lead
+			var ankle_l: Vector3 = legs[lead][3] + legs[lead][4]
+			var ankle_t: Vector3 = legs[trail][3] + legs[trail][4]
+			var weight: float = smoothstep(LUNGE_SPREAD.x, LUNGE_SPREAD.y, (ankle_l - ankle_t).dot(dir)) * smoothstep(0.0, 1.0, stride)
+			if weight > 0.0:
+				var length_l: float = _plain(legs[lead][0].thigh_pivot).distance_to(_plain(legs[lead][0].shin_pivot)) + _plain(legs[lead][0].shin_pivot).distance_to(_plain(legs[lead][0].foot_pivot))
+				var length_t: float = _plain(legs[trail][0].thigh_pivot).distance_to(_plain(legs[trail][0].shin_pivot)) + _plain(legs[trail][0].shin_pivot).distance_to(_plain(legs[trail][0].foot_pivot))
+				var r_t: float = length_t * LUNGE_STRAIGHT
+				var r_l: float = length_l * lerpf(LUNGE_BEND, LUNGE_BEND_BURST, clampf(float(feet.get("side_burst")), 0.0, 1.0))
+				var to_t: Vector3 = ankle_t - legs[trail][1]
+				var to_l: Vector3 = ankle_l - legs[lead][1]
+				var p: float = to_t.dot(dir)
+				var q: float = to_l.dot(dir)
+				var side_t: float = Vector2(to_t.x, to_t.z).length_squared() - p * p   # off the travel line, squared
+				var side_l: float = Vector2(to_l.x, to_l.z).length_squared() - q * q
+				if absf(p - q) > 0.05:
+					var shift: float = (p * p - q * q - (r_t * r_t - r_l * r_l - side_t + side_l)) / (2.0 * (p - q))
+					shift_goal = clampf(shift, 0.0, LUNGE_SHIFT_MAX) * weight
+					# The drop from the shift as it is now (it eases in): the trail leg straight, and
+					# never lower than the lead leg needs to reach (a drop solved for the full shift
+					# left the lead leg short while the shift caught up: the leg cards stretched).
+					if delta > 0.0: _lunge_shift = move_toward(_lunge_shift, shift_goal, delta * LUNGE_SHIFT_SPEED)
+					else: _lunge_shift = shift_goal
+					var now: float = _lunge_shift
+					var up_t: float = r_t * r_t - (p - now) * (p - now) - side_t
+					var reach_l: float = length_l * REACH_SHARE
+					var up_l: float = reach_l * reach_l - (q - now) * (q - now) - side_l
+					if up_t > 0.0:
+						var lunge_drop: float = -to_t.y - sqrt(up_t)
+						if up_l > 0.0: lunge_drop = maxf(lunge_drop, -to_l.y - sqrt(up_l))
+						need = lerpf(need, clampf(lunge_drop, 0.0, REACH_DROP_MAX), weight)
+					shift_goal = -1.0   # handled
+	if shift_goal >= 0.0:
+		if delta > 0.0: _lunge_shift = move_toward(_lunge_shift, shift_goal, delta * LUNGE_SHIFT_SPEED)
+		else: _lunge_shift = shift_goal
 	need = minf(need, REACH_DROP_MAX)
 	if delta > 0.0: _reach_drop = move_toward(_reach_drop, need, delta * (REACH_SINK if need > _reach_drop else REACH_RISE))
 	else: _reach_drop = need
 	var drop: float = maxf(SHUFFLE_DROP * smoothstep(0.0, 1.0, _low), _reach_drop)
-	if drop <= 0.0005 and stride <= 0.0: return
+	if drop <= 0.0005 and stride <= 0.0 and absf(_lunge_shift) <= 0.0005: return
 	shuffle_drop = drop
 	reach_drop = _reach_drop
-	var down: = Transform3D(Basis.IDENTITY, Vector3.DOWN * drop)
+	lunge_shift = _lunge_shift
+	var sideways: Vector3 = across * _lunge_side * _lunge_shift if across.length_squared() > 0.5 else Vector3.ZERO
+	var move: Vector3 = Vector3.DOWN * drop + sideways
+	var down: = Transform3D(Basis.IDENTITY, move)
 	var add: = func(n: Node3D, d: Transform3D) -> void:
 		if n == null: return
 		_deltas[n] = d * _deltas.get(n, Transform3D.IDENTITY)
@@ -909,11 +971,11 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		var arm = player.get(name)
 		if arm == null or arm.get("upper_pivot") == null: continue
 		add.call(arm.upper_pivot, down)                                                    # shoulder: all the way
-		add.call(arm.forearm_pivot, Transform3D(Basis.IDENTITY, Vector3.DOWN * drop * 0.5))   # elbow: half; the hand stays
+		add.call(arm.forearm_pivot, Transform3D(Basis.IDENTITY, move * 0.5))   # elbow: half; the hand stays
 	for it in legs:
 		var leg = it[0]
 		add.call(leg.thigh_pivot, down)
-		var hip: Vector3 = it[1] + Vector3.DOWN * drop
+		var hip: Vector3 = it[1] + move
 		var ankle: Vector3 = it[3] + it[4]
 		if it[4].length_squared() > 1e-8: add.call(leg.foot_pivot, Transform3D(Basis.IDENTITY, it[4]))
 		var l1: float = _plain(leg.thigh_pivot).distance_to(_plain(leg.shin_pivot))
