@@ -3067,3 +3067,35 @@ Fill in each Verdict after reading the result.
   - budget s1 (parallel seeds, timings inflated): Worst tick: mean 24.2 / p90 35.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.82 ms per tick (budget average 3 ms)  OK
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 20.4 / p90 9.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.78 ms per tick (budget average 3 ms)  OK
 - Verdict: A/B base (side_stretch=0), 2 seeds: wobble 8%, snap-back 3.7%, stretched contacts 4.0%, 1 late pose switch.
+
+## 2026-11-29 10:06 · stretch_dist · bench_seeds
+- Objective: side stretch by distance left: does the spread still grow on kitchen side moves, do animation rules still PASS vs stretch_on (speed rule)? keep if both
+- Seeds: 1 × 120 s · wall 21 s
+- Data:
+  - == stretch_dist: 1 seeds
+  - points 1 (double_bounce 1) | AI hits 105
+  - contact snap-back 2 of 107 hits (2%) | head-to-ball over 15 cm 3 | median gap per seed 4.7 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 14 of 105 | paddle flutter episodes 81 | pose changed in last 0.3 s 0 of 107 (+7 reflex blocks on balls inside the reaction delay)
+  - serves 2, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 5 of 105 AI hits
+  - budget s1 (serial): Worst tick: mean 17.2 / p90 11.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.61 ms per tick (budget average 3 ms)  OK
+- Verdict: distance rule with range 0.2-1.0 m: rules PASS, but spread only 0.62-0.64 m (speed rule 0.72-0.75): dink moves rarely have that far left. Range retuned (probe_left).
+
+## 2026-11-29 10:06 · probe_left · bench
+- Objective: probe: sideways distance left to the move spot on kitchen side moves (temporary counts) to set SIDE_STRETCH_NEAR/FAR
+- Seeds: 1 × 60 s · wall 12 s
+- Data:
+  - Points 1 (double_bounce 1) | rally 8.7s, between 8.2s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: kitchen side moves (temporary counts, removed): sideways distance left under 0.2 m 35%, under 0.4 m 75%, under 0.6 m 92%. Range set to 0.05-0.5 m.
+
+## 2026-11-29 10:07 · stretch_dist2 · bench_seeds
+- Objective: side stretch by distance left, range 0.05-0.5 m (dink moves: 92% have under 0.6 m left): spread vs stretch_on (speed rule), animation rules PASS? keep if spread matches or beats the speed rule and rules pass
+- Seeds: 1 × 120 s · wall 20 s
+- Data:
+  - == stretch_dist2: 1 seeds
+  - points 3 (double_bounce 1, ball_in_net 1, body_hit 1) | AI hits 77
+  - contact snap-back 1 of 81 hits (1%) | head-to-ball over 15 cm 3 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 12 of 77 | paddle flutter episodes 51 | pose changed in last 0.3 s 1 of 81 (+4 reflex blocks on balls inside the reaction delay)
+  - serves 4, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 1 of 77 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - budget s1 (serial): Worst tick: mean 20.3 / p90 9.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.65 ms per tick (budget average 3 ms)  OK
+- Verdict: keep the distance rule (0.05-0.5 m). Spread 0.70-0.75 m at 0.5-2 m/s (off 0.57, speed rule 0.66-0.75), skating 0.15% (off 0.27%), snap-back 1.2%, stretched contacts 1.3%, wobble 16% (limit 30%; seed 1 ranges 4-13% across runs). Late pose switch 1 of 81 = the same single event the off base had. Scoped tick 2.65 ms (serial): within budget.

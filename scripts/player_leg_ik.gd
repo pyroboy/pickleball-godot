@@ -801,11 +801,17 @@ func _stroke_step_time(side: int, target: Vector3) -> float:
 
 ## Side stretch: travelling sideways, the lead foot lands further out toward where the body is
 ## going and the trail foot is left further behind (it drags, then pushes off and closes), so the
-## feet spread wider the faster the move. Speed stands for the distance to cover: a farther spot
-## is run to faster. It fades as the body slows, so the feet still arrive in the stance they plant
-## for the hit. Kitchen side moves at 1-2 m/s: feet 0.57 m apart before (at any speed), 0.73 m now.
-const SIDE_STRETCH_START := 0.45   # m/s sideways: no stretch below
-const SIDE_STRETCH_FULL := 1.6     # m/s sideways: full stretch
+## feet spread wider the farther the player still has to go sideways (user's call, 2026-11-29): a
+## long move stays wide until near its spot, then the feet close into the stance they plant for
+## the hit. The distance is to the AI's move target, or to your held shot's footwork spot; a plain
+## joystick move has no spot, so there the sideways speed stands for it (a farther spot is run to
+## faster). Kitchen side moves at 1-2 m/s: feet 0.57 m apart before (at any speed), 0.73 m with
+## the speed rule.
+const SIDE_STRETCH_START := 0.45   # m/s sideways: no stretch below (speed rule)
+const SIDE_STRETCH_FULL := 1.6     # m/s sideways: full stretch (speed rule)
+const SIDE_STRETCH_NEAR := 0.05    # m sideways still to go: no stretch this close to the spot
+const SIDE_STRETCH_FAR := 0.5      # m sideways still to go: full stretch
+const SIDE_STRETCH_MOVING := 0.35  # m/s sideways: distance rule fully on (none when standing)
 const SIDE_STRETCH_LEAD := 0.16    # m further out the lead foot lands, at full stretch
 const SIDE_STRETCH_TRAIL := 0.04   # m further behind the trail foot stays
 const SIDE_STRETCH_GAP := 0.05     # m added to the stroke-stride step gap: a planted foot drags longer, then takes a bigger step
@@ -820,7 +826,25 @@ const SIDE_STRETCH_LAND := 0.55    # m: farthest out from the body centre a stre
 ## 0..1: how much side stretch this travel asks for.
 func _side_stretch_amount(velocity: Vector3) -> float:
 	if not PerfToggles.side_stretch or _dead_ball_walk(): return 0.0
-	return smoothstep(SIDE_STRETCH_START, SIDE_STRETCH_FULL, absf(velocity.dot(Vector3(-_heading_forward.z, 0.0, _heading_forward.x))))
+	var fh := Vector3(-_heading_forward.z, 0.0, _heading_forward.x)
+	var lateral: float = velocity.dot(fh)
+	var spot: Vector3 = _move_spot() if PerfToggles.side_stretch_distance else Vector3.INF
+	if not spot.is_finite():
+		return smoothstep(SIDE_STRETCH_START, SIDE_STRETCH_FULL, absf(lateral))
+	# Sideways distance still to go in the direction of travel (a spot behind: none).
+	var left: float = (spot - _player.global_position).dot(fh) * signf(lateral)
+	return smoothstep(SIDE_STRETCH_NEAR, SIDE_STRETCH_FAR, left) * smoothstep(0.0, SIDE_STRETCH_MOVING, absf(lateral))
+
+## Where this player is moving to in the rally: the AI's move target, or your held shot's
+## footwork spot. INF when there is none (a plain joystick move).
+func _move_spot() -> Vector3:
+	if _player.is_ai:
+		var brain = _player.get("ai_brain")
+		return brain.ai_target_position if brain != null else Vector3.INF
+	var charged = _charged_footwork()
+	if charged != null and charged.active and charged.plan.has("target_root"):
+		return charged.plan.target_root
+	return Vector3.INF
 
 ## Where the side stretch moves this foot's landing (side 0 = right foot, on +side axis).
 ## `landing` is the unstretched landing offset from the body: the stretch never takes the
