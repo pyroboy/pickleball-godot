@@ -6,7 +6,8 @@ Usage: python3 tools/footwork_course.py <name> [--only text] [--trace scenario t
 
 Every scenario is checked for the basics: planted feet do not slide (over 0.3 m/s on at most
 3% of planted ticks) or float (over 2 cm off the floor), no drawn leg stretched over 10% past
-its length, at most 7.5 steps a second. Then its own checks (COURSE in tools/footwork_course.gd):
+its length, the drawn body no more than 25 cm below its standing height, at most 7.5 steps a
+second. Then its own checks (COURSE in tools/footwork_course.gd):
   still                    no steps taken
   hop lo hi / dip lo hi    drawn split-step hop / moving dip, m
   push n                   exactly n push-off strides (the long stride of a full flick)
@@ -39,6 +40,7 @@ BASES = ["Athletic Ready", "Split Step", "Recovery Ready", "Kitchen Neutral", "D
          "Forehand Lunge", "Backhand Lunge", "Low Scoop Lunge", "Overhead Prep", "Jump Takeoff", "Air Smash",
          "Landing Recovery", "Lateral Shuffle", "Crossover Run", "(Backpedal)", "Decel Plant"]
 SHOE = 0.13   # m: half a shoe
+SINK_MAX = 0.25   # m the drawn hips may sit below their standing height (wide feet sit the body up to 25 cm low by design)
 
 
 def ticks(rows):
@@ -119,6 +121,9 @@ def measure(sc, kitchen, tail):
     m["jump"] = max(r["p"][2] for r in rows)
     m["end_down"] = rows[-1]["R"]["lk"] and rows[-1]["L"]["lk"]
     m["top_speed"] = max(math.hypot(r["v"][0], r["v"][1]) for r in rows)
+    hips = [r["hip"] for r in rows if "hip" in r]
+    m["sink"] = (hips[0][1] - min(h[1] for h in hips)) if hips else 0.0        # drawn hips below where they stood at the start, m
+    m["sink_game"] = (hips[0][0] - min(h[0] for h in hips)) if hips else 0.0   # the gameplay body
     if sc.get("spot"): m["arrive"] = math.hypot(rows[-1]["p"][0] - sc["spot"][0], rows[-1]["p"][1] - sc["spot"][1])
     ct = sc.get("contact_t", -1.0)
     if ct is not None and ct >= 0.0:
@@ -203,7 +208,7 @@ def main():
     path = names[0] if names[0].endswith(".json") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "logs", "footwork_course", names[0] + ".json")
     data = json.load(open(path))
     passed = 0; total = 0; failed = []
-    print(f"{'scenario':34s} {'drive':5s} {'result':6s} {'top m/s':>7s} {'steps':>5s} {'st/s':>5s} {'slide%':>6s} {'float%':>6s} {'stretch':>7s}  what was measured")
+    print(f"{'scenario':34s} {'drive':5s} {'result':6s} {'top m/s':>7s} {'steps':>5s} {'st/s':>5s} {'slide%':>6s} {'float%':>6s} {'stretch':>7s} {'sink cm':>7s}  what was measured")
     for sc in data["scenarios"]:
         if only and only not in sc["name"]: continue
         m = measure(sc, data["kitchen"], data.get("tail", 1.0))
@@ -214,6 +219,7 @@ def main():
         if not exempt_slide: results.append((m["slide"] <= 3.0, f"planted feet sliding {m['slide']:.0f}%"))
         if not jumping: results.append((m["float"] <= 3.0, f"planted feet floating {m['float']:.0f}%"))
         results.append((m["stretch"] <= 1.10, f"drawn leg {m['stretch']:.2f} of its length"))
+        if not jumping: results.append((m["sink"] <= SINK_MAX, f"body sinks {100 * m['sink']:.0f} cm (gameplay body {100 * m['sink_game']:.0f} cm)"))
         results.append((m["rate"] <= 7.5, f"{m['rate']:.1f} steps/s"))
         own = [check(c, m) for c in sc["checks"]]
         ok = all(r[0] for r in results + own)
@@ -221,10 +227,10 @@ def main():
         if not ok: failed.append(sc["name"])
         notes = "; ".join(("" if r[0] else "FAIL ") + r[1] for r in own)
         basics = "; ".join("FAIL " + r[1] for r in results if not r[0])
-        print(f"{sc['name']:34s} {sc['drive']:5s} {'PASS' if ok else 'FAIL':6s} {m['top_speed']:7.1f} {m['steps']:5d} {m['rate']:5.1f} {m['slide']:6.0f} {m['float']:6.0f} {m['stretch']:7.2f}  {notes}{(' | ' + basics) if basics else ''}")
+        print(f"{sc['name']:34s} {sc['drive']:5s} {'PASS' if ok else 'FAIL':6s} {m['top_speed']:7.1f} {m['steps']:5d} {m['rate']:5.1f} {m['slide']:6.0f} {m['float']:6.0f} {m['stretch']:7.2f} {100 * m['sink']:7.0f}  {notes}{(' | ' + basics) if basics else ''}")
         if trace and trace in sc["name"]:
             for r in m["rows"]:
-                print(f"     {r['t']:5.2f} v({r['v'][0]:5.2f},{r['v'][1]:5.2f}) {r['st']:17s} {r['g']:9s} {r['ph']:7s} fl '{r['fl']:3s}' pu {r['pu']} lu {r['lu']} hd {r['hd']:6.1f} eta {r['eta']:6.2f} | R {r['R']['ik'][0] - r['p'][0]:5.2f} {r['R']['ik'][1] - r['p'][1]:5.2f} y{100 * r['R']['d'][2]:4.0f} {'_' if r['R']['lk'] else '^'} | L {r['L']['ik'][0] - r['p'][0]:5.2f} {r['L']['ik'][1] - r['p'][1]:5.2f} y{100 * r['L']['d'][2]:4.0f} {'_' if r['L']['lk'] else '^'} | body y {100 * r['p'][2]:3.0f} flow {r.get('flow')}")
+                print(f"     {r['t']:5.2f} v({r['v'][0]:5.2f},{r['v'][1]:5.2f}) {r['st']:17s} {r['g']:9s} {r['ph']:7s} fl '{r['fl']:3s}' pu {r['pu']} lu {r['lu']} hd {r['hd']:6.1f} eta {r['eta']:6.2f} | R {r['R']['ik'][0] - r['p'][0]:5.2f} {r['R']['ik'][1] - r['p'][1]:5.2f} y{100 * r['R']['d'][2]:4.0f} {'_' if r['R']['lk'] else '^'} | L {r['L']['ik'][0] - r['p'][0]:5.2f} {r['L']['ik'][1] - r['p'][1]:5.2f} y{100 * r['L']['d'][2]:4.0f} {'_' if r['L']['lk'] else '^'} | hips game {100 * r.get('hip', [0, 0])[0]:3.0f} drawn {100 * r.get('hip', [0, 0])[1]:3.0f} cm | flow {r.get('flow')}")
     cost = leg_cost(path[:-5] + ".perf.jsonl")
     if cost: print(f"\nlegs' cost (one player, the whole course): {cost[0]:.3f} ms a physics tick on average, worst tick {cost[1]:.2f} ms ({cost[2]} ticks)")
     print(f"\n{passed} of {total} scenarios PASS" + (f" | FAIL: {', '.join(failed)}" if failed else "") + f" | wall {data.get('wall_ms', 0) / 1000.0:.0f} s")

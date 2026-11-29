@@ -770,6 +770,46 @@ func _try_serve_step(delta: float) -> void:
 		_live_stance_initialized = true
 		_serve_hold = SERVE_STEP_HOLD
 
+## A travelling step keeps up with the body (feet stay planted). A paced step is timed and aimed
+## for the speed at its start; when the body then speeds up (the AI at 9 m/s2, a drop step at up
+## to 3.3 m/s), the foot in the air hung back for its 0.33 s while the planted one was left 0.7 m
+## behind, and the body sank to reach both: hips 108 -> 54 cm on an AI retreat (footwork course;
+## "the drop step looks bad"). Each tick the step in the air is re-aimed to land where the body
+## will be, and put down sooner when the planted foot is about to pass STEP_LEASH behind.
+const STEP_LEASH := 0.36        # m behind the body (along the travel): the planted foot must be free to step
+const STEP_HURRY_MIN := 0.03    # s
+var _step_rel := Vector3.ZERO   # the landing place from the body's place at landing, as the step was aimed
+func _keep_step_in_reach(velocity: Vector3) -> void:
+	if not PerfToggles.feet_stay_planted or _active_side < 0 or _step_velocity.length() < 0.2 or _dead_ball_walk(): return
+	var speed: float = velocity.length()
+	var rest: float = _step_duration - _step_elapsed
+	if speed < 0.3 or rest <= 0.02 or _step_elapsed <= 0.0: return
+	var done: float = _step_elapsed / _step_duration
+	var s: float = smoothstep(0.0, 1.0, done)
+	if s > 0.85: return   # nearly down
+	var base := Vector3(_player.global_position.x, ANKLE_HEIGHT, _player.global_position.z)
+	var way: Vector3 = velocity / speed
+	var other: int = 1 - _active_side
+	var allow: float = rest
+	if right_foot_locked if other == 0 else left_foot_locked:
+		var planted: Vector3 = right_foot_smooth if other == 0 else left_foot_smooth
+		allow = clampf((STEP_LEASH - (base - planted).dot(way)) / speed, STEP_HURRY_MIN, rest)
+	var target: Vector3 = _keep_out_of_kitchen(base + velocity * allow + _step_rel)
+	target.y = _live_step_target.y
+	if allow >= rest - 0.004 and target.distance_to(_live_step_target) < 0.02: return
+	var foot: Vector3 = right_foot_smooth if _active_side == 0 else left_foot_smooth
+	foot.y = _live_step_origin.lerp(_live_step_target, s).y
+	_live_step_origin = (foot - target * s) / (1.0 - s)   # the path still passes where the foot is now
+	_live_step_target = target
+	if _active_side == 0:
+		right_step_origin = _live_step_origin; right_step_target = target
+	else:
+		left_step_origin = _live_step_origin; left_step_target = target
+	if allow < rest - 0.004:
+		_step_duration = allow / (1.0 - done)
+		_step_elapsed = done * _step_duration
+		PerfMonitor.record("leg.step_hurry", int(rest * 1000.0))   # count + ms that were left
+
 func _begin_step(side: int, target: Vector3, duration: float, lift: float, velocity: Vector3) -> void :
 	var plant_cap := INF
 	if PerfToggles.feet_set_contact and not _dead_ball_walk():
@@ -798,6 +838,7 @@ func _begin_step(side: int, target: Vector3, duration: float, lift: float, veloc
 	_live_step_origin = right_foot_smooth if side == 0 else left_foot_smooth
 	var moving_axis: = Vector3( - _heading_forward.z, 0, _heading_forward.x) if velocity.length_squared() > 0.01 else Vector3.ZERO
 	_live_step_target = _keep_out_of_kitchen(_separate_target(target, side, moving_axis))
+	_step_rel = _live_step_target - (Vector3(_player.global_position.x, ANKLE_HEIGHT, _player.global_position.z) + velocity * _step_duration)
 	if side == 0:
 		right_step_origin = _live_step_origin
 		right_step_target = _live_step_target
@@ -1666,6 +1707,7 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 					current = alternate_foot
 			if dist_since_last_step > 0.035 and current.distance_to(target) > 0.045:
 				_begin_step(step_foot, target, duration, lift, velocity)
+		if not striding: _keep_step_in_reach(velocity)
 		_advance_step(dt)
 		elapsed += dt
 
@@ -2226,6 +2268,7 @@ func get_feet_gap() -> float:
 	return Vector3(right_foot_smooth.x, 0, right_foot_smooth.z).distance_to(Vector3(left_foot_smooth.x, 0, left_foot_smooth.z))
 
 const FIT_DROP_HALFLIFE := 0.06   # s: torso settling down onto a far foot
+const FIT_LOWER_MAX := 0.22       # m: the most the body lowers to reach its feet
 const FIT_RISE_HALFLIFE := 0.10   # s: torso coming back up
 var _fit_lower := 0.0
 var _fit_lower_prev := 0.0
@@ -2260,6 +2303,9 @@ func _fit_body_to_feet(def = null) -> void :
 	# drawn only): lowering it held the paddle in place and stretched the arm at contact (stretched
 	# contacts 4.0% -> 7.9% of AI hits). The drawn body sits lower instead (card_motion_layer.gd).
 	if PerfToggles.side_strides: lower *= 1.0 - smoothstep(0.0, 1.0, side_stride_recent)
+	# ...and never by more than FIT_LOWER_MAX: a foot left far behind is the stepping's fault
+	# (above), not a reason to squat to the floor.
+	if PerfToggles.feet_stay_planted: lower = minf(lower, FIT_LOWER_MAX)
 	# The drop that lets the legs reach the feet is eased, not applied whole each tick: the raw
 	# value jumps with every step and wide plant (bench: the torso moved 2-7 cm tick to tick and
 	# shook the arms and paddle with it). A foot may sit a little short of its plant for a few

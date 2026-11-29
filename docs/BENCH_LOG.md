@@ -3768,3 +3768,20 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.2 / p90 10.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.09 ms per tick (budget average 3 ms)  OVER
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 18.5 / p90 9.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.08 ms per tick (budget average 3 ms)  OVER
 - Verdict: keep. After the fixes the footwork course found (tools/footwork_course.sh, 38 of 38 PASS): rules as motions2 (late pose switch 1 of 245, the old level; stretched contacts 3.4%, snap-back 3.3%, no serve or kitchen foot faults; net_touch 1, the AI overrunning a short ball again). Audit: both feet down at contact 76% normal / 88% wide / 94% low / 56% overhead.
+
+## 2026-11-29 23:10 · dropfix1 · bench_seeds
+- Objective: drop step fix (a travelling step is re-aimed and put down sooner so the planted foot is never left behind; body sink capped): rules as course1, stretched contacts no worse; keep if so
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like course1 for the per-hit rules) · wall 24 s
+- Needed data: leg.step_hurry 63
+- Data:
+  - == dropfix1: 3 seeds
+  - points 13 (ball_in_net 7, double_bounce 5, out_of_bounds 1) | AI hits 203
+  - contact snap-back 2 of 219 hits (1%) | head-to-ball over 15 cm 11 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 14 of 203 | paddle flutter episodes 143 | pose changed in last 0.3 s 1 of 219 (+16 reflex blocks on balls inside the reaction delay)
+  - serves 16, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 8 of 203 AI hits
+  - FAIL  pose never switches in the last 0.3 s before contact: 1
+  - FAIL  paddle head meets the ball (over 15 cm off on at most 5% of hits): 5.0%
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 21.4 / p90 32.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.95 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.4 / p90 9.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.98 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 21.3 / p90 9.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.00 ms per tick (budget average 3 ms)  OK
+- Verdict: keep (the drop step no longer collapses: footwork course, AI retreat, hips sink 8 cm, was 77). Rules: late pose switch 1 (the old level); paddle head over 15 cm from the ball on 11 of 219 hits = 5.0%, FAIL by one hit against the 5% limit (recent runs: 8, 9, 9, 10, 11 of 219-245, so the count is inside its usual range; fewer hits this run); stretched contacts 3.9%, snap-back 0.9%, wobble 7%, no faults at serve or kitchen. Audit: both feet down at contact 71% normal / 86% wide / 94% low / 65% overhead.

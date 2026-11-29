@@ -125,6 +125,14 @@ short on the first tick of a flick from a dead stop; the split's wide landing an
 step slid the drawn foot back along the floor; the last-reach lunge never came out of a side run
 over 2.3 m/s. Not in the course: your held shots' own footwork, Erne, dive.
 
+Drop step fix (after "the drop step looks bad"): on an AI retreat the hips sank from 108 to 54 cm
+(drawn: 32 cm). A paced step was timed and aimed for the slow start of the move, so while the body
+sped up one foot hung in the air and the other was left 0.7 m behind, and the body dropped to reach
+both. Now a travelling step is re-aimed every tick to where the body will be and put down before the
+planted foot is 0.36 m behind (`_keep_step_in_reach`), and the body never lowers more than 22 cm to
+reach its feet. The course checks it on every scenario: the drawn body may sit at most 25 cm below
+its standing height (AI retreat: 8 cm).
+
 ## Still open
 
 - Overheads: both feet down on 59% (players are still moving at 0.7 m/s on average).

@@ -272,6 +272,9 @@ func _sample() -> void:
 		"hd": snappedf(float(legs.locomotion_hip_yaw_deg), 0.1), "bp": int(_p.base_pose_state), "eta": snappedf(float(legs.bench_contact_in), 0.001),
 		"j": 1 if _p.is_jumping else 0, "sk": 1 if legs._stroke_def != null else 0}
 	if m != null: row["flow"] = [snappedf(m.flow.x, 0.0001), snappedf(m.flow.y, 0.0001), snappedf(m.flow.z, 0.1)]
+	# Hip height over the floor: the gameplay body, and as drawn (the cards may sit lower over wide feet).
+	var pivot: Node3D = _p.body_pivot
+	if pivot != null: row["hip"] = [snappedf(pivot.global_position.y - PickleballConstants.FLOOR_Y, 0.001), snappedf((_rig._xf(pivot).origin.y if _rig != null else pivot.global_position.y) - PickleballConstants.FLOOR_Y, 0.001)]
 	for side in ["right", "left"]:
 		var leg = _p.get(side + "_leg_node")
 		var real: Vector3 = legs.get(side + "_foot_smooth")

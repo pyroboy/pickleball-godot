@@ -1049,6 +1049,8 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		if delta > 0.0: _lunge_shift = move_toward(_lunge_shift, shift_goal, delta * LUNGE_SHIFT_SPEED)
 		else: _lunge_shift = shift_goal
 	need = minf(need, REACH_DROP_MAX)
+	# The gameplay body may already sit lower to reach its feet: together no lower than REACH_DROP_MAX.
+	if PerfToggles.feet_stay_planted and feet != null: need = minf(need, maxf(REACH_DROP_MAX - float(feet.get("_fit_lower")), 0.0))
 	if delta > 0.0: _reach_drop = move_toward(_reach_drop, need, delta * (REACH_SINK if need > _reach_drop else REACH_RISE))
 	else: _reach_drop = need
 	var drop: float = maxf(SHUFFLE_DROP * smoothstep(0.0, 1.0, _low), _reach_drop)
