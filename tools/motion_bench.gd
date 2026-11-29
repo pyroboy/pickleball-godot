@@ -229,6 +229,66 @@ func _sample(_delta: float) -> void:
 		var stretch: float = _drawn(leg.thigh_pivot).distance_to(drawn) / maxf(length, 0.01)
 		feet[side] = {"locked": locked, "slide": snappedf(slide, 0.00001), "dslide": snappedf(dslide, 0.00001), "drawn": _v(drawn), "stretch": snappedf(stretch, 0.001), "z": snappedf((pos - _p.global_position).dot(_fwd), 0.0001)}
 	row["feet"] = feet
+	# Orientation and balance, drawn (the cards): each foot's toe direction against the body's
+	# facing (deg, + = turned out, away from the body's middle), each knee against its toes (deg
+	# between the knee's push-out direction and the foot's, on the floor), and where the drawn hips
+	# sit over the feet.
+	if _rig != null:
+		var orient := {}
+		var hips := Vector3.ZERO
+		var dfeet := {}
+		for side in ["right", "left"]:
+			var leg = _p.get(side + "_leg_node")
+			var hip: Vector3 = _drawn(leg.thigh_pivot)
+			var knee: Vector3 = _drawn(leg.shin_pivot)
+			var ankle: Vector3 = _drawn(leg.foot_pivot)
+			hips += hip * 0.5
+			dfeet[side] = ankle
+			var toe: Vector3 = _rig._xf(leg.foot_pivot).basis * Vector3(0, 0, -1)
+			toe.y = 0.0
+			var out := 0.0
+			var line: Vector3 = ankle - hip
+			var along: Vector3 = hip + line * (knee - hip).dot(line) / maxf(line.length_squared(), 1e-6)
+			var push: Vector3 = knee - along
+			push.y = 0.0
+			var knee_toe := 0.0
+			if toe.length() > 0.01:
+				var side_sign := 1.0 if side == "right" else -1.0
+				out = rad_to_deg(_fwd.signed_angle_to(toe.normalized(), Vector3.UP)) * -side_sign
+				if push.length() > 0.01: knee_toe = rad_to_deg(push.normalized().angle_to(toe.normalized()))
+			orient[side] = {"toe_out": snappedf(out, 0.1), "knee_toe": snappedf(knee_toe, 0.1), "knee_push": snappedf(push.length(), 0.001)}
+		row["orient"] = orient
+		var mid: Vector3 = (dfeet["right"] + dfeet["left"]) * 0.5
+		var span: Vector3 = dfeet["right"] - dfeet["left"]
+		span.y = 0.0
+		var t: float = 0.5
+		if span.length() > 0.05: t = (hips - dfeet["left"]).dot(span) / span.length_squared()
+		# Whole-body centre of mass (rough segment masses: torso 50%, pelvis 12%, thighs 2x10%,
+		# shins 2x5.5%, upper arms 2x2.8%, forearms 2x2.2%), drawn and gameplay, against the feet.
+		var com := {}
+		for kind in ["drawn", "game"]:
+			var at := func(n: Node3D) -> Vector3: return _drawn(n) if kind == "drawn" else n.global_position
+			var ra = _p.right_arm_node
+			var la = _p.left_arm_node
+			var shoulders: Vector3 = (at.call(ra.upper_pivot) + at.call(la.upper_pivot)) * 0.5
+			var sum: Vector3 = (at.call(_p.body_pivot) + shoulders) * 0.5 * 0.50
+			var w := 0.50
+			var rl = _p.right_leg_node
+			var ll = _p.left_leg_node
+			sum += (at.call(rl.thigh_pivot) + at.call(ll.thigh_pivot)) * 0.5 * 0.12; w += 0.12
+			var fsum := Vector3.ZERO
+			for lg in [rl, ll]:
+				sum += (at.call(lg.thigh_pivot) + at.call(lg.shin_pivot)) * 0.5 * 0.10
+				sum += at.call(lg.shin_pivot).lerp(at.call(lg.foot_pivot), 0.45) * 0.055
+				w += 0.155
+				fsum += at.call(lg.foot_pivot) * 0.5
+			for ar in [ra, la]:
+				sum += (at.call(ar.upper_pivot) + at.call(ar.forearm_pivot)) * 0.5 * 0.028
+				sum += (at.call(ar.forearm_pivot) + at.call(ar.hand_pivot)) * 0.5 * 0.022
+				w += 0.05
+			var c: Vector3 = sum / w
+			com[kind] = [snappedf((c - fsum).dot(_fwd), 0.001), snappedf((c - fsum).dot(_fh), 0.001)]
+		row["cog"] = {"between": snappedf(t, 0.01), "fwd": snappedf((hips - mid).dot(_fwd), 0.001), "side": snappedf((hips - mid).dot(_fh), 0.001), "com": com}
 	# Gameplay joints (what bench pose traces hold): must not change for visual-only work.
 	var g := []
 	for n in [_p.body_pivot, _p.right_arm_node.hand_pivot, _p.left_arm_node.hand_pivot, _p.right_arm_node.upper_pivot,

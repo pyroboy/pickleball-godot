@@ -3260,3 +3260,17 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 2 (ball_in_net 1, body_hit 1) | rally 6.2s, between 10.5s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: no script errors with the drawn side lunge. Motion bench: gameplay joints IDENTICAL with side_lunge on / off; feet wide: trail leg 0.966 of its length, lead 0.839, trail the straighter leg in 96% of frames (off: 51%); leg cards over 1.01 of length on about 13 frames (max 1.034, trail leg while the body rises or at the 25 cm drop cap).
+
+## 2026-11-29 12:14 · balance1 · bench_seeds
+- Objective: backpedal lead + drawn feet / knees / lunge weight: backward travel puts body mass ahead of the feet, rules PASS (incl. stretched contacts, kitchen faults) vs strides_burst5
+- Seeds: 1 2 × 120 s (why: per-hit rules need ~150 hits: 2 seeds like the previous runs) · wall 22 s
+- Needed data: leg.side_stride 38
+- Data:
+  - == balance1: 2 seeds
+  - points 5 (ball_in_net 4, body_hit 1) | AI hits 183
+  - contact snap-back 3 of 188 hits (2%) | head-to-ball over 15 cm 5 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 26 of 183 | paddle flutter episodes 137 | pose changed in last 0.3 s 0 of 188 (+18 reflex blocks on balls inside the reaction delay)
+  - serves 5, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 183 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 16.8 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.80 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.9 / p90 9.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.80 ms per tick (budget average 3 ms)  OK
+- Verdict: keep. Backpedal lead (feet land 0.05 s of backward speed further back): body mass ahead of the feet when moving backward 2.4-6.1 cm (strides_burst5: -1.7 to 1.5). Rules PASS: snap-back 1.6%, stretched contacts 2.2%, wobble 14%, no kitchen faults. Cards (visual, gameplay joints IDENTICAL in the motion bench): side-move knees off their toes 39-52 deg -> 4-14 deg, lead toe turned out 17-25 deg, lunge hips 62-66% toward the lead foot (was 59-63; the straight trail leg cannot reach further with the 25 cm drop), leg cards over 1.01 of length 1.4-2.0% of frames. Tick 2.80 ms (parallel).

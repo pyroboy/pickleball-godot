@@ -1039,6 +1039,16 @@ func _side_drag(base: Vector3, velocity: Vector3, dt: float) -> void:
 	else:
 		left_foot_smooth = foot; left_foot_lock_pos = foot
 
+## Backpedal balance (user's call, 2026-11-29): travelling backward, the feet land this much
+## further back (the backward part of the velocity times this), so the body's weight sits a
+## little ahead of the feet instead of behind them (motion bench: 4 cm behind the feet).
+const BACKPEDAL_LEAD_TIME := 0.05   # s
+func _back_lead(velocity: Vector3) -> Vector3:
+	if not PerfToggles.backpedal_lead: return Vector3.ZERO
+	var back: float = -velocity.dot(_heading_forward)
+	if back <= 0.0: return Vector3.ZERO
+	return -_heading_forward * back * BACKPEDAL_LEAD_TIME
+
 func _flat_offsets(def) -> Array[Vector3]:
 	var targets: Array[Vector3] = _stance_targets(def, Vector3(0.0, ANKLE_HEIGHT, 0.0))
 	return [Vector3(targets[0].x, 0.0, targets[0].z), Vector3(targets[1].x, 0.0, targets[1].z)]
@@ -1047,12 +1057,12 @@ func _moving_target(base: Vector3, velocity: Vector3, side: int, duration: float
 	var fh: = Vector3( - _heading_forward.z, 0, _heading_forward.x)
 	var speed: float = velocity.length()
 	if _stroke_def != null and speed < RUN_ENTER_SPEED:
-		return _separate_target(base + velocity * duration * 1.1 + _stroke_offsets[side], side)
+		return _separate_target(base + velocity * duration * 1.1 + _back_lead(velocity) + _stroke_offsets[side], side)
 	var ratio: float = clampf(speed / maxf(_player.move_speed, 0.1), 0.0, 1.0)
 
 
 	var half_width: float = lerpf(0.15, 0.13, ratio) if locomotion_gait == "walk" else lerpf(0.20, 0.17, ratio)
-	return _separate_target(base + velocity * duration * 1.1 + fh * half_width * (1.0 if side == 0 else -1.0) + _side_stretch(velocity, side, fh * half_width * (1.0 if side == 0 else -1.0)), side, fh)
+	return _separate_target(base + velocity * duration * 1.1 + _back_lead(velocity) + fh * half_width * (1.0 if side == 0 else -1.0) + _side_stretch(velocity, side, fh * half_width * (1.0 if side == 0 else -1.0)), side, fh)
 
 func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vector3) -> void :
 	var speed: float = velocity.length()
@@ -1141,7 +1151,7 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 					_begin_step(stride[0], stride[1], stride[2], stride[3], velocity)
 			_side_drag(base, velocity, dt)
 		elif _active_side < 0 and _stroke_def != null:
-			var pick: Array = _stroke_pick(base + velocity * duration * 1.1, velocity)
+			var pick: Array = _stroke_pick(base + velocity * duration * 1.1 + _back_lead(velocity), velocity)
 			if not pick.is_empty():
 				PerfMonitor.record("leg.stroke_step", 0)   # count: steps planted into a stroke stance
 				_begin_step(pick[0], pick[1], _stroke_step_time(pick[0], pick[1]), lift, velocity)
@@ -1226,7 +1236,7 @@ func _update_running_feet(delta: float, from: Vector3, to: Vector3, velocity: Ve
 			var phase: float = fposmod(_run_phase + side * 0.5, 1.0)
 			var foot: Vector3 = right_foot_smooth if side == 0 else left_foot_smooth
 			var locked: bool = right_foot_locked if side == 0 else left_foot_locked
-			var offset: Vector3 = velocity * contact_time * 0.5 + side_axis * half_width * (1.0 if side == 0 else -1.0)
+			var offset: Vector3 = velocity * contact_time * 0.5 + _back_lead(velocity) + side_axis * half_width * (1.0 if side == 0 else -1.0)
 			if shuffle > 0.0: offset += _side_stretch(velocity, side, offset, shuffle * SIDE_STRETCH_RUN)
 			if side == _crossover_entry_side: offset += velocity.normalized()*.04
 			var progress: = 1.0

@@ -116,7 +116,12 @@ var _reach_drop: = 0.0          # m the body is lowered so the drawn legs reach 
 const LUNGE_STRAIGHT: = 0.99       # trail leg: hip to ankle over its length (straight)
 const LUNGE_BEND: = 0.88           # lead leg on a plain side stride (knee about 57 deg bent)
 const LUNGE_BEND_BURST: = 0.80     # lead leg on a burst stride (about 74 deg)
-const LUNGE_SHIFT_MAX: = 0.16      # m the drawn hips shift toward the lead foot at most
+## Weight over the bent leg (user's call): the hips sit at least this share of the way from the
+## trail foot to the lead foot (was about 60%); the lead leg bends to fit.
+const LUNGE_WEIGHT: = 0.72
+const LUNGE_WEIGHT_BURST: = 0.78
+const LUNGE_SHIFT_MAX: = 0.30      # m the drawn hips shift toward the lead foot at most
+const LUNGE_DROP_LEAD: = 0.04      # m: the weight shift may count on the body sinking this much further
 const LUNGE_SPREAD: = Vector2(0.55, 0.85)   # m between the feet: the lunge fades in over this
 const LUNGE_SHIFT_SPEED: = 0.9     # m/s the drawn hips shift
 var _lunge_shift: = 0.0
@@ -209,6 +214,7 @@ func update(delta: float, swinging: bool, paddle_arm) -> void:
 	_stand_straight(delta, swinging)
 	_shuffle_low(delta, swinging)
 	_footwork_flow(delta, swinging, paddle_arm)
+	_feet_and_knees(delta, swinging)
 	_reseat_paddle()
 	if post_hook.is_valid(): post_hook.call(self, delta)
 
@@ -928,6 +934,16 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 				var side_l: float = Vector2(to_l.x, to_l.z).length_squared() - q * q
 				if absf(p - q) > 0.05:
 					var shift: float = (p * p - q * q - (r_t * r_t - r_l * r_l - side_t + side_l)) / (2.0 * (p - q))
+					# At least far enough toward the lead foot to put the weight over the bent leg.
+					var hips_mid: Vector3 = (legs[lead][1] + legs[trail][1]) * 0.5
+					var span: float = (ankle_l - ankle_t).dot(dir)
+					var share: float = lerpf(LUNGE_WEIGHT, LUNGE_WEIGHT_BURST, clampf(float(feet.get("side_burst")), 0.0, 1.0))
+					shift = maxf(shift, (ankle_t + dir * span * share - hips_mid).dot(dir))
+					# ...but never so far that the straight trail leg cannot reach its foot with the
+					# body at its lowest (a 72% share stretched the leg cards up to 29% past length).
+					var low_height: float = -to_t.y - minf(REACH_DROP_MAX, _reach_drop + LUNGE_DROP_LEAD)   # as low as the body is now, plus what it sinks in a moment
+					var reachable: float = r_t * r_t - side_t - low_height * low_height
+					if reachable > 0.0: shift = minf(shift, sqrt(reachable) + p)   # p < 0: the trail foot is behind
 					shift_goal = clampf(shift, 0.0, LUNGE_SHIFT_MAX) * weight
 					# The drop from the shift as it is now (it eases in): the trail leg straight, and
 					# never lower than the lead leg needs to reach (a drop solved for the full shift
@@ -990,6 +1006,92 @@ func _shuffle_low(delta: float, swinging: bool) -> void:
 		var a: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
 		var knee: Vector3 = hip + dir * a + pole * sqrt(maxf(l1 * l1 - a * a, 0.0))
 		_deltas[leg.shin_pivot] = Transform3D(Basis.IDENTITY, knee - it[2]) * _deltas.get(leg.shin_pivot, Transform3D.IDENTITY)
+
+## Feet and knees in every direction (user's call, 2026-11-29). Measured before: the drawn toes
+## always pointed within 5 deg of the body's facing, and on side moves and diagonals the knees
+## pushed out 40-50 deg off their toes. Moving, the lead foot turns out toward the side it steps
+## to (forward diagonals turn the trail foot toward the travel too), then each knee is re-aimed to
+## push out the way its toes point. Standing stances keep their authored feet and knees.
+const TOE_TURN_DEG: = 20.0        # lead foot turned out toward the side of travel, at most
+const TOE_TURN_DIAG_DEG: = 6.0    # trail foot toward a forward-diagonal travel (12 read as pigeon-toed)
+const TOE_TURN_SPEED: = Vector2(0.3, 1.0)   # m/s: the turn fades in over this
+const TOE_TURN_RATE: = 240.0      # deg/s the drawn toe turns
+const KNEE_TOE_SPEED: = Vector2(0.25, 0.7)  # m/s: knees over toes fades in over this
+var _toe_turn: Array[float] = [0.0, 0.0]   # deg, + = counter-clockwise seen from above
+var toe_turn_deg: Array[float] = [0.0, 0.0]   # bench
+
+func _feet_and_knees(delta: float, swinging: bool) -> void:
+	toe_turn_deg = [0.0, 0.0]
+	var player = _rig._player
+	var legs: Array = []
+	for name in ["right_leg_node", "left_leg_node"]:
+		var leg = player.get(name)
+		if leg == null or leg.get("thigh_pivot") == null or leg.get("shin_pivot") == null or leg.get("foot_pivot") == null: return
+		legs.append(leg)
+	var on: bool = enabled() and not _rig._raw and PerfToggles.feet_and_knees
+	var vel: Vector3 = player.current_velocity
+	vel.y = 0.0
+	var speed: float = vel.length()
+	var across: Vector3 = _drawn(legs[0].thigh_pivot) - _drawn(legs[1].thigh_pivot)   # toward the right hip
+	across.y = 0.0
+	var goal: Array[float] = [0.0, 0.0]
+	if on and speed > 0.05 and across.length() > 0.01:
+		across = across.normalized()
+		var forward: Vector3 = Vector3.UP.cross(across).normalized()   # the body's facing
+		if forward.dot(Vector3(player._get_forward_axis().x, 0.0, player._get_forward_axis().z)) < 0.0: forward = -forward
+		var travel: Vector3 = vel / speed
+		var lateral: float = travel.dot(across)
+		var fade: float = smoothstep(TOE_TURN_SPEED.x, TOE_TURN_SPEED.y, speed) * (0.0 if swinging else 1.0)
+		var lead: int = 0 if lateral > 0.0 else 1
+		var side_dir: Vector3 = across * signf(lateral)
+		for i in 2:
+			var toe: Vector3 = _xf_drawn(legs[i].foot_pivot).basis * Vector3(0, 0, -1)
+			toe.y = 0.0
+			if toe.length() < 0.01: continue
+			toe = toe.normalized()
+			var want: float = 0.0
+			if i == lead:
+				want = clampf(rad_to_deg(toe.signed_angle_to(side_dir, Vector3.UP)), -TOE_TURN_DEG, TOE_TURN_DEG) * absf(lateral)
+			elif travel.dot(forward) > 0.2:
+				want = clampf(rad_to_deg(toe.signed_angle_to(travel, Vector3.UP)), -TOE_TURN_DIAG_DEG, TOE_TURN_DIAG_DEG) * absf(lateral)
+			goal[i] = want * fade
+	for i in 2:
+		_toe_turn[i] = move_toward(_toe_turn[i], goal[i], TOE_TURN_RATE * delta) if delta > 0.0 else goal[i]
+	var add: = func(n: Node3D, d: Transform3D) -> void:
+		_deltas[n] = d * _deltas.get(n, Transform3D.IDENTITY)
+	for i in 2:
+		if absf(_toe_turn[i]) < 0.05: continue
+		toe_turn_deg[i] = _toe_turn[i]
+		add.call(legs[i].foot_pivot, _turn_about(_drawn(legs[i].foot_pivot), Vector3.UP, deg_to_rad(_toe_turn[i])))
+	# Knees over toes.
+	var knee_w: float = smoothstep(KNEE_TOE_SPEED.x, KNEE_TOE_SPEED.y, speed) if on else 0.0
+	if knee_w <= 0.0: return
+	for leg in legs:
+		var hip: Vector3 = _drawn(leg.thigh_pivot)
+		var knee: Vector3 = _drawn(leg.shin_pivot)
+		var ankle: Vector3 = _drawn(leg.foot_pivot)
+		var toe: Vector3 = _xf_drawn(leg.foot_pivot).basis * Vector3(0, 0, -1)
+		toe.y = 0.0
+		if toe.length() < 0.01: continue
+		var l1: float = _plain(leg.thigh_pivot).distance_to(_plain(leg.shin_pivot))
+		var l2: float = _plain(leg.shin_pivot).distance_to(_plain(leg.foot_pivot))
+		var axis: Vector3 = ankle - hip
+		var d: float = clampf(axis.length(), 1e-4, l1 + l2 - 1e-4)
+		var dir: Vector3 = axis.normalized()
+		var pole: Vector3 = toe.normalized()
+		pole -= dir * pole.dot(dir)
+		if pole.length_squared() < 1e-6: continue
+		pole = pole.normalized()
+		var a: float = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+		var aligned: Vector3 = hip + dir * a + pole * sqrt(maxf(l1 * l1 - a * a, 0.0))
+		var target: Vector3 = knee.lerp(aligned, knee_w)
+		if target.distance_squared_to(knee) > 1e-10: add.call(leg.shin_pivot, Transform3D(Basis.IDENTITY, target - knee))
+
+## A node's drawn transform with this layer's deltas so far.
+func _xf_drawn(n: Node3D) -> Transform3D:
+	var xf: Transform3D = n.global_transform if (_rig._raw or _rig._tick_read) else n.get_global_transform_interpolated()
+	var d = _deltas.get(n)
+	return xf if d == null else d * xf
 
 ## The standing stance showing now ("" when none).
 func stance() -> String:
