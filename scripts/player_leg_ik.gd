@@ -872,19 +872,30 @@ func _side_stretch(velocity: Vector3, side: int, landing: Vector3, weight: float
 ## The gameplay leg meshes reach only about 0.49 m out from the body centre; the drawn legs
 ## reach the feet's real places by sitting the drawn body lower (card_motion_layer.gd _shuffle_low).
 const SIDE_STRIDE_MIN := 0.15      # side stretch at which side strides take over the stepping
-const SIDE_STRIDE_REACH := 0.45    # m the lead foot lands beyond its stance place, at full stretch
+const SIDE_STRIDE_REACH := 0.55    # m the lead foot lands beyond its stance place, at full stretch
 const SIDE_STRIDE_CATCH := 0.05    # m: the lead strides again once the body is this close to its stance place under it
-const SIDE_TRAIL_PUSH := 0.42      # m behind the body: the trail foot closes
+const SIDE_TRAIL_PUSH := 0.50      # m behind the body: the trail foot closes
 const SIDE_CLOSE_WIDTH := 0.50     # m between the feet after the trail foot closes (shoulder width)
-const SIDE_DRAG_MAX := 0.70        # m behind the body: a planted trail foot slides (drags) beyond this...
+const SIDE_DRAG_MAX := 0.68        # m behind the body: a planted trail foot slides (drags) beyond this...
 const SIDE_DRAG_SPEED := 0.6       # m/s ...at most this fast (a drag, not a glide): the leg stretches meanwhile
-const SIDE_DRAG_HARD := 0.85       # m behind: past this the foot keeps up with the body
+const SIDE_DRAG_HARD := 0.77       # m behind: past this the foot keeps up with the body
+## The drawn legs (0.84 m, body up to 25 cm lower: card_motion_layer.gd REACH_DROP_MAX) reach about
+## 0.77 m out from the body centre: SIDE_DRAG_HARD and SIDE_STRIDE_OUT_MAX keep the feet inside that.
+const SIDE_STRIDE_OUT_MAX := 0.70  # m out from the body (when it lands) the lead foot lands at most
 const SIDE_STRIDE_SHARE := 0.65    # share of the travel that is sideways for side strides (diagonals keep the old steps)
 const SIDE_STRIDE_FOOT_RATIO := 2.2  # a striding foot travels at least this many times the body's speed
 const SIDE_STRIDE_SPEED := 3.2     # m/s the striding foot travels (sets the step time)
 const SIDE_STRIDE_LIFT := 0.035    # m: a side stride skims the floor
 const SIDE_STRIDE_BODY_SPEED := 1.2  # m/s the body is expected to travel during the first stride of a long move
-const SIDE_CLOSE_LIFT := 0.02
+## Trail drag (user's call, 2026-11-29: "trailing foot drag delay, intentionally dragging"): after
+## the lead foot lands, the trail foot stays stretched behind for SIDE_DRAG_DELAY, then is dragged
+## in along the floor (no lift) to shoulder width, instead of a quick hop step.
+const SIDE_DRAG_DELAY := 0.12      # s the trail foot waits behind after the lead lands
+const SIDE_CLOSE_LIFT := 0.0       # m: the close is a drag along the floor
+const SIDE_DRAG_CLOSE_SPEED := 2.0 # m/s the dragged foot slides in (at least SIDE_DRAG_CLOSE_RATIO x the body)
+const SIDE_DRAG_CLOSE_RATIO := 1.8
+var _side_clock := 0.0             # s of side striding (for the drag delay)
+var _side_close_after := 0.0       # _side_clock time from which the trail foot may close
 ## 0..1, 1 at each side stride and fading over 0.4 s: the card layer draws the feet where they
 ## really are (beyond the mesh legs' reach) while it is on.
 var side_stride_recent := 0.0
@@ -920,13 +931,13 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	var lead_out: float = (feet[lead] - base).dot(dir)
 	# The trail foot closes only behind a lead foot that is out ahead of the body; a lead foot the
 	# body has caught up with strides first (else the trail kept closing on a lead left behind).
-	if trail_behind > SIDE_TRAIL_PUSH and lead_out > stance_out + SIDE_STRIDE_CATCH:
+	if trail_behind > SIDE_TRAIL_PUSH and lead_out > stance_out + SIDE_STRIDE_CATCH and _side_clock >= _side_close_after:
 		var close: Vector3 = feet[lead] - dir * SIDE_CLOSE_WIDTH
 		var target: Vector3 = close + (offsets[trail] - dir * offsets[trail].dot(dir))   # the stance's own forward / back place
 		target.y = ANKLE_HEIGHT
 		var length: float = Vector2(target.x - feet[trail].x, target.z - feet[trail].z).length()
-		var close_speed: float = maxf(SIDE_STRIDE_SPEED * 1.15, velocity.length() * SIDE_STRIDE_FOOT_RATIO)
-		return [trail, _separate_target(target, trail), clampf(length / close_speed, 0.08, 0.16), SIDE_CLOSE_LIFT]
+		var close_speed: float = maxf(SIDE_DRAG_CLOSE_SPEED, velocity.length() * SIDE_DRAG_CLOSE_RATIO)
+		return [trail, _separate_target(target, trail), clampf(length / close_speed, 0.12, 0.26), SIDE_CLOSE_LIFT]
 	if lead_out > stance_out + SIDE_STRIDE_CATCH: return []
 	var reach: float = stance_out + SIDE_STRIDE_REACH * amount
 	var spot: Vector3 = _move_spot() if PerfToggles.side_stretch_distance else Vector3.INF
@@ -937,13 +948,15 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	if spot.is_finite(): travel = clampf(travel, 0.0, maxf((spot - base).dot(dir), 0.0))
 	var ahead: Vector3 = base + dir * travel + (velocity - dir * velocity.dot(dir)) * time
 	if spot.is_finite(): reach = minf(reach, (spot - ahead).dot(dir) + stance_out)
-	reach = maxf(reach, stance_out)
+	reach = clampf(reach, stance_out, maxf(stance_out, SIDE_STRIDE_OUT_MAX))
 	var target: Vector3 = ahead + dir * reach + (offsets[lead] - dir * stance_out)
 	target.y = ANKLE_HEIGHT
 	var length: float = Vector2(target.x - feet[lead].x, target.z - feet[lead].z).length()
 	if length < 0.06: return []
 	var foot_speed: float = maxf(SIDE_STRIDE_SPEED, velocity.length() * SIDE_STRIDE_FOOT_RATIO)
-	return [lead, _separate_target(target, lead), clampf(length / foot_speed, 0.10, 0.22), SIDE_STRIDE_LIFT]
+	var time_taken: float = clampf(length / foot_speed, 0.10, 0.22)
+	_side_close_after = _side_clock + time_taken + SIDE_DRAG_DELAY
+	return [lead, _separate_target(target, lead), time_taken, SIDE_STRIDE_LIFT]
 
 ## The planted trail foot slides (drags) along the floor rather than being left past the leg's push.
 func _side_drag(base: Vector3, velocity: Vector3, dt: float) -> void:
@@ -1054,6 +1067,7 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 		var striding: bool = PerfToggles.side_strides and locomotion_phase != "adjust" and _side_stride_amount(velocity) >= SIDE_STRIDE_MIN
 		if striding:
 			side_stride_recent = 1.0
+			_side_clock += dt
 			if _active_side < 0:
 				var stride: Array = _side_stride_pick(base, velocity)
 				if not stride.is_empty():
@@ -1645,6 +1659,10 @@ func _fit_body_to_feet(def = null) -> void :
 		var horizontal: float = Vector2(hip.x - foot.x, hip.z - foot.z).length()
 		var maximum_height: float = sqrt(maxf(0.0, length * length - horizontal * horizontal))
 		lower = maxf(lower, hip.y - foot.y - maximum_height)
+	# Side strides put the feet past the legs' reach on purpose. The body stays up (user's call:
+	# drawn only): lowering it held the paddle in place and stretched the arm at contact (stretched
+	# contacts 4.0% -> 7.9% of AI hits). The drawn body sits lower instead (card_motion_layer.gd).
+	if PerfToggles.side_strides: lower *= 1.0 - smoothstep(0.0, 1.0, side_stride_recent)
 	# The drop that lets the legs reach the feet is eased, not applied whole each tick: the raw
 	# value jumps with every step and wide plant (bench: the torso moved 2-7 cm tick to tick and
 	# shook the arms and paddle with it). A foot may sit a little short of its plant for a few

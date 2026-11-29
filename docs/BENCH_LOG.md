@@ -3154,3 +3154,32 @@ Fill in each Verdict after reading the result.
   - budget s1 (parallel seeds, timings inflated): Worst tick: mean 16.6 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.79 ms per tick (budget average 3 ms)  OK
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 22.1 / p90 8.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
 - Verdict: keep v4. 2 seeds: first stride 0.30-0.44 m on 0.3-1.0 m moves (stretch only: 0.16-0.17), up to 0.82 m on long ones; steps 0.31-0.39 m (0.19-0.25); gameplay spread up to 1.04-1.20 m; skating 0.14-0.23% (mostly the allowed trail drag); snap-back 2.2%, late switches 0; stretched contacts 9 of 177 = 5.1% (rule 5%; stretch off 4.0% over 2 seeds: within noise at ~170 hits). The s2 kitchen volley was a standing stroke stance (feet staggered 0.9 m front to back), not a side stride. Tick 2.79-2.84 ms (parallel), as before.
+
+## 2026-11-29 11:09 · strides_drag · bench_seeds
+- Objective: side strides wider + trail drag delay: wider spread than strides_v4, rules PASS, stretched contacts not above v4's 5.1%
+- Seeds: 1 2 × 120 s (why: stretched contacts sat at the 5% limit on v4: 2 seeds to compare like for like) · wall 23 s
+- Needed data: leg.side_stride 34
+- Data:
+  - == strides_drag: 2 seeds
+  - points 7 (double_bounce 3, ball_in_net 2, out_of_bounds 1, double_contact 1) | AI hits 151
+  - contact snap-back 5 of 160 hits (3%) | head-to-ball over 15 cm 5 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 21 of 151 | paddle flutter episodes 138 | pose changed in last 0.3 s 0 of 160 (+9 reflex blocks on balls inside the reaction delay)
+  - serves 9, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 12 of 151 AI hits
+  - FAIL  stretched contacts on at most 5% of AI hits: 7.9%
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 19.7 / p90 32.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.82 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 20.9 / p90 8.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.81 ms per tick (budget average 3 ms)  OK
+- Verdict: wider strides + trail drag delay: steps/move 2.2-2.8, spread up, but stretched contacts 12 of 151 = 7.9% (FAIL): the gameplay body was lowered to reach the wider feet (_fit_body_to_feet) with the paddle held in place, stretching the arm. Fixed in strides_drag2.
+
+## 2026-11-29 11:10 · strides_drag2 · bench_seeds
+- Objective: side strides wide + drag, gameplay body not lowered in strides: stretched contacts back near 4% (off) with the wide spread kept
+- Seeds: 1 2 × 120 s (why: stretched contacts is the rule that failed (7.9%): same 2 seeds for a like-for-like read) · wall 21 s
+- Needed data: leg.side_stride 27
+- Data:
+  - == strides_drag2: 2 seeds
+  - points 9 (ball_in_net 6, double_bounce 2, body_hit 1) | AI hits 115
+  - contact snap-back 1 of 126 hits (1%) | head-to-ball over 15 cm 5 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 11 of 115 | paddle flutter episodes 89 | pose changed in last 0.3 s 0 of 126 (+7 reflex blocks on balls inside the reaction delay)
+  - serves 11, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 2 of 115 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 25.9 / p90 170.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.86 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.8 / p90 8.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
+- Verdict: keep. Gameplay body no longer lowered during side strides (drawn drop only, the user's call): stretched contacts 2 of 115 = 1.7% (off 4.0%), all rules PASS, snap-back 0.8%. 0.6-1.0 m moves: steps 0.46-0.48 m, first stride 0.41-0.43 m, 2.7 steps a move (stretch only: 4.2). Planted-foot slides 0.41-0.56% (the intentional trail drag). Motion bench: drawn legs under 20 deg bend on 63-74% of shuffle frames (off 1-18%), drawn spread 0.98-1.16 m mean, 1.53 m max, drawn drop 13-25 cm, grip gap unchanged. Worst-tick p90 170 ms = one start-up second at t 2 s (no scope over 4.4 ms), also in strides_v3.

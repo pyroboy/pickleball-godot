@@ -70,7 +70,7 @@ const SHUFFLE_EASE: = 0.18    # s to sink / come back up
 ## places and the drawn body sits as low as the legs need to reach them, nearly straight: wide,
 ## stretched legs. Visual only: gameplay bodies, hands and paddle do not move.
 const REACH_SHARE: = 0.985      # of the leg's length the drawn leg may reach (1 = locked straight)
-const REACH_DROP_MAX: = 0.20    # m the drawn body sits lower at most
+const REACH_DROP_MAX: = 0.25    # m the drawn body sits lower at most
 const REACH_SINK: = 2.5         # m/s it sinks
 const REACH_RISE: = 0.7         # m/s it comes back up
 const STANCE_LEAN: = 0.8      # share of the way to a foot the hips shift at full weight on it (card_stance.gd)
