@@ -894,9 +894,9 @@ const SIDE_BURST_EXTRA := 0.15        # m added to the stride's reach on a hard 
 const SIDE_BURST_ACCEL := Vector2(1.0, 5.0)   # m/s2 sideways speed-up: burst starts / is full
 const SIDE_BRAKE_ACCEL := Vector2(1.0, 6.0)   # m/s2 sideways slow-down: brake starts / is full
 const SIDE_REVERSE_BRAKE := 0.5      # brake share (SIDE_BRAKE_ACCEL) past which the trail closes without the drag delay
-## Widest the feet are apart along the travel in side strides (user's call, 2026-11-29: "allow
+## Widest the feet are apart along the travel in side strides (user's call, 2026-11-29: 1.1 m, then 1.25 m; first "allow
 ## 1.1 m widest"; a steady 2.6 m/s run had the lead 0.75 m out and the trail 0.77 m behind, 1.5 m).
-const SIDE_SPREAD_MAX := 1.10
+const SIDE_SPREAD_MAX := 1.25
 const SIDE_REVERSE_LAND := 0.40      # m out from the body: a lead stride still in the air on a hard brake lands no further
 var _side_lead_dir := Vector3.ZERO   # travel direction of the lead stride in the air (ZERO: the step in the air is not one)
 const SIDE_ACCEL_HALFLIFE := 0.02     # s: the measured acceleration is eased a little (read per physics tick; more lags the first stride)

@@ -3371,3 +3371,18 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.3 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.80 ms per tick (budget average 3 ms)  OK
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 16.8 / p90 9.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.79 ms per tick (budget average 3 ms)  OK
 - Verdict: A/B base for the 3-seed cap1.
+
+## 2026-11-29 19:36 · cap125 · bench_seeds
+- Objective: side_spread_cap at 1.25 m: rules PASS, stretched contacts and burst stride lengths vs cap1 (1.1 m) and cap1_off
+- Seeds: 1 2 3 × 120 s (why: 3 seeds to compare with the 3-seed cap1 / cap1_off) · wall 24 s
+- Needed data: leg.side_stride 59
+- Data:
+  - == cap125: 3 seeds
+  - points 6 (ball_in_net 4, double_bounce 2) | AI hits 281
+  - contact snap-back 2 of 288 hits (1%) | head-to-ball over 15 cm 4 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 39 of 281 | paddle flutter episodes 163 | pose changed in last 0.3 s 0 of 288 (+19 reflex blocks on balls inside the reaction delay)
+  - serves 7, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 6 of 281 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 17.4 / p90 16.3 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.88 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.1 / p90 8.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.87 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 16.9 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.86 ms per tick (budget average 3 ms)  OK
+- Verdict: keep (user's 1.25 m). Rules PASS: snap-back 0.7%, stretched contacts 2.1% (same as cap off; 1.1 m had 3.7%), no kitchen faults; tick 2.9 ms (parallel). 6 points, 2 double bounces (off: 6, 2). Burst strides about 0.45 m (1.1 m cap 0.36, off 0.53). Motion bench: widest feet 1.25 m (off 1.53-1.59), drawn drop max 0.20 m.
