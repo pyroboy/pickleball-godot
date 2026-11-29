@@ -3497,3 +3497,18 @@ Fill in each Verdict after reading the result.
   - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 1 of 91 AI hits
   - budget s1 (serial): Worst tick: mean 17.3 / p90 8.1 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.86 ms per tick (budget average 3 ms)  OK
 - Verdict: seed 1 with side_even_rhythm off: rules PASS (no late switch), 2 points, stretched 1.1%; one seed, so it does not pin the cause.
+
+## 2026-11-29 20:38 · glide1 · bench_seeds
+- Objective: backpedal lead capped at 0.08 m + side strides only on mostly-sideways moves (share 0.85): rules PASS vs the same tree with backpedal_lead off and share 0.65 not switchable -> compare to wide1 (3 seeds)
+- Seeds: 1 2 3 × 120 s (why: 3 seeds like wide1 for the per-hit rules) · wall 24 s
+- Needed data: leg.side_stride 54
+- Data:
+  - == glide1: 3 seeds
+  - points 9 (ball_in_net 7, double_bounce 2) | AI hits 242
+  - contact snap-back 9 of 253 hits (4%) | head-to-ball over 15 cm 11 | median gap per seed 4.6, 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 26 of 241 | paddle flutter episodes 156 | pose changed in last 0.3 s 0 of 254 (+22 reflex blocks on balls inside the reaction delay)
+  - serves 12, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 7 of 242 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 22.0 / p90 32.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.90 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 17.3 / p90 12.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.84 ms per tick (budget average 3 ms)  OK
+  - budget s3 (parallel seeds, timings inflated): Worst tick: mean 19.9 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.85 ms per tick (budget average 3 ms)  OK
+- Verdict: keep. Rules PASS (the wide1 late pose switch is gone): stretched contacts 2.9%, snap-back 3.6%, wobble 11%, no kitchen faults; tick 2.9 ms (parallel). Motion bench (new fast backward / diagonal-back segments, with returns so the court fence never stops the course): 4-5.8 m/s straight back had both feet riding with the body (each landing past RALLY_LEASH from the uncapped backpedal lead, lifted at once): now a foot planted 57-63% of frames, early lift-offs 0%; diagonals back left the side strides: planted-foot drawn slide p90 6.2-6.4 -> 0.9-1.9 m/s (the rest is the drawn gravity step at a move's start).

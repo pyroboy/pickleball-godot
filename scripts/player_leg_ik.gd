@@ -942,7 +942,7 @@ func _note_side_accel(velocity: Vector3) -> void:
 	var raw: Vector3 = (velocity - _side_prev_velocity) / step
 	_side_prev_velocity = velocity
 	_side_accel = _side_accel.lerp(raw, 1.0 - pow(0.5, step / SIDE_ACCEL_HALFLIFE))
-const SIDE_STRIDE_SHARE := 0.65    # share of the travel that is sideways for side strides (diagonals keep the old steps)
+const SIDE_STRIDE_SHARE := 0.85    # share of the travel that is sideways for side strides (diagonals keep the run steps: at 0.65 a 45 deg move strode sideways only and the planted foot was dragged back at 6-8 m/s)
 const SIDE_STRIDE_FOOT_RATIO := 2.2  # a striding foot travels at least this many times the body's speed
 const SIDE_STRIDE_SPEED := 3.2     # m/s the striding foot travels (sets the step time; faster made more, shorter strides)
 const SIDE_STRIDE_LIFT := 0.035    # m: a side stride skims the floor
@@ -1138,11 +1138,15 @@ func _side_drag(base: Vector3, velocity: Vector3, dt: float) -> void:
 ## further back (the backward part of the velocity times this), so the body's weight sits a
 ## little ahead of the feet instead of behind them (motion bench: 4 cm behind the feet).
 const BACKPEDAL_LEAD_TIME := 0.05   # s
+## ...at most this far (user, 2026-11-29: "fast backward looks like gliding with both feet planted"):
+## uncapped, 5.8 m/s put each running-cycle landing 0.61 m out, past RALLY_LEASH (0.5), so every foot
+## was lifted again the moment it landed and both rode along with the body.
+const BACKPEDAL_LEAD_MAX := 0.08    # m
 func _back_lead(velocity: Vector3) -> Vector3:
 	if not PerfToggles.backpedal_lead: return Vector3.ZERO
 	var back: float = -velocity.dot(_heading_forward)
 	if back <= 0.0: return Vector3.ZERO
-	return -_heading_forward * back * BACKPEDAL_LEAD_TIME
+	return -_heading_forward * minf(back * BACKPEDAL_LEAD_TIME, BACKPEDAL_LEAD_MAX)
 
 func _flat_offsets(def) -> Array[Vector3]:
 	var targets: Array[Vector3] = _stance_targets(def, Vector3(0.0, ANKLE_HEIGHT, 0.0))

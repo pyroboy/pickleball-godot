@@ -30,6 +30,13 @@ const COURSE := [
 ## MANUAL_REVERSE_ACCEL 24): checks the feet do not split on fast reversals.
 const ZIGZAG := [["zig", 0.40, 2.6, 6], ["zig_fast", 0.26, 2.4, 8], ["zig_full", 0.40, 5.8, 6]]   # name, s per leg, m/s, legs
 const ZIG_ACCEL := 24.0
+## Fast backward and diagonal-backward moves at the joystick's acceleration (user, 2026-11-29: "looks
+## like gliding backward with both feet planted"). name, seconds, forehand m/s, forward m/s.
+const BACK_FAST := [["ret_a", 1.8, 0.0, 4.0], ["ret_a_stop", 0.6, 0.0, 0.0], ["back_fast", 1.0, 0.0, -4.0], ["back_stop", 0.8, 0.0, 0.0],
+	["ret_b", 1.2, 0.0, 4.0], ["ret_b_stop", 0.6, 0.0, 0.0], ["back_full", 0.8, 0.0, -5.8], ["back_full_stop", 0.8, 0.0, 0.0],
+	["ret_c", 1.2, -1.5, 4.0], ["ret_c_stop", 0.6, 0.0, 0.0], ["diag_back_r", 0.9, 3.0, -3.0], ["diag_back_r_stop", 0.8, 0.0, 0.0],
+	["ret_d", 0.9, 0.0, 4.0], ["ret_d_stop", 0.6, 0.0, 0.0], ["diag_back_l", 0.9, -3.0, -3.0], ["diag_back_l_stop", 0.8, 0.0, 0.0],
+	["ret_e", 1.0, 0.0, 4.0], ["ret_e_stop", 0.6, 0.0, 0.0], ["diag_back_full", 0.7, 4.1, -4.1], ["diag_back_full_stop", 0.8, 0.0, 0.0]]
 
 var _course: Array = []   # COURSE plus one standing segment per reaction ("react:<name>")
 var _out := ""
@@ -82,6 +89,7 @@ func _initialize() -> void:
 		for i in int(z[3]):
 			_course.append(["%s_%s" % [z[0], "r" if i % 2 == 0 else "l"], z[1], z[2] * (1.0 if i % 2 == 0 else -1.0), 0.0, ZIG_ACCEL])
 		_course.append(["%s_stop" % z[0], 0.8, 0.0, 0.0])
+	for b in BACK_FAST: _course.append([b[0], b[1], b[2], b[3], ZIG_ACCEL])
 	var R = load("res://scripts/graphics/card_reactions.gd")
 	for name in R.REACTIONS:
 		_course.append(["react:" + name, R.duration(name) + 0.4, 0.0, 0.0])
@@ -243,7 +251,7 @@ func _sample(_delta: float) -> void:
 	row["feet"] = feet
 	var lik = _p.leg_ik
 	if lik != null:   # which stepping system moves the feet (side strides, stance strides, run cycle)
-		row["leg"] = {"side": snappedf(float(lik.side_stride_recent), 0.01), "run": bool(lik._run_active), "stroke": lik._stroke_def != null, "fast": bool(lik._side_fast), "phase": str(lik.locomotion_phase), "gait": str(lik.locomotion_gait), "spot": (_v(lik._move_spot() - _p.global_position) if lik._move_spot().is_finite() else null), "amount": snappedf(lik._side_stride_amount(_vel), 0.01)}
+		row["leg"] = {"side": snappedf(float(lik.side_stride_recent), 0.01), "run": bool(lik._run_active), "stroke": lik._stroke_def != null, "fast": bool(lik._side_fast), "phase": str(lik.locomotion_phase), "gait": str(lik.locomotion_gait), "spot": (_v(lik._move_spot() - _p.global_position) if lik._move_spot().is_finite() else null), "amount": snappedf(lik._side_stride_amount(_vel), 0.01), "early_lift": [lik._run_early_liftoff[0], lik._run_early_liftoff[1]]}
 	# Orientation and balance, drawn (the cards): each foot's toe direction against the body's
 	# facing (deg, + = turned out, away from the body's middle), each knee against its toes (deg
 	# between the knee's push-out direction and the foot's, on the floor), and where the drawn hips
