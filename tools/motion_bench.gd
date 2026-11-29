@@ -148,7 +148,7 @@ func _v(v: Vector3) -> Array: return [snappedf(v.x, 0.0001), snappedf(v.y, 0.000
 func _sample(_delta: float) -> void:
 	if _phase != "run" or _p == null: return
 	var m = _rig.get("_motion") if _rig != null else null
-	var row := {"seg": _course[_seg][0], "speed": snappedf(_vel.length(), 0.001)}
+	var row := {"seg": _course[_seg][0], "speed": snappedf(_vel.length(), 0.001), "body": _v(_p.global_position), "vel": _v(_vel)}
 	if m != null:
 		row["w"] = snappedf(m._weight, 0.001)
 		row["stride"] = snappedf(m._stride, 0.001)
@@ -224,7 +224,10 @@ func _sample(_delta: float) -> void:
 			var dd: Vector3 = drawn - _prev_feet[side][2]
 			dslide = Vector2(dd.x, dd.z).length()
 		_prev_feet[side] = [pos, locked, drawn]
-		feet[side] = {"locked": locked, "slide": snappedf(slide, 0.00001), "dslide": snappedf(dslide, 0.00001), "drawn": _v(drawn), "z": snappedf((pos - _p.global_position).dot(_fwd), 0.0001)}
+		# Drawn leg stretch: drawn hip to drawn foot over the leg's length (1 = straight; over 1 = the cards stretch).
+		var length: float = leg.thigh_pivot.global_position.distance_to(leg.shin_pivot.global_position) + leg.shin_pivot.global_position.distance_to(leg.foot_pivot.global_position)
+		var stretch: float = _drawn(leg.thigh_pivot).distance_to(drawn) / maxf(length, 0.01)
+		feet[side] = {"locked": locked, "slide": snappedf(slide, 0.00001), "dslide": snappedf(dslide, 0.00001), "drawn": _v(drawn), "stretch": snappedf(stretch, 0.001), "z": snappedf((pos - _p.global_position).dot(_fwd), 0.0001)}
 	row["feet"] = feet
 	# Gameplay joints (what bench pose traces hold): must not change for visual-only work.
 	var g := []

@@ -3183,3 +3183,73 @@ Fill in each Verdict after reading the result.
   - budget s1 (parallel seeds, timings inflated): Worst tick: mean 25.9 / p90 170.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.86 ms per tick (budget average 3 ms)  OK
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 21.8 / p90 8.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
 - Verdict: keep. Gameplay body no longer lowered during side strides (drawn drop only, the user's call): stretched contacts 2 of 115 = 1.7% (off 4.0%), all rules PASS, snap-back 0.8%. 0.6-1.0 m moves: steps 0.46-0.48 m, first stride 0.41-0.43 m, 2.7 steps a move (stretch only: 4.2). Planted-foot slides 0.41-0.56% (the intentional trail drag). Motion bench: drawn legs under 20 deg bend on 63-74% of shuffle frames (off 1-18%), drawn spread 0.98-1.16 m mean, 1.53 m max, drawn drop 13-25 cm, grip gap unchanged. Worst-tick p90 170 ms = one start-up second at t 2 s (no scope over 4.4 ms), also in strides_v3.
+
+## 2026-11-29 11:35 · strides_burst · bench_seeds
+- Objective: side burst + refine (accel-sized strides, faster strides, anticipated drawn drop, no delay past the drag point): first stride longer from a standstill than while moving; rules PASS incl. stretched contacts
+- Seeds: 1 2 × 120 s (why: stretched contacts and per-hit rules need ~150 hits: 2 seeds, same as the last two runs) · wall 23 s
+- Needed data: leg.side_stride 37, leg.side_burst 36
+- Data:
+  - == strides_burst: 2 seeds
+  - points 6 (ball_in_net 5, body_hit 1) | AI hits 161
+  - contact snap-back 1 of 168 hits (1%) | head-to-ball over 15 cm 2 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 16 of 161 | paddle flutter episodes 108 | pose changed in last 0.3 s 0 of 168 (+11 reflex blocks on balls inside the reaction delay)
+  - serves 7, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 161 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 20.2 / p90 8.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.77 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 18.7 / p90 9.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.79 ms per tick (budget average 3 ms)  OK
+- Verdict: burst v1 (acceleration-sized strides, faster foot, early drawn drop): rules PASS, but strides per second up ~60% (faster foot = shorter cycles; delay skipped too early). Retuned.
+
+## 2026-11-29 11:36 · strides_burst2 · bench_seeds
+- Objective: burst v2 (foot speeds back, delay kept until near the far limit): burst lead strides longer than cruising ones, stride count back near strides_drag2, rules PASS
+- Seeds: 1 2 × 120 s (why: per-hit rules need ~150 hits: 2 seeds like the previous runs) · wall 22 s
+- Needed data: leg.side_stride 37, leg.side_lead 30
+- Data:
+  - == strides_burst2: 2 seeds
+  - points 8 (ball_in_net 5, body_hit 1, double_bounce 1, out_of_bounds 1) | AI hits 136
+  - contact snap-back 3 of 145 hits (2%) | head-to-ball over 15 cm 2 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 13 of 136 | paddle flutter episodes 115 | pose changed in last 0.3 s 0 of 145 (+7 reflex blocks on balls inside the reaction delay)
+  - serves 9, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 6 of 136 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 20.6 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.83 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 20.1 / p90 9.4 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.82 ms per tick (budget average 3 ms)  OK
+- Verdict: v2 (foot speeds back): new notes split lead / burst / close: lead strides 11-14/s vs closes 4-5/s, lead strides chaining. Rhythm fixed in v3.
+
+## 2026-11-29 11:37 · strides_burst3 · bench_seeds
+- Objective: burst v3 (strict lead / close rhythm): lead strides per close near 1, strides per second back near strides_drag2, burst strides longer, rules PASS
+- Seeds: 1 2 × 120 s (why: per-hit rules need ~150 hits: 2 seeds like the previous runs) · wall 23 s
+- Needed data: leg.side_stride 36, leg.side_lead 35, leg.side_close 26
+- Data:
+  - == strides_burst3: 2 seeds
+  - points 6 (ball_in_net 5, body_hit 1) | AI hits 162
+  - contact snap-back 5 of 169 hits (3%) | head-to-ball over 15 cm 2 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 11 of 162 | paddle flutter episodes 98 | pose changed in last 0.3 s 0 of 169 (+17 reflex blocks on balls inside the reaction delay)
+  - serves 7, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 162 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 21.8 / p90 31.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.79 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 17.3 / p90 8.6 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.81 ms per tick (budget average 3 ms)  OK
+- Verdict: v3 (strict lead / close rhythm): still about 2.5 leads per close: closes needed the trail 0.5 m behind the body, which short dink moves never reach. Close on foot spread in v4.
+
+## 2026-11-29 11:38 · strides_burst4 · bench_seeds
+- Objective: burst v4 (close on foot spread): lead strides per close near 1, all strides per second down toward strides_drag2, rules PASS
+- Seeds: 1 2 × 120 s (why: per-hit rules need ~150 hits: 2 seeds like the previous runs) · wall 22 s
+- Needed data: leg.side_stride 34, leg.side_lead 33, leg.side_close 22
+- Data:
+  - == strides_burst4: 2 seeds
+  - points 8 (ball_in_net 5, double_bounce 2, body_hit 1) | AI hits 142
+  - contact snap-back 4 of 151 hits (3%) | head-to-ball over 15 cm 1 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 13 of 142 | paddle flutter episodes 96 | pose changed in last 0.3 s 0 of 151 (+11 reflex blocks on balls inside the reaction delay)
+  - serves 9, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 142 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 20.7 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.77 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.3 / p90 8.7 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.75 ms per tick (budget average 3 ms)  OK
+- Verdict: v4 (close once the feet are 0.70 m apart): burst lead strides 638-643 mm vs ordinary 409-433 mm; rules PASS (stretched contacts 2.1%).
+
+## 2026-11-29 11:39 · strides_burst5 · bench_seeds
+- Objective: burst v5 (no lead stride under 15 cm, braking cap 0.55): fewer strides per second than burst4 (20-22/s), burst strides stay longer, rules PASS
+- Seeds: 1 2 × 120 s (why: per-hit rules need ~150 hits: 2 seeds like the previous runs) · wall 21 s
+- Needed data: leg.side_stride 33, leg.side_lead 32, leg.side_close 25
+- Data:
+  - == strides_burst5: 2 seeds
+  - points 7 (ball_in_net 5, body_hit 1, out_of_bounds 1) | AI hits 149
+  - contact snap-back 2 of 157 hits (1%) | head-to-ball over 15 cm 2 | median gap per seed 4.6, 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 17 of 149 | paddle flutter episodes 88 | pose changed in last 0.3 s 0 of 157 (+11 reflex blocks on balls inside the reaction delay)
+  - serves 8, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 149 AI hits
+  - budget s1 (parallel seeds, timings inflated): Worst tick: mean 22.3 / p90 31.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.76 ms per tick (budget average 3 ms)  OK
+  - budget s2 (parallel seeds, timings inflated): Worst tick: mean 19.3 / p90 12.8 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.76 ms per tick (budget average 3 ms)  OK
+- Verdict: keep v5 (no lead stride under 15 cm, braking cap 0.55). Burst lead strides 584 / 312 mm (s1 / s2) vs ordinary 439-440 mm, mean of v4+v5 burst about 0.55 m vs 0.43; steps per move as build 222 (2.9 on 0.6-1.0 m moves). Rules PASS: snap-back 1.3%, stretched contacts 2.0%, wobble 11%. Skating 0.61-0.73% (trail drag, intended). Tick 2.76 ms (parallel). Per-second note counts from fps-weighted seconds are not comparable between runs: use steps per move. Card layer: the eased / anticipated drawn drop was reverted (it bent the legs or stretched the cards); kept build 222's drop with sink 1.8 m/s.

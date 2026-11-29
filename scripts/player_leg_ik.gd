@@ -876,16 +876,46 @@ const SIDE_STRIDE_REACH := 0.55    # m the lead foot lands beyond its stance pla
 const SIDE_STRIDE_CATCH := 0.05    # m: the lead strides again once the body is this close to its stance place under it
 const SIDE_TRAIL_PUSH := 0.50      # m behind the body: the trail foot closes
 const SIDE_CLOSE_WIDTH := 0.50     # m between the feet after the trail foot closes (shoulder width)
+const SIDE_CLOSE_SPREAD := 0.70    # m between the feet: wider than this after a lead stride, the trail closes
+                                   # (short dink moves never left it SIDE_TRAIL_PUSH behind the body)
 const SIDE_DRAG_MAX := 0.68        # m behind the body: a planted trail foot slides (drags) beyond this...
 const SIDE_DRAG_SPEED := 0.6       # m/s ...at most this fast (a drag, not a glide): the leg stretches meanwhile
 const SIDE_DRAG_HARD := 0.77       # m behind: past this the foot keeps up with the body
 ## The drawn legs (0.84 m, body up to 25 cm lower: card_motion_layer.gd REACH_DROP_MAX) reach about
-## 0.77 m out from the body centre: SIDE_DRAG_HARD and SIDE_STRIDE_OUT_MAX keep the feet inside that.
-const SIDE_STRIDE_OUT_MAX := 0.70  # m out from the body (when it lands) the lead foot lands at most
+## 0.77 m out from the body centre: SIDE_DRAG_HARD and SIDE_STRIDE_OUT_* keep the feet inside that.
+## Burst (user's call, 2026-11-29): the big stride comes when the body has to speed up, e.g. the
+## push-off from a standstill; strides while already moving are shorter, strides while braking
+## shorter still. The cap on how far out the lead foot lands follows the sideways acceleration.
+const SIDE_STRIDE_OUT_CRUISE := 0.60  # m out from the body (when it lands) at steady speed
+const SIDE_STRIDE_OUT_BURST := 0.72   # m out on a hard speed-up (the drawn legs reach about 0.77; the body can fall short of its predicted place)
+const SIDE_STRIDE_OUT_BRAKE := 0.55   # m out while braking hard
+const SIDE_BURST_EXTRA := 0.15        # m added to the stride's reach on a hard speed-up
+const SIDE_BURST_ACCEL := Vector2(1.0, 5.0)   # m/s2 sideways speed-up: burst starts / is full
+const SIDE_BRAKE_ACCEL := Vector2(1.0, 6.0)   # m/s2 sideways slow-down: brake starts / is full
+const SIDE_ACCEL_HALFLIFE := 0.02     # s: the measured acceleration is eased a little (read per physics tick; more lags the first stride)
+var _side_accel := Vector3.ZERO       # eased body acceleration (m/s2)
+var _side_prev_velocity := Vector3.ZERO
+var _side_accel_tick := -10
+
+## Eased body acceleration, measured from the velocity tick to tick.
+func _note_side_accel(velocity: Vector3) -> void:
+	var tick: int = Engine.get_physics_frames()
+	if tick == _side_accel_tick: return
+	var gap: int = tick - _side_accel_tick
+	_side_accel_tick = tick
+	if gap > 3:
+		_side_accel = Vector3.ZERO
+		_side_prev_velocity = velocity
+		return
+	var step: float = float(gap) / float(Engine.physics_ticks_per_second)
+	var raw: Vector3 = (velocity - _side_prev_velocity) / step
+	_side_prev_velocity = velocity
+	_side_accel = _side_accel.lerp(raw, 1.0 - pow(0.5, step / SIDE_ACCEL_HALFLIFE))
 const SIDE_STRIDE_SHARE := 0.65    # share of the travel that is sideways for side strides (diagonals keep the old steps)
 const SIDE_STRIDE_FOOT_RATIO := 2.2  # a striding foot travels at least this many times the body's speed
-const SIDE_STRIDE_SPEED := 3.2     # m/s the striding foot travels (sets the step time)
+const SIDE_STRIDE_SPEED := 3.2     # m/s the striding foot travels (sets the step time; faster made more, shorter strides)
 const SIDE_STRIDE_LIFT := 0.035    # m: a side stride skims the floor
+const SIDE_STRIDE_MIN_LENGTH := 0.15  # m: a lead stride shorter than this is not taken (no little re-steps)
 const SIDE_STRIDE_BODY_SPEED := 1.2  # m/s the body is expected to travel during the first stride of a long move
 ## Trail drag (user's call, 2026-11-29: "trailing foot drag delay, intentionally dragging"): after
 ## the lead foot lands, the trail foot stays stretched behind for SIDE_DRAG_DELAY, then is dragged
@@ -896,6 +926,7 @@ const SIDE_DRAG_CLOSE_SPEED := 2.0 # m/s the dragged foot slides in (at least SI
 const SIDE_DRAG_CLOSE_RATIO := 1.8
 var _side_clock := 0.0             # s of side striding (for the drag delay)
 var _side_close_after := 0.0       # _side_clock time from which the trail foot may close
+var _side_last := ""               # the last side step: "lead", "close" or "" (none yet in this move)
 ## 0..1, 1 at each side stride and fading over 0.4 s: the card layer draws the feet where they
 ## really are (beyond the mesh legs' reach) while it is on.
 var side_stride_recent := 0.0
@@ -910,7 +941,8 @@ func _side_stride_amount(velocity: Vector3) -> float:
 	var lateral: float = velocity.dot(fh)
 	if absf(lateral) < SIDE_STRIDE_START_SPEED or absf(lateral) < velocity.length() * SIDE_STRIDE_SHARE: return 0.0
 	var spot: Vector3 = _move_spot() if PerfToggles.side_stretch_distance else Vector3.INF
-	if not spot.is_finite(): return smoothstep(SIDE_STRETCH_START, SIDE_STRETCH_FULL, absf(lateral))
+	# No known spot: the speed rule, or a hard sideways speed-up (a push-off from a stop is slow at first).
+	if not spot.is_finite(): return maxf(smoothstep(SIDE_STRETCH_START, SIDE_STRETCH_FULL, absf(lateral)), smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, _side_accel.dot(fh) * signf(lateral)))
 	return smoothstep(SIDE_STRETCH_NEAR, SIDE_STRETCH_FAR, (spot - _player.global_position).dot(fh) * signf(lateral))
 
 ## The next side stride: [side, target, duration, lift], or [] (none now: keep the feet planted).
@@ -929,33 +961,59 @@ func _side_stride_pick(base: Vector3, velocity: Vector3) -> Array:
 	var trail_behind: float = (base - feet[trail]).dot(dir)
 	var stance_out: float = offsets[lead].dot(dir)
 	var lead_out: float = (feet[lead] - base).dot(dir)
-	# The trail foot closes only behind a lead foot that is out ahead of the body; a lead foot the
-	# body has caught up with strides first (else the trail kept closing on a lead left behind).
-	if trail_behind > SIDE_TRAIL_PUSH and lead_out > stance_out + SIDE_STRIDE_CATCH and _side_clock >= _side_close_after:
+	# One rhythm: lead stride, then the trail drag-closes, then lead again (in matches the lead had
+	# strode 2.5 times per close, chaining short strides while the trail glided behind).
+	#  - after a lead stride the trail closes once the drag delay is over, or at once when the body
+	#    has caught up with the lead foot or the trail is about to slide;
+	#  - after a close (or at the start) the lead strides once the body has caught up with it, or at
+	#    once when the trail is still far behind (a close on a lead foot left behind does not count).
+	var caught: bool = lead_out <= stance_out + SIDE_STRIDE_CATCH
+	var close_now: bool = false
+	if _side_last == "lead":
+		var spread: float = (feet[lead] - feet[trail]).dot(dir)
+		close_now = (trail_behind > SIDE_TRAIL_PUSH or spread > SIDE_CLOSE_SPREAD) and (_side_clock >= _side_close_after or caught or trail_behind > SIDE_DRAG_HARD - 0.04)
+		if not close_now and not caught: return []
+	elif not caught and trail_behind <= SIDE_TRAIL_PUSH:
+		return []
+	if close_now:
+		_side_last = "close"
 		var close: Vector3 = feet[lead] - dir * SIDE_CLOSE_WIDTH
 		var target: Vector3 = close + (offsets[trail] - dir * offsets[trail].dot(dir))   # the stance's own forward / back place
 		target.y = ANKLE_HEIGHT
 		var length: float = Vector2(target.x - feet[trail].x, target.z - feet[trail].z).length()
 		var close_speed: float = maxf(SIDE_DRAG_CLOSE_SPEED, velocity.length() * SIDE_DRAG_CLOSE_RATIO)
+		PerfMonitor.record("leg.side_close", int(length * 1000.0))   # count + drag length (mm)
 		return [trail, _separate_target(target, trail), clampf(length / close_speed, 0.12, 0.26), SIDE_CLOSE_LIFT]
 	if lead_out > stance_out + SIDE_STRIDE_CATCH: return []
-	var reach: float = stance_out + SIDE_STRIDE_REACH * amount
+	var accel: float = _side_accel.dot(dir)
+	var burst: float = smoothstep(SIDE_BURST_ACCEL.x, SIDE_BURST_ACCEL.y, accel)
+	var brake: float = smoothstep(SIDE_BRAKE_ACCEL.x, SIDE_BRAKE_ACCEL.y, -accel)
+	var out_max: float = lerpf(lerpf(SIDE_STRIDE_OUT_CRUISE, SIDE_STRIDE_OUT_BURST, burst), SIDE_STRIDE_OUT_BRAKE, brake)
+	var reach: float = stance_out + SIDE_STRIDE_REACH * amount + SIDE_BURST_EXTRA * burst * amount
 	var spot: Vector3 = _move_spot() if PerfToggles.side_stretch_distance else Vector3.INF
-	# Where the body will be when the foot lands: a move that has only just begun is still
-	# speeding up, so it travels at least SIDE_STRIDE_BODY_SPEED meanwhile (never past the spot).
-	var time: float = 0.18
-	var travel: float = maxf(velocity.dot(dir), SIDE_STRIDE_BODY_SPEED * amount) * time
-	if spot.is_finite(): travel = clampf(travel, 0.0, maxf((spot - base).dot(dir), 0.0))
-	var ahead: Vector3 = base + dir * travel + (velocity - dir * velocity.dot(dir)) * time
-	if spot.is_finite(): reach = minf(reach, (spot - ahead).dot(dir) + stance_out)
-	reach = clampf(reach, stance_out, maxf(stance_out, SIDE_STRIDE_OUT_MAX))
-	var target: Vector3 = ahead + dir * reach + (offsets[lead] - dir * stance_out)
-	target.y = ANKLE_HEIGHT
-	var length: float = Vector2(target.x - feet[lead].x, target.z - feet[lead].z).length()
-	if length < 0.06: return []
+	# Where the body will be when the foot lands (speed and speed-up over the stride's own time;
+	# a move that has only just begun travels at least SIDE_STRIDE_BODY_SPEED; never past the spot).
+	# Two passes: the stride's time depends on its length, which depends on where the body will be.
 	var foot_speed: float = maxf(SIDE_STRIDE_SPEED, velocity.length() * SIDE_STRIDE_FOOT_RATIO)
-	var time_taken: float = clampf(length / foot_speed, 0.10, 0.22)
+	var time_taken: float = 0.18
+	var target: Vector3
+	var length: float = 0.0
+	var reach_cap: float = reach
+	for _pass in 2:
+		var travel: float = maxf(velocity.dot(dir) * time_taken + 0.5 * maxf(accel, 0.0) * time_taken * time_taken, SIDE_STRIDE_BODY_SPEED * amount * time_taken)
+		if spot.is_finite(): travel = clampf(travel, 0.0, maxf((spot - base).dot(dir), 0.0))
+		var ahead: Vector3 = base + dir * travel + (velocity - dir * velocity.dot(dir)) * time_taken
+		reach = reach_cap
+		if spot.is_finite(): reach = minf(reach, (spot - ahead).dot(dir) + stance_out)
+		reach = clampf(reach, stance_out, maxf(stance_out, out_max))
+		target = ahead + dir * reach + (offsets[lead] - dir * stance_out)
+		target.y = ANKLE_HEIGHT
+		length = Vector2(target.x - feet[lead].x, target.z - feet[lead].z).length()
+		time_taken = clampf(length / foot_speed, 0.10, 0.22)
+	if length < SIDE_STRIDE_MIN_LENGTH: return []
+	PerfMonitor.record("leg.side_lead_burst" if burst > 0.5 else "leg.side_lead", int(length * 1000.0))   # count + stride length (mm)
 	_side_close_after = _side_clock + time_taken + SIDE_DRAG_DELAY
+	_side_last = "lead"
 	return [lead, _separate_target(target, lead), time_taken, SIDE_STRIDE_LIFT]
 
 ## The planted trail foot slides (drags) along the floor rather than being left past the leg's push.
@@ -1064,14 +1122,16 @@ func _update_moving_feet(delta: float, from: Vector3, to: Vector3, velocity: Vec
 		gait_arc_length += distance
 		dist_since_last_step += distance
 		side_stride_recent = maxf(0.0, side_stride_recent - dt * 2.5)
+		_note_side_accel(velocity)
 		var striding: bool = PerfToggles.side_strides and locomotion_phase != "adjust" and _side_stride_amount(velocity) >= SIDE_STRIDE_MIN
+		if not striding: _side_last = ""
 		if striding:
 			side_stride_recent = 1.0
 			_side_clock += dt
 			if _active_side < 0:
 				var stride: Array = _side_stride_pick(base, velocity)
 				if not stride.is_empty():
-					PerfMonitor.record("leg.side_stride", int(Vector2(stride[1].x - (right_foot_smooth if stride[0] == 0 else left_foot_smooth).x, stride[1].z - (right_foot_smooth if stride[0] == 0 else left_foot_smooth).z).length() * 1000.0))   # count + step length (mm)
+					PerfMonitor.record("leg.side_stride", 0)   # count: side strides and closes
 					_begin_step(stride[0], stride[1], stride[2], stride[3], velocity)
 			_side_drag(base, velocity, dt)
 		elif _active_side < 0 and _stroke_def != null:
