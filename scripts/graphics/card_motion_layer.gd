@@ -815,7 +815,11 @@ func _footwork_flow(delta: float, swinging: bool, paddle_arm) -> void:
 		_flow_dir = _dir.normalized()
 	_flow_was_push = push
 	if _speed < 0.15: _flow_was_still = true
-	elif _speed > 0.5: _flow_was_still = false
+	# The start is used up only once it could have fired. The travel direction is eased in, and
+	# on many starts it was not yet set on the frame the speed passed 0.5: the start was thrown
+	# away and no gravity step played (footwork course: it showed on a flick right but not left,
+	# on a slow side step but not a walk forward). Now the start waits for the direction.
+	elif _speed > 0.5 and (_dir.length_squared() > 0.5 or not PerfToggles.split_real): _flow_was_still = false
 	if delta > 0.0: _flow_t += delta
 	var real: bool = PerfToggles.split_real
 	var wide_phases: Array = ["split_unweight", "split_land", "push_off"] if real else ["split_land", "push_off"]

@@ -6,13 +6,16 @@ Usage: python3 tools/footwork_course.py <name> [--only text] [--trace scenario t
 
 Every scenario is checked for the basics: planted feet do not slide (over 0.3 m/s on at most
 3% of planted ticks) or float (over 2 cm off the floor), no drawn leg stretched over 10% past
-its length, the drawn body no more than 25 cm below its standing height, at most 7.5 steps a
+its length, the drawn body no more than 30 cm below its standing height, at most 7.5 steps a
 second. Then its own checks (COURSE in tools/footwork_course.gd):
   still                    no steps taken
-  hop lo hi / dip lo hi    drawn split-step hop / moving dip, m
+  hop lo hi / dip lo hi    drawn split-step hop / moving dip, m; gravity lo hi: the body drop of the gravity step
+  flight pct               both feet in the air at least that share of the time (a running gait)
+  held s / no_held s       a held-shot footwork state shows / never (split, shuffle, crossover, adjust,
+                           plant, load, swing, recover); held_any [..]: one of them; hit: the ball was hit
   push n                   exactly n push-off strides (the long stride of a full flick)
   first_step lo hi         the first step taken, m (the push-off stride); step_max: the longest step
-  state s / no_state s     a footwork state shows / never shows
+  state s / no_state s     a footwork state shows / never shows; state_prefix p: one starting with p
   state_within s secs      ... within that many seconds
   state_after a b          state a shows after state b
   phase p                  a footwork phase shows ("adjust" = stutter steps)
@@ -40,7 +43,7 @@ BASES = ["Athletic Ready", "Split Step", "Recovery Ready", "Kitchen Neutral", "D
          "Forehand Lunge", "Backhand Lunge", "Low Scoop Lunge", "Overhead Prep", "Jump Takeoff", "Air Smash",
          "Landing Recovery", "Lateral Shuffle", "Crossover Run", "(Backpedal)", "Decel Plant"]
 SHOE = 0.13   # m: half a shoe
-SINK_MAX = 0.25   # m the drawn hips may sit below their standing height (wide feet sit the body up to 25 cm low by design)
+SINK_MAX = 0.30   # m the drawn hips may sit below their standing height (wide feet sit the body up to 25 cm low by design, the gravity step 4 cm more)
 
 
 def ticks(rows):
@@ -120,6 +123,10 @@ def measure(sc, kitchen, tail):
     m["end"] = rows[-1]["p"]
     m["jump"] = max(r["p"][2] for r in rows)
     m["end_down"] = rows[-1]["R"]["lk"] and rows[-1]["L"]["lk"]
+    m["flight"] = 100.0 * sum(1 for r in rows if not r["R"]["lk"] and not r["L"]["lk"]) / len(rows)   # both feet in the air
+    m["held"] = set(r.get("hs", "") for r in rows) - {""}
+    m["hit"] = sc.get("contact_t", -1.0) is not None and sc.get("contact_t", -1.0) >= 0.0
+    m["split_seen"] = bool(sc.get("split_seen", False))
     m["top_speed"] = max(math.hypot(r["v"][0], r["v"][1]) for r in rows)
     hips = [r["hip"] for r in rows if "hip" in r]
     m["sink"] = (hips[0][1] - min(h[1] for h in hips)) if hips else 0.0        # drawn hips below where they stood at the start, m
@@ -144,11 +151,21 @@ def check(c, m):
     k = c[0]
     if k == "still": return m["steps"] == 0, f"steps {m['steps']}"
     if k == "hop": return c[1] <= m["hop"] <= c[2], f"hop {100 * m['hop']:.1f} cm"
+    if k == "gravity": return c[1] <= m["dip"] <= c[2], f"gravity step, body drop {100 * m['dip']:.1f} cm"
+    if k == "flight": return m["flight"] >= c[1], f"both feet in the air {m['flight']:.0f}% of the time"
+    if k == "held": return c[1] in m["held"], f"held-shot {c[1]} {'shown' if c[1] in m['held'] else 'never'}"
+    if k == "held_any": return bool(m["held"] & set(c[1])), f"held-shot travel: {', '.join(sorted(m['held'] & set(c[1]))) or 'none'}"
+    if k == "no_held": return c[1] not in m["held"], f"held-shot {c[1]} {'shown' if c[1] in m['held'] else 'never'}"
+    if k == "split_seen": return m["split_seen"], f"split step at the feed: {'yes' if m['split_seen'] else 'no'}"
+    if k == "hit": return m["hit"], f"ball {'hit' if m['hit'] else 'not hit'}"
     if k == "dip": return c[1] <= m["dip"] <= c[2], f"dip {100 * m['dip']:.1f} cm"
     if k == "push": return m["push"] == c[1], f"push-off strides {m['push']}"
     if k == "first_step": return c[1] <= m["first_step"] <= c[2], f"first step {100 * m['first_step']:.0f} cm"
     if k == "step_max": return c[1] <= m["step_max"] <= c[2], f"longest step {100 * m['step_max']:.0f} cm"
     if k == "state": return c[1] in m["first"], f"{c[1]} {'at %.2f s' % m['first'][c[1]] if c[1] in m['first'] else 'never'}"
+    if k == "state_prefix":
+        found = sorted(s for s in m["first"] if s.startswith(c[1]))
+        return bool(found), f"{c[1]}*: {', '.join(found) or 'never'}"
     if k == "no_state": return c[1] not in m["first"], f"{c[1]} {'at %.2f s' % m['first'][c[1]] if c[1] in m['first'] else 'never'}"
     if k == "state_within": return m["first"].get(c[1], 99.0) <= c[2], f"{c[1]} {'at %.2f s' % m['first'][c[1]] if c[1] in m['first'] else 'never'}"
     if k == "state_after":
@@ -207,6 +224,9 @@ def main():
         print(__doc__); sys.exit(1)
     path = names[0] if names[0].endswith(".json") else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "logs", "footwork_course", names[0] + ".json")
     data = json.load(open(path))
+    held_path = path[:-5] + "_held.json"   # the second pass: your seat's held shots
+    if os.path.exists(held_path) and os.path.getmtime(held_path) >= os.path.getmtime(path) - 1.0:
+        data["scenarios"] += json.load(open(held_path))["scenarios"]
     passed = 0; total = 0; failed = []
     print(f"{'scenario':34s} {'drive':5s} {'result':6s} {'top m/s':>7s} {'steps':>5s} {'st/s':>5s} {'slide%':>6s} {'float%':>6s} {'stretch':>7s} {'sink cm':>7s}  what was measured")
     for sc in data["scenarios"]:
@@ -219,13 +239,16 @@ def main():
         if not exempt_slide: results.append((m["slide"] <= 3.0, f"planted feet sliding {m['slide']:.0f}%"))
         if not jumping: results.append((m["float"] <= 3.0, f"planted feet floating {m['float']:.0f}%"))
         results.append((m["stretch"] <= 1.10, f"drawn leg {m['stretch']:.2f} of its length"))
-        if not jumping: results.append((m["sink"] <= SINK_MAX, f"body sinks {100 * m['sink']:.0f} cm (gameplay body {100 * m['sink_game']:.0f} cm)"))
+        posed = sc["drive"] == "you"   # a real stroke: its pose crouches the body (a wide low reach sits 40 cm down)
+        if not jumping and not posed: results.append((m["sink"] <= SINK_MAX, f"body sinks {100 * m['sink']:.0f} cm (gameplay body {100 * m['sink_game']:.0f} cm)"))
         results.append((m["rate"] <= 7.5, f"{m['rate']:.1f} steps/s"))
         own = [check(c, m) for c in sc["checks"]]
         ok = all(r[0] for r in results + own)
         total += 1; passed += ok
         if not ok: failed.append(sc["name"])
         notes = "; ".join(("" if r[0] else "FAIL ") + r[1] for r in own)
+        if sc["drive"] == "you":
+            notes += f"; ball {'hit' if m['hit'] else 'NOT hit'}; held-shot footwork: {', '.join(sorted(m['held'])) or 'never started'}"
         basics = "; ".join("FAIL " + r[1] for r in results if not r[0])
         print(f"{sc['name']:34s} {sc['drive']:5s} {'PASS' if ok else 'FAIL':6s} {m['top_speed']:7.1f} {m['steps']:5d} {m['rate']:5.1f} {m['slide']:6.0f} {m['float']:6.0f} {m['stretch']:7.2f} {100 * m['sink']:7.0f}  {notes}{(' | ' + basics) if basics else ''}")
         if trace and trace in sc["name"]:

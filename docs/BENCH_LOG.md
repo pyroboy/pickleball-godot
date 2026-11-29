@@ -3808,3 +3808,11 @@ Fill in each Verdict after reading the result.
   - budget s2 (parallel seeds, timings inflated): Worst tick: mean 22.8 / p90 10.0 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.05 ms per tick (budget average 3 ms)  OVER
   - budget s3 (parallel seeds, timings inflated): Worst tick: mean 20.5 / p90 10.2 ms vs budget 6 ms  OVER | Scoped tick cost: avg 2.93 ms per tick (budget average 3 ms)  OK
 - Verdict: keep. Lunge step rework: rules as dropfix1 (late pose switch 1, the old level; paddle head over 15 cm 4.9% PASS, 11 of 223; stretched contacts 3.4%, snap-back 0.9%). Audit: lunge step before 93% of wide hits, both feet down at contact on 88% of them. Footwork course 38 of 38 (outside foot 70 cm out at contact, was 57).
+
+## 2026-11-29 23:41 · gravfix1 · bench
+- Objective: gravity-step trigger fix (drawn only): gameplay joints IDENTICAL to lunge1
+- Seeds: 1 × 60 s · wall 12 s
+- Base: lunge1_s1: IDENTICAL within 1.00 mm
+- Data:
+  - Points 2 (double_bounce 1, ball_in_net 1) | rally 8.9s, between 9.3s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: keep. Gravity-step trigger fix (the start waits for the eased travel direction): drawn only, gameplay joints IDENTICAL to lunge1. Footwork course: the gravity step now shows on every start (it was missing on 12 of 30 moving scenarios).

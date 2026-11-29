@@ -6,6 +6,7 @@
 #   only-text   run only the scenarios whose name has this text
 #   TOGGLES=a=0,b=0   PerfToggles switched for this run (scripts/debug/perf_toggles.gd)
 #   TRACE="text"      also print that scenario tick by tick
+#   HELD=0            skip the second pass (your seat's held shots with real balls, about 10 s)
 # -> logs/footwork_course/<name>.json (+ .perf.jsonl for the legs' cost); report: python3 tools/footwork_course.py <name>
 # Scenarios and what each must show: COURSE in tools/footwork_course.gd.
 set -uo pipefail
@@ -31,4 +32,15 @@ echo "[$NAME] script errors: $ERRS"
 grep -hE 'SCRIPT ERROR|Parse Error' -A2 "$LOG" | sort | uniq -c | sort -rn | head -6
 [ "$ERRS" = 0 ] && rm -f "$LOG"
 [ -f "$OUT" ] || { echo "no output (see $LOG)"; exit 1; }
+# Second pass: your own seat's held-shot footwork, with real balls from the practice drill.
+if [ -z "$ONLY" ] && [ "${HELD:-1}" = 1 ]; then
+  HOUT="$PWD/logs/footwork_course/${NAME}_held.json"; HLOG="logs/footwork_course/${NAME}_held.log"
+  rm -f "$HOUT"
+  "$GODOT" --headless --path . --fixed-fps 60 -s tools/footwork_held.gd -- --mobile-runtime \
+    --seed=1 --viewport=720x1280 --fc-out="$HOUT" ${PIN[@]+"${PIN[@]}"} > "$HLOG" 2>&1
+  HERRS=$(grep -cE 'SCRIPT ERROR|Parse Error' "$HLOG")
+  echo "[$NAME held shots] script errors: $HERRS"
+  grep -hE 'SCRIPT ERROR|Parse Error' -A2 "$HLOG" | sort | uniq -c | sort -rn | head -6
+  [ "$HERRS" = 0 ] && rm -f "$HLOG"
+fi
 python3 tools/footwork_course.py "$NAME" ${TRACE:+--trace "$TRACE"}

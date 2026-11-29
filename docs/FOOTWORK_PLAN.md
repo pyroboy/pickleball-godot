@@ -102,8 +102,8 @@ Rules PASS (stretched contacts 2.4%, snap-back 0.9%), except the late-pose-switc
 
 ## The footwork course (one bench for every motion)
 
-`tools/footwork_course.sh <name>` (about 10 s): one player runs 38 scenarios and each is checked,
-PASS / FAIL, exit code 1 on any fail. Scenarios and their checks: `COURSE` in
+`tools/footwork_course.sh <name>` (about 20 s): one player runs 47 scenarios in two passes and each
+is checked, PASS / FAIL, exit code 1 on any fail. Scenarios and their checks: `COURSE` in
 `tools/footwork_course.gd`; `TRACE="text"` prints one tick by tick.
 
 - **Your stick**: the stick's own speed-up, reverse and brake. Ready stance, full flicks,
@@ -118,12 +118,30 @@ PASS / FAIL, exit code 1 on any fail. Scenarios and their checks: `COURSE` in
 - **Always checked**: planted feet do not slide or float, no drawn leg over 10% past its
   length, at most 7.5 steps a second. It also prints the legs' cost per tick.
 
-38 of 38 PASS; with the footwork switches off, 10 of 38 (it catches the old behaviour). Legs'
+- **Old steps added (second round)**: a lob going over the head (the original lob drop step,
+  turn-and-run, replant and facing the net again), the gravity step on a start, the running
+  cycle's airborne phase, and the shuffle and run base poses.
+- **Second pass, your own seat with real balls** (`tools/footwork_held.gd`): the practice drive
+  drill feeds seven balls (at the body, 0.8 and 1.0 m aside on both sides, short, deep) while HIT
+  is held and released like a thumb. Checked: the split step at the feed, the ball hit, both feet
+  down at contact, the wide stance on a wide ball, the drive stance. `HELD=0` skips this pass.
+
+47 of 47 PASS; with the footwork switches off, 10 of the first 38 (it catches the old behaviour).
+
+Found by the old-step scenarios:
+- The gravity step fired on only some starts (flick right yes, left no; slow side step yes, walk
+  forward no): fixed, it now shows on every start.
+- **The held shot's own footwork never starts** (split, shuffle or crossover, stutter steps,
+  plant, load in `charged_footwork.gd`): not in any of the seven feeds, and not once in an 83 s
+  scripted match. At 0.8 m aside the ball is reached from the lunge pose; at 1.0 m aside one side
+  hits and the other misses, and the plan that would carry the player comes back as
+  "preparation only". Not changed: whether it should start is a design call. Legs'
 cost 0.14 ms a tick, the same with the new footwork on or off. Bugs it found and that were fixed:
 a full flick after an earlier side move got no push-off stride; the push-off stride was cut 20 cm
 short on the first tick of a flick from a dead stop; the split's wide landing and the gravity
 step slid the drawn foot back along the floor; the last-reach lunge never came out of a side run
-over 2.3 m/s. Not in the course: your held shots' own footwork, Erne, dive.
+over 2.3 m/s. Not in the course: Erne, dive, the serve stance, the jammed and emergency recoveries, and the
+walk between points (the motion bench has the standing stances).
 
 Drop step fix (after "the drop step looks bad"): on an AI retreat the hips sank from 108 to 54 cm
 (drawn: 32 cm). A paced step was timed and aimed for the slow start of the move, so while the body

@@ -9,7 +9,7 @@ extends SceneTree
 
 const Movement = preload("res://scripts/ai_match_movement.gd")
 const SETTLE_FRAMES := 90
-const PLACE_TIME := 0.5    # s standing at the start place before a scenario runs
+const PLACE_TIME := 0.9    # s standing at the start place before a scenario runs (the jump there reads as speed to the cards for about half a second: a shorter stand hid the gravity step of the next start)
 const TAIL_TIME := 1.0     # s after the last step (stick released / AI at its spot): stops and recoveries
 
 # drive   "stick": steps are [seconds, stick forehand -1..1, stick forward -1..1] (forward = to the net)
@@ -20,6 +20,7 @@ const TAIL_TIME := 1.0     # s after the last step (stick released / AI at its s
 #                                                    seconds later, met that far from the body / spot
 #         [at, "serve"]                              this player's serve was just hit
 #         [at, "jump", 0 | 1]                        a jump (0 two-foot leap, 1 scissor kick)
+#         [at, "ball", aside m, behind m, height m]  the ball is put there from the player (a lob going over)
 # checks  see tools/footwork_course.py
 const COURSE := [
 	{"name": "ready stance", "drive": "stick", "place": [0.0, 5.0], "steps": [[1.0, 0.0, 0.0]], "checks": [["still"]]},
@@ -28,11 +29,11 @@ const COURSE := [
 	{"name": "split while moving (dip)", "drive": "stick", "place": [-1.0, 5.0], "steps": [[1.0, 0.25, 0.0]], "events": [[0.5, "strike"]], "checks": [["dip", 0.04, 0.07], ["hop", -0.03, 0.012]]},
 	{"name": "full flick right", "drive": "stick", "place": [-2.0, 5.0], "steps": [[0.5, 1.0, 0.0]], "checks": [["push", 1], ["first_step", 0.65, 1.45], ["wide_min", 1.15]]},
 	{"name": "full flick left", "drive": "stick", "place": [2.0, 5.0], "steps": [[0.5, -1.0, 0.0]], "checks": [["push", 1], ["first_step", 0.65, 1.45], ["wide_min", 1.15]]},
-	{"name": "half stick side step", "drive": "stick", "place": [-2.0, 5.0], "steps": [[1.0, 0.35, 0.0]], "checks": [["push", 0], ["state", "lateral_shuffle"], ["rate", 3.0, 6.5], ["gap", 0.2, 1.15]]},
+	{"name": "half stick side step", "drive": "stick", "place": [-2.0, 5.0], "steps": [[1.0, 0.35, 0.0]], "checks": [["push", 0], ["state", "lateral_shuffle"], ["rate", 3.0, 6.5], ["gap", 0.2, 1.15], ["gravity", 0.03, 0.05], ["base", "Lateral Shuffle"]]},
 	{"name": "slow side step", "drive": "stick", "place": [-1.0, 5.0], "steps": [[1.4, 0.14, 0.0]], "checks": [["push", 0], ["rate", 2.2, 4.6], ["gap", 0.2, 1.0]]},
 	{"name": "quick side to side", "drive": "stick", "place": [0.0, 5.0], "steps": [[0.4, 0.45, 0.0], [0.4, -0.45, 0.0], [0.4, 0.45, 0.0], [0.4, -0.45, 0.0], [0.4, 0.45, 0.0]], "checks": [["push", 0], ["gap", 0.15, 1.2]]},
 	{"name": "full-speed side to side", "drive": "stick", "place": [0.0, 5.0], "steps": [[0.35, 1.0, 0.0], [0.35, -1.0, 0.0], [0.35, 1.0, 0.0], [0.35, -1.0, 0.0]], "checks": [["push", 1], ["gap", 0.1, 1.5]]},
-	{"name": "walk forward", "drive": "stick", "place": [0.0, 6.0], "steps": [[1.2, 0.0, 0.2]], "checks": [["state", "advance"], ["rate", 2.0, 4.2]]},
+	{"name": "walk forward", "drive": "stick", "place": [0.0, 6.0], "steps": [[1.2, 0.0, 0.2]], "checks": [["state", "advance"], ["rate", 2.0, 4.2], ["gravity", 0.03, 0.05]]},
 	{"name": "sprint and brake", "drive": "stick", "place": [0.0, 6.6], "steps": [[0.7, 0.0, 1.0]], "checks": [["flag", "b"], ["base", "Decel Plant"]]},
 	{"name": "run up to the kitchen line", "drive": "stick", "place": [0.0, 4.6], "steps": [[0.6, 0.0, 0.6]], "checks": [["kitchen_clear"], ["end_net", 2.2, 2.8]]},
 	{"name": "short backpedal", "drive": "stick", "place": [0.0, 4.0], "steps": [[0.22, 0.0, -0.4]], "checks": [["state", "backpedal"], ["no_state", "drop_step"]]},
@@ -40,14 +41,18 @@ const COURSE := [
 	{"name": "long diagonal retreat", "drive": "stick", "place": [1.0, 3.2], "steps": [[1.0, -0.4, -0.55]], "checks": [["state_within", "drop_step", 0.6], ["state", "retreat_shuffle"], ["turn_max", 45.0, 66.0], ["turn_end_max", 8.0]]},
 	{"name": "forward diagonal run", "drive": "stick", "place": [-1.5, 6.2], "steps": [[0.8, 0.5, 0.5]], "checks": [["chest_turn", 8.0, 35.0]]},
 	{"name": "long side run (crossover)", "drive": "stick", "place": [-2.8, 5.5], "steps": [[1.0, 1.0, 0.0]], "checks": [["push", 1], ["state", "lateral_crossover"]]},
-	{"name": "limit: right", "drive": "stick", "place": [-1.5, 4.5], "steps": [[0.45, 1.0, 0.0]], "checks": []},
+	{"name": "limit: right", "drive": "stick", "place": [-1.5, 4.5], "steps": [[0.45, 1.0, 0.0]], "checks": [["flight", 8.0]]},
 	{"name": "limit: forward right", "drive": "stick", "place": [-1.5, 5.5], "steps": [[0.45, 0.71, 0.71]], "checks": []},
-	{"name": "limit: forward", "drive": "stick", "place": [0.0, 5.8], "steps": [[0.45, 0.0, 1.0]], "checks": []},
+	{"name": "limit: forward", "drive": "stick", "place": [0.0, 5.8], "steps": [[0.45, 0.0, 1.0]], "checks": [["flight", 8.0], ["base", "Crossover Run"]]},
 	{"name": "limit: forward left", "drive": "stick", "place": [1.5, 5.5], "steps": [[0.45, -0.71, 0.71]], "checks": []},
 	{"name": "limit: left", "drive": "stick", "place": [1.5, 4.5], "steps": [[0.45, -1.0, 0.0]], "checks": []},
 	{"name": "limit: back left", "drive": "stick", "place": [1.5, 3.5], "steps": [[0.45, -0.71, -0.71]], "checks": []},
 	{"name": "limit: back", "drive": "stick", "place": [0.0, 3.5], "steps": [[0.45, 0.0, -1.0]], "checks": []},
 	{"name": "limit: back right", "drive": "stick", "place": [-1.5, 3.5], "steps": [[0.45, 0.71, -0.71]], "checks": []},
+	{"name": "lob over the head (turn and run)", "drive": "stick", "place": [0.0, 3.2], "steps": [[1.0, 0.0, -0.8]], "events": [[0.0, "ball", 0.3, 2.5, 3.0]], "tail": 1.8,
+		"checks": [["state_within", "lob_drop_step", 0.5], ["state", "lob_pivot_run"], ["state_after", "lob_replant", "lob_pivot_run"], ["turn_max", 90.0, 181.0], ["turn_end_max", 8.0]]},
+	{"name": "lob, back diagonal", "drive": "stick", "place": [1.0, 3.2], "steps": [[1.0, -0.5, -0.7]], "events": [[0.0, "ball", -1.0, 2.5, 3.0]], "tail": 1.8,
+		"checks": [["state_within", "lob_drop_step", 0.5], ["state", "lob_pivot_run"], ["turn_max", 70.0, 181.0], ["turn_end_max", 8.0]]},
 	{"name": "AI short side move + hit", "drive": "ai", "place": [0.0, 5.0], "steps": [[1.7, 0.8, 0.0]], "events": [[0.0, "contact", 1.2, 0.5, 0.3, "spot"]],
 		"checks": [["arrive", 0.15], ["state", "lateral_shuffle"], ["no_state", "lateral_crossover"], ["phase", "adjust"], ["both_down_at_contact"], ["no_flag", "l"]]},
 	{"name": "AI long side move + hit", "drive": "ai", "place": [-2.0, 5.0], "steps": [[2.3, 3.4, 0.0]], "events": [[0.0, "contact", 1.9, 0.5, 0.3, "spot"]],
@@ -176,6 +181,7 @@ func _begin(index: int) -> void:
 	_rows = []
 	_p.leg_ik.bench_contact_in = -1.0
 	_p.leg_ik.bench_contact_point = Vector3.INF
+	_game.ball.global_position = Vector3(0.0, 1.0, -40.0 if _p.global_position.z > 0.0 else 40.0)   # far away again (a staged lob moved it)
 
 func _physics(delta: float) -> void:
 	_frame += 1
@@ -207,6 +213,8 @@ func _physics(delta: float) -> void:
 					var from: Vector3 = _p.global_position
 					if str(ev[5]) == "spot" and steps.size() > 0: from = _place + _fh * float(steps[0][1]) + _fwd * float(steps[0][2])
 					_contact_point = from + _fh * float(ev[3]) + _fwd * float(ev[4]) + Vector3.UP * 0.8
+				"ball":
+					_game.ball.global_position = _p.global_position + _fh * float(ev[2]) - _fwd * float(ev[3]) + Vector3.UP * (float(ev[4]) - 1.0)
 				"serve":
 					_game.ball.last_hit_actor_id = int(_p.get_actor_id())
 					legs._serve_step_pending = 0.25
@@ -255,7 +263,7 @@ func _physics(delta: float) -> void:
 	_t += delta
 	if _step >= steps.size() and _step_t >= 0.0:
 		_step_t += delta
-		if _step_t >= TAIL_TIME:
+		if _step_t >= float(sc.get("tail", TAIL_TIME)):
 			_results.append({"name": sc.name, "drive": sc.drive, "checks": sc.checks, "contact_t": _contact_t, "spot": (_side(_spot) if _spot.is_finite() else null), "rows": _rows})
 			_begin(_index + 1)
 
