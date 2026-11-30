@@ -9,6 +9,8 @@ extends SceneTree
 ##                   (alternating left / right) the way a thumb aims (mobile_controls.gd), so the
 ##                   aim plants and the rally aim focus (solo_aim_focus.gd) can engage
 ##   --pin-settings --set=gameplay.k=v   settings from pins / defaults, never the saved file
+##   --hp-late-tap   the phone pattern (docs/FUN_PLAN.md B1a): a soft incoming ball is not held
+##                   early; HIT is tapped (0.1 s) at its first bounce on the human's side
 ## At the end: "PROBE outcome:" lines and a "probe_outcome" perf note (serves, hits, misses,
 ## faults, points, rally length, aim focus engagements and time in aim slow motion).
 var Path   # loaded at run time: the script needs the autoloads
@@ -26,6 +28,9 @@ var _presses := 0
 var _hits := 0
 var _flight := -1
 var _aim := false
+var _late_tap := false
+var _tap_shot := -1               # point_ending.shots of the soft ball already tapped
+var _tap_until := -1.0
 var _aim_side := 1.0             # +1 deep right, -1 deep left (flips every press)
 var _serves := 0
 var _human_hits := 0
@@ -58,6 +63,7 @@ func _initialize() -> void:
 		if a.begins_with("--hp-seconds="): _seconds = float(a.trim_prefix("--hp-seconds="))
 		if a == "--blend-probe": _blend = true
 		if a == "--hp-aim": _aim = true
+		if a == "--hp-late-tap": _late_tap = true
 		if a.begins_with("--perf-toggles="):
 			for kv in a.trim_prefix("--perf-toggles=").split(",", false):
 				var parts: PackedStringArray = kv.split("=")
@@ -99,6 +105,14 @@ func _tick(delta: float) -> void:
 		var to_player: Vector3 = player.global_position - ball.global_position
 		var incoming: bool = ball.linear_velocity.z > 0.5 and ball.last_hit_by != player.player_num
 		want = incoming and Vector2(to_player.x, to_player.z).length() >= 1.4
+		if _late_tap and ball.last_hit_by != player.player_num and Vector3(ball.linear_velocity).length() < 9.0:
+			# A soft ball: no early hold; one short tap at its first bounce on this side.
+			want = _t < _tap_until
+			var on_side: bool = ball.global_position.z * player.global_position.z > 0.0
+			if _tap_shot != shots and ball.bounces_since_last_hit == 1 and on_side:
+				_tap_shot = shots
+				_tap_until = _t + 0.1
+				want = true
 	else:
 		want = fmod(_t, 1.2) < 0.6
 	if want and not _held:

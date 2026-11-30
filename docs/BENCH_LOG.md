@@ -3841,3 +3841,38 @@ Fill in each Verdict after reading the result.
   - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 89 AI hits
   - budget s1 (serial): Worst tick: mean 20.1 / p90 19.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.22 ms per tick (budget average 3 ms)  OVER
 - Verdict: keep. Dropping the CPU-particle hit and bounce bursts (they drew from the global RNG the seeded AI uses) shifts the match once: poses diverge at tick 898, as expected for an RNG change. Every animation rule still PASSES (snap-back 2.2%, wobble 8%, stretched 4.5%), hits 89 vs 92, no errors. Scoped tick cost 3.22 vs 4.95 ms on single serial runs (noisy, not a claim). From here the bench no longer couples to particle counts.
+
+## 2026-11-30 12:24 · b1a_off · human_seat
+- Objective: B1a: does short-step footwork turn dead presses on short balls into swings without free gets? keep the switch on if dead presses drop and hits rise with no rise in stretched contacts
+- Seeds: 1 × 300 s · wall 68 s
+- Data:
+  - human seat: sets none, styles 0,1,0,2, difficulty 0, aim 0
+  - serves 1, hits 13, misses 1, errors 1, faults 0
+  - points won 0 lost 12, mean 8.33 shots per rally, endings {'FORCED_ERROR': 1, 'UNFORCED_ERROR': 3, 'UNCOVERED': 6, 'WINNER': 2}
+  - aim focus engaged 6, 20.03 s real time in aim slow motion
+- Verdict: base for b1a_on (switch off, LATE_TAP=1, Easy, 300 s): 52 presses, 13 hits, 26 dead (18 refused, 8 queued then lost), 6 UNCOVERED endings.
+
+## 2026-11-30 12:25 · b1a_on · human_seat
+- Objective: B1a: does short-step footwork turn dead presses on short balls into swings without free gets? keep the switch on if dead presses drop and hits rise with no rise in stretched contacts
+- Seeds: 1 × 300 s · wall 63 s
+- Data:
+  - human seat: sets none, styles 0,1,0,2, difficulty 0, aim 0
+  - serves 1, hits 21, misses 3, errors 1, faults 0
+  - points won 1 lost 12, mean 8.62 shots per rally, endings {'FORCED_ERROR': 2, 'UNFORCED_ERROR': 3, 'WINNER': 4, 'UNCOVERED': 4}
+  - aim focus engaged 15, 43.4 s real time in aim slow motion
+- Verdict: keep short_ball_footwork on. Against b1a_off: human hits 13 -> 21 (+62%), dead presses 26 -> 21, UNCOVERED 6 -> 4, winners 2 -> 4, stretched contacts 0 and 0, large misses 2/14 -> 3/22 hits (no free gets). Most remaining dead presses are late taps on balls 3-6 m away (truly out of reach): B1b names them, B1c gives them to the partner. Human-seat cost 41.6 -> 30.9 ms/s of rally (serial). Footwork course 47/47 PASS on and off.
+
+## 2026-11-30 12:26 · b1a_ai_off · bench
+- Objective: B1a human-only check: all-AI play must be IDENTICAL with short_ball_footwork on and off
+- Seeds: 1 × 60 s · wall 12 s
+- Data:
+  - Points 1 (double_bounce 1) | rally 7.2s, between 7.7s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: base for b1a_ai_on.
+
+## 2026-11-30 12:27 · b1a_ai_on · bench
+- Objective: B1a human-only check: all-AI play must be IDENTICAL with short_ball_footwork on and off
+- Seeds: 1 × 60 s · wall 13 s
+- Base: b1a_ai_off: IDENTICAL within 1.00 mm
+- Data:
+  - Points 1 (double_bounce 1) | rally 7.2s, between 7.7s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: IDENTICAL to b1a_ai_off: the change reaches the human seat only.

@@ -13,6 +13,7 @@
 #   STYLES=a,b,c,d   AI style per actor 0..3 (default 0,1,0,2, as tools/bench.sh)
 #   DIFF=n           AI difficulty 0 Easy / 1 Medium / 2 Hard (default 0)
 #   AIM=1            the probe aims every human contact and serve (--hp-aim)
+#   LATE_TAP=1       soft balls are tapped at their first bounce, not held (--hp-late-tap; phone pattern)
 #   OBJ="..."        log the run in docs/BENCH_LOG.md (WHY="..." required for more than one seed)
 #   -> logs/human_seat_<name>.perf.jsonl (.log kept only when it had script errors)
 # Before/after: run both back to back on the same tree, e.g.
@@ -34,6 +35,7 @@ PIN+=(--set=gameplay.ai_style_self=${ST0:-0} --set=gameplay.ai_style_opponent_on
 IFS=, read -ra SP <<< "${SETS:-}"
 for kv in ${SP[@]+"${SP[@]}"}; do PIN+=(--set=${kv%%=*}=${kv#*=}); done
 [ "${AIM:-0}" = 1 ] && PIN+=(--hp-aim)
+[ "${LATE_TAP:-0}" = 1 ] && PIN+=(--hp-late-tap)
 mkdir -p logs
 OUT="logs/human_seat_$NAME"
 "$GODOT" --headless --path . --fixed-fps 60 -s tools/_human_perf_probe.gd -- \

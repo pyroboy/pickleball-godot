@@ -773,7 +773,7 @@ func _press_facts(timed: Dictionary, ball) -> Dictionary:
 func _lost_reason(ball) -> String:
 	if ball == null or not ball.is_in_play: return "dead_ball"
 	if ball.bounces_since_last_hit >= 2: return "double_bounce"
-	if ball.last_hit_by == player.player_num: return "own_hit"
+	if ball.last_hit_by == player.player_num: return "team_hit"   # last_hit_by is the team: usually the partner took it
 	if ball.flight_id != swing_flight_id: return "new_flight"
 	return "lost"
 

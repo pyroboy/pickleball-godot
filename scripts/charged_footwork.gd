@@ -14,6 +14,13 @@ const SPLIT_TIME: = 0.1
 const PLANT_TIME: = 0.32
 const LOAD_TIME: = 0.08
 const ADJUST_DISTANCE: = 0.3
+## Short-ball footwork (docs/FUN_PLAN.md B1a, switch PerfToggles.short_ball_footwork): a step
+## this short is one quick lunge step, with no split hop, a short plant and load and no slow
+## adjust phase. A 0.35 m step at the kitchen line cost about 1.03 s before; a short dink gives
+## 0.3-0.7 s after its bounce, so the press found no plan and the ball died at the player's feet.
+const SHORT_STEP_M := 0.6
+const SHORT_PLANT := 0.12
+const SHORT_LOAD := 0.04
 # Standard ShotFootwork profile; stance deltas are measured from it.
 const STANCE_REF_WIDTH := 0.54
 const STANCE_REF_FRONT := 0.06
@@ -48,6 +55,7 @@ var load_side: = 0
 var velocity: = Vector3.ZERO
 var elapsed: = 0.0
 var load_elapsed: = 0.0
+var _plant_started: = 0.0
 var active: = false
 var suppressed: = false
 var _flight_id: = -1
@@ -62,6 +70,8 @@ var state_history: Array[String] = []
 var _travel_visual_weight := 0.0
 var _latched_support: Dictionary = {}
 var _nudge_origin := Vector3.INF
+var _press_pending := false   # a HIT press made while the stick moved (B1a)
+var _stick_rest := 0.0
 
 func _init(owner, controller) -> void :
 	player = owner
@@ -91,7 +101,21 @@ func wants_plant() -> bool:
 	return active and state in ["plant", "load", "swing"]
 
 func ready_to_strike() -> bool:
-	return not active or state in ["load", "swing"] and load_elapsed >= _support_profile().load_time
+	return not active or state in ["load", "swing"] and load_elapsed >= _load_time()
+
+func _short_step() -> bool:
+	return bool(plan.get("short_step", false))
+
+func _load_time() -> float:
+	var full: float = float(_support_profile().load_time)
+	return minf(full, SHORT_LOAD) if _short_step() else full
+
+static func is_short_step(distance: float) -> bool:
+	return PerfToggles.short_ball_footwork and is_finite(distance) and distance >= 0.0 and distance <= SHORT_STEP_M
+
+## A forward step toward the net for a ball that has bounced runs at full speed (B1a).
+static func fast_forward(forward_travel: float, bounces: int) -> bool:
+	return PerfToggles.short_ball_footwork and bounces >= 1 and forward_travel > 0.0
 
 func _support_profile() -> Dictionary:
 	if not _latched_support.is_empty(): return _latched_support
@@ -122,14 +146,22 @@ func movement(delta: float, manual: Vector3) -> Vector3:
 		_nudge_origin = Vector3.INF
 	var fresh: = held and not _held_last
 	_held_last = held
+	if not held: _press_pending = false
 	var ball = player._get_ball_ref()
 	if manual.length_squared() > 0.0001:
+		_stick_rest = 0.0
+		if fresh and PerfToggles.short_ball_footwork: _press_pending = true
 		if active:
 			cancel("manual movement")
 
 
 		elif held: suppressed = true
 		return manual * player.move_speed
+	_stick_rest += delta
+	# A press made while the stick still moved gets the footwork help once the stick rests.
+	if _press_pending and _stick_rest >= 0.1:
+		_press_pending = false
+		fresh = true
 	var game = player.get_parent()
 	if active and human.phase >= 2 and ball != null and ball.is_in_play and game.game_state == game.GameState.PLAYING and not game._tool_state_active():
 		_state("recover")
@@ -189,7 +221,7 @@ func movement(delta: float, manual: Vector3) -> Vector3:
 		if human.phase == 0: human.cancel()
 		cancel("interception expired")
 		return Vector3.ZERO
-	if elapsed < SPLIT_TIME:
+	if elapsed < SPLIT_TIME and not _short_step():
 		return Vector3.ZERO
 	var offset: Vector3 = plan.target_root - player.global_position
 	offset.y = 0.0
@@ -198,13 +230,16 @@ func movement(delta: float, manual: Vector3) -> Vector3:
 		# A late tactical refinement cannot retarget shoes underneath contact.
 		if _latched_support.is_empty(): _latched_support = _support_profile().duplicate(true)
 		velocity = Vector3.ZERO
+		if state not in ["plant", "load"]: _plant_started = elapsed
 		if state != "load": _state("plant")
 		var feet_ready: bool = player.leg_ik != null and player.leg_ik.right_foot_locked and player.leg_ik.left_foot_locked and not player.leg_ik._run_active and player.leg_ik._active_side < 0
 		if player.leg_ik != null and player.leg_ik.has_method("is_support_ready"):
 			feet_ready = player.leg_ik.is_support_ready(load_side)
+		# A short lunge step loads once the plant time is up, even while the feet settle.
+		if not feet_ready and _short_step() and elapsed >= _plant_started + SHORT_PLANT: feet_ready = true
 		if feet_ready:
 			load_elapsed += delta
-			if load_elapsed >= float(_support_profile().load_time): _state("load")
+			if load_elapsed >= _load_time(): _state("load")
 		else:
 			load_elapsed = 0.0
 			_state("plant")
@@ -218,10 +253,10 @@ func movement(delta: float, manual: Vector3) -> Vector3:
 		elif distance < LOB_REPLANT_DISTANCE or float(plan.time) <= 0.95: next_state = "lob_replant"
 		else: next_state = "lob_run"
 	_state(next_state)
-	var speed_cap: float = minf(player.move_speed, MAX_SPEED if crossing or lob else SHUFFLE_SPEED)
+	var speed_cap: float = minf(player.move_speed, MAX_SPEED if crossing or lob or bool(plan.get("fast_forward", false)) else SHUFFLE_SPEED)
 	if state == "lob_drop_step": speed_cap = minf(speed_cap, 1.45)
 	if state == "lob_replant": speed_cap = minf(speed_cap, 1.15)
-	if state == "adjust": speed_cap = minf(speed_cap, 0.85)
+	if state == "adjust" and not _short_step(): speed_cap = minf(speed_cap, 0.85)
 	var speed: float = minf(speed_cap, sqrt(2.0 * BRAKE * maxf(0.0, distance - ARRIVAL_DISTANCE * 0.5)))
 	velocity = velocity.move_toward(offset.normalized() * speed, ACCEL * delta)
 
@@ -239,6 +274,8 @@ func activate_plan(candidate: Dictionary, ball) -> bool:
 	var lob: bool = bool(candidate.get("lob_retrieval", false))
 	if lob and float(candidate.get("time", 0.0)) < travel_time(shift.length(), minf(player.move_speed, MAX_SPEED)) + LOB_TURN_ALLOWANCE + float(candidate.def.ft_duration_strike): return false
 	plan = candidate.duplicate()
+	plan["short_step"] = is_short_step(float(plan.get("distance", INF)))
+	plan["fast_forward"] = fast_forward(shift.dot(player._get_forward_axis()), int(plan.get("bounces", 0)) + ball.bounces_since_last_hit)
 	_latched_support.clear()
 	active = true
 	_flight_id = ball.flight_id
@@ -379,6 +416,16 @@ static func path_to(flight: Dictionary, candidate: Dictionary) -> PackedVector3A
 	return path
 
 static func travel_time(distance: float, speed: float) -> float:
+	if is_short_step(distance) and is_finite(speed) and speed > 0.0:
+		return _motion_time(distance, speed) + SHORT_PLANT + SHORT_LOAD
+	return _full_travel_time(distance, speed)
+
+static func _motion_time(distance: float, speed: float) -> float:
+	var ramp_distance: float = speed * speed * (0.5 / ACCEL + 0.5 / BRAKE)
+	if distance <= ramp_distance: return sqrt(2.0 * distance * (1.0 / ACCEL + 1.0 / BRAKE))
+	return speed / ACCEL + speed / BRAKE + (distance - ramp_distance) / speed
+
+static func _full_travel_time(distance: float, speed: float) -> float:
 	if not is_finite(distance) or not is_finite(speed) or distance < 0.0 or speed <= 0.0: return INF
 	var ramp_distance: float = speed * speed * (0.5 / ACCEL + 0.5 / BRAKE)
 	var motion: float
@@ -425,7 +472,7 @@ static func select_plan(owner, ball, flight: Dictionary, smash_only: bool = fals
 
 			var lob: bool = forward_travel < -0.45 and not Planner.wall_mode(ball)
 			if not route_is_safe(owner, shift, target, lob, bounces, Planner.wall_mode(ball)): continue
-			var speed: float = minf(owner.move_speed, MAX_SPEED if distance > 0.85 and not near else SHUFFLE_SPEED)
+			var speed: float = minf(owner.move_speed, MAX_SPEED if distance > 0.85 and not near or fast_forward(forward_travel, bounces) else SHUFFLE_SPEED)
 			if travel_time(distance, speed) + base.ft_duration_strike + (LOB_TURN_ALLOWANCE if lob else 0.0) > time: continue
 
 
