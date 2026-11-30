@@ -846,7 +846,7 @@ var _shot_fb_color := Color.WHITE
 func show_shot_feedback(shot_name: String, flick_dir: Vector2, touch: bool) -> void:
 	_shot_fb_name = shot_name.replace("_", " ")
 	_shot_fb_dir = flick_dir if flick_dir.length() >= 0.25 else Vector2.ZERO
-	_shot_fb_color = Color("7dff9a") if touch else Color("ff9a3c")
+	_shot_fb_color = Color("8fdcff") if touch else Color("ff9a3c")   # touch shots in light cyan, off the ball's lime (docs/FUN_PLAN.md B2)
 	_shot_fb_age = 0.0
 	_timing_word = ""
 	queue_redraw()

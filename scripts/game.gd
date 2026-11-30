@@ -1204,7 +1204,7 @@ func _perform_player_swing(charge_ratio: float) -> void :
 		# Your release against the ring cue, shown at once (the same read the mishit score uses).
 		# A pure read: computing it without the phone controls changes nothing.
 		var tune = preload("res://scripts/gameplay_tuning.gd")
-		var read: Dictionary = preload("res://scripts/shot_execution_error.gd").timing_read(human.release_error, 99.0 if rally_hold.touch else tune.TIMING_GOOD_EARLY,
+		var read: Dictionary = preload("res://scripts/shot_execution_error.gd").timing_read(human.release_error, (tune.TOUCH_EARLY if PerfToggles.human_dink_fit else 99.0) if rally_hold.touch else tune.TIMING_GOOD_EARLY,
 			float(tune.TIMING_GOOD_LATE[clampi(assist_level(), 0, 2)]), tune.TIMING_OPENING_SCALE if not ball.both_bounces_complete else 1.0)
 		if tune.MISHIT_ON:
 			if mobile_controls != null and mobile_controls.has_method("show_timing_word"): mobile_controls.show_timing_word(str(read.word))
@@ -1228,6 +1228,15 @@ func commit_execution_settings(actor) -> void:
 		"perfect": int(Settings.get_value("gameplay.execution_accuracy", 1)) == 0,
 		"skill_scale": [1.25, 1.0, 0.75][difficulty] if actor.is_ai else 1.0,
 		"miss_scale": float(preload("res://scripts/gameplay_tuning.gd").MISS_AI_SCALE[difficulty]) if actor.is_ai else 1.0}
+
+## docs/FUN_PLAN.md B5.1: the aimed solver returns no tactic, so your dinks never got the dink
+## fit (soft_fit was true on 0 of 153 human contacts on the phone; your soft shots peaked at
+## 0.81 m, the AI's at 0.49 m). Name the soft shot so the fit and its timing margins apply.
+func _tag_human_soft(launch: Dictionary) -> Dictionary:
+	if not PerfToggles.human_dink_fit or launch.has("tactic"): return launch
+	var kind: String = str(launch.get("profile", {}).get("shot_type", _pending_shot_type))
+	if kind in preload("res://scripts/gameplay_tuning.gd").DINK_TACTICS: launch["tactic"] = kind
+	return launch
 
 func apply_contact_execution(actor, launch: Dictionary, charge: float, timing_error_seconds: float = 0.0, serve: bool = false, certificate: Dictionary = {}) -> Dictionary:
 	if launch.is_empty(): return launch
@@ -1255,7 +1264,7 @@ func apply_contact_execution(actor, launch: Dictionary, charge: float, timing_er
 			# A touch shot (tap or flick) may be released as early as you like: the swing waits for
 			# the ball, so only a late tap is a mishit. Dinks must be easy to produce.
 			var soft_shot: bool = str(launch.get("tactic", launch.get("shot_type", ""))) in sq.DINK_TACTICS
-			read = model.timing_read(release, 99.0 if soft_shot else sq.TIMING_GOOD_EARLY, float(sq.TIMING_GOOD_LATE[clampi(assist_level(), 0, 2)]), widen)
+			read = model.timing_read(release, (sq.TOUCH_EARLY if PerfToggles.human_dink_fit else 99.0) if soft_shot else sq.TIMING_GOOD_EARLY, float(sq.TIMING_GOOD_LATE[clampi(assist_level(), 0, 2)]), widen)
 			context["timing_error_seconds"] = release if is_finite(release) else 0.0
 		context["timing"] = read.part
 		context["timing_dir"] = read.dir
@@ -1550,7 +1559,7 @@ func _apply_player_contact_hit(charge_ratio: float, _contact_posture: int, spin_
 		launch.profile["peripheral_contact"] = true
 		launch.profile["accuracy_region_reliable"] = false
 	if not (practice_launcher and (practice_launcher.is_wall() or practice_launcher.is_exchange() and (not practice_launcher.allow_attacks or practice_launcher.demo_enabled))):
-		launch = apply_contact_execution(player_left, launch, charge_ratio, human.elapsed - human.strike_time)
+		launch = apply_contact_execution(player_left, _tag_human_soft(launch), charge_ratio, human.elapsed - human.strike_time)
 	launch["profile"] = launch.profile.duplicate(true)
 	launch.profile["motion_profile"] = str(human.motion_context.get("profile", "LEGACY"))
 	launch.profile["style"] = str(human.motion_context.get("style", ""))
@@ -1629,7 +1638,7 @@ func settle_human_contact_intent(actor, intent: Dictionary, certificate: Diction
 		launch.profile["peripheral_contact"] = true
 		launch.profile["accuracy_region_reliable"] = false
 	if not mishit and not (practice_launcher and (practice_launcher.is_wall() or practice_launcher.is_exchange() and (not practice_launcher.allow_attacks or practice_launcher.demo_enabled))):
-		launch = apply_contact_execution(actor, launch, charge_ratio, float(intent.elapsed) - (1.0 - float(certificate.evidence.fraction)) * float(intent.control_seconds) - float(intent.strike_time), false, certificate)
+		launch = apply_contact_execution(actor, _tag_human_soft(launch) if not actor.is_ai else launch, charge_ratio, float(intent.elapsed) - (1.0 - float(certificate.evidence.fraction)) * float(intent.control_seconds) - float(intent.strike_time), false, certificate)
 	if not mishit:
 		launch = contact_authority.contact_launch(actor, certificate, launch, "executed")
 		if launch.is_empty(): return false

@@ -416,6 +416,9 @@ const DINK_MARGIN_PERFECT := 0.08
 const DINK_MARGIN_GOOD := 0.14
 const DINK_MARGIN_OFF := 0.20             # early or late: higher still, before the mishit float
 const DINK_TACTICS := ["DINK", "RESET", "DROP", "BLOCK"]
+## docs/FUN_PLAN.md B5.1 (switch human_dink_fit): a touch shot may be released this early and
+## still be well timed; earlier is EARLY (the float above). Before, any early tap was fine.
+const TOUCH_EARLY := 0.45
 ## With the dink fit on, the AI's random loose roll (AI_LOOSE_SPREAD) is off: its floats come
 ## from its timing and footing like yours. Ball facts (pace, rush) float a soft reply by this
 ## share of what they did before.
