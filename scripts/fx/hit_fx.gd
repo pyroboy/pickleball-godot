@@ -41,6 +41,7 @@ const SPARKS := {
 }
 # Overheads hit down into the court: a shockwave on the floor under the contact.
 const SHOCK_SHOTS := ["SMASH", "SLICE_OVERHEAD", "OVERHEAD_SMASH", "BACKHAND_OVERHEAD"]
+const TICK_TEXEL := 0.03        # m per texel for the bounce tick (16 texels: about 0.5 m)
 const SHOCK_TEXEL := 0.06       # m of court per sheet texel (32 texels: about 1.9 m across)
 const GUST_SECONDS := 5.0       # a dust gust is over (motes home) after this
 const STAGGER := 1.0 / 60.0     # s between the pieces of a Big hit: burst, then sparks, then shockwave
@@ -112,6 +113,8 @@ func setup(game, match_feel) -> void:
 	add_child(sprites)
 	decals = FxSprites.new(16, true)
 	add_child(decals)
+	if _game != null and _game.ball != null and _game.ball.has_signal("bounced"):
+		_game.ball.bounced.connect(_on_bounce)
 	_read_settings()
 
 func _exit_tree() -> void:
@@ -227,6 +230,17 @@ func _end_gust() -> void:
 	gust_power = 0.0
 	RenderingServer.global_shader_parameter_set("dust_gust", Vector4(0.0, 0.0, 0.0, -1.0))
 	RenderingServer.global_shader_parameter_set("dust_gust_power", 0.0)
+
+## A bounce on the court: a small pixel tick lying on the court in a muted zone colour (it took
+## over from the CPU-particle dust puff; the bounce ring is hit_feedback.gd's decal).
+func _on_bounce(at: Vector3) -> void:
+	if not ball_events_on or decals == null: return
+	decals.play("tick", Vector3(at.x, PickleballConstants.FLOOR_Y + 0.012, at.z), bounce_tint(at), 20.0, TICK_TEXEL)
+
+static func bounce_tint(at: Vector3) -> Color:
+	var z: float = absf(at.z)
+	var zone := Color(0.4, 0.9, 1.0) if z < 1.8 else (Color(1.0, 0.6, 0.2) if z > 5.2 else Color(1.0, 1.0, 1.0))
+	return zone.lerp(Color(0.62, 0.66, 0.72), 0.45)
 
 func _play_shock(at: Vector3) -> void:
 	stir_dust(Vector3(at.x, maxf(at.y * 0.6, 0.6), at.z), 1.0)

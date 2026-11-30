@@ -77,9 +77,9 @@ start one or two frames apart, not all at once.
 | 1d Smash floor shockwave (radial dashes in smash orange, not a ring) + Crisp sparks + Big stagger (done 2026-11-30) | smash, drive | opens and fades, paused holds |
 | 1e Smash stirs the sun-shaft dust: global uniforms `dust_gust` (place, age) and `dust_gust_power` in `club_dust.gdshader` push nearby motes out and up, they glint more and settle within 5 s. No new particles (done 2026-11-30) | smash near a shaft | gust decays to 0, paused holds |
 | 1f Effects preset (Full / Calm / Off) + one checkbox per effect + phone check (preset and switches done 2026-11-30; first-launch offer and phone check still open) | Settings > Video | 3-10 min phone match on the Club Court, `perf.jsonl` `fx_*` within budget; oldest iPhone at hand too |
-| 1g Swap the old CPU-particle hit and bounce burst (`impact_burst.gd` via `hit_feedback.gd`) for own-RNG sprites | every hit / bounce | one bench: AI rolls shift once (the visuals no longer draw from its RNG); report what moved. **Ask before starting** |
+| 1g Swap the old CPU-particle hit and bounce burst (`impact_burst.gd` via `hit_feedback.gd`) for own-RNG sprites (done 2026-11-30: bench fx1g, diverged once as expected, rules PASS) | every hit / bounce | one bench: AI rolls shift once (the visuals no longer draw from its RNG); report what moved. **Ask before starting** |
 
-Until 1g the old burst stays, so 1a-1f keep the bench `IDENTICAL`.
+Until 1g the old burst stayed, so 1a-1f kept the bench `IDENTICAL`. Since 1g no hit or bounce effect draws from the global RNG.
 
 ## Pack 2: footwork on the Club Court (next)
 

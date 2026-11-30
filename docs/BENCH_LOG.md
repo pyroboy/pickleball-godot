@@ -3816,3 +3816,28 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 2 (double_bounce 1, ball_in_net 1) | rally 8.9s, between 9.3s, serve wait 0.8s | serves 3, faulted at the hit 0
 - Verdict: keep. Gravity-step trigger fix (the start waits for the eased travel direction): drawn only, gameplay joints IDENTICAL to lunge1. Footwork course: the gravity step now shows on every start (it was missing on 12 of 30 moving scenarios).
+
+## 2026-11-30 12:18 · fx1g_base · bench_seeds
+- Objective: base for effects 1g: HEAD f9471a1 before the CPU-particle bursts are removed
+- Seeds: 1 × 120 s · wall 39 s
+- Data:
+  - == fx1g_base: 1 seeds
+  - points 2 (ball_in_net 1, double_bounce 1) | AI hits 92
+  - contact snap-back 0 of 95 hits (0%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 14 of 92 | paddle flutter episodes 80 | pose changed in last 0.3 s 0 of 95 (+11 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 3 of 92 AI hits
+  - budget s1 (serial): Worst tick: mean 20.9 / p90 16.5 ms vs budget 6 ms  OVER | Scoped tick cost: avg 4.95 ms per tick (budget average 3 ms)  OVER
+- Verdict: base only (clean copy of HEAD f9471a1 in the scratchpad: the working tree holds other sessions' uncommitted gameplay edits).
+
+## 2026-11-30 12:18 · fx1g · bench_seeds
+- Objective: effects 1g: hits and bounces no longer emit CPU particles (they drew from the AI's global RNG); expect rallies to shift once, rules still PASS, no errors; keep if so
+- Seeds: 1 × 120 s · wall 26 s
+- Base: fx1g_base: s1 DIVERGED
+- Data:
+  - == fx1g: 1 seeds
+  - points 2 (ball_in_net 2) | AI hits 89
+  - contact snap-back 2 of 92 hits (2%) | head-to-ball over 15 cm 2 | median gap per seed 4.6 cm
+  - wind-ups that wobble (reverse twice or more; one reversal is the backswing) 7 of 89 | paddle flutter episodes 66 | pose changed in last 0.3 s 0 of 92 (+8 reflex blocks on balls inside the reaction delay)
+  - serves 3, faulted at the hit 0 | stretched contacts (arm over 2 mm short, adds shot error) 4 of 89 AI hits
+  - budget s1 (serial): Worst tick: mean 20.1 / p90 19.9 ms vs budget 6 ms  OVER | Scoped tick cost: avg 3.22 ms per tick (budget average 3 ms)  OVER
+- Verdict: keep. Dropping the CPU-particle hit and bounce bursts (they drew from the global RNG the seeded AI uses) shifts the match once: poses diverge at tick 898, as expected for an RNG change. Every animation rule still PASSES (snap-back 2.2%, wobble 8%, stretched 4.5%), hits 89 vs 92, no errors. Scoped tick cost 3.22 vs 4.95 ms on single serial runs (noisy, not a claim). From here the bench no longer couples to particle counts.

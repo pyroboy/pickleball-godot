@@ -49,20 +49,16 @@ func _on_hit(player_num: int) -> void :
 			ts.call("request_hitstop", HITSTOP_DURATION)
 
 
-	var fx: Node = get_node_or_null("/root/FXPool")
-	if fx != null and fx.has_method("spawn_burst"):
-		var color: Color = _player_color(player_num)
-		fx.call("spawn_burst", pos, color, strength, false)
+	# The contact burst is HitFx's sprite, light and sparks by shot tier now (fx/hit_fx.gd). The
+	# CPU-particle burst it replaced drew from the global RNG the seeded AI uses.
 
 func _on_bounce(bounce_pos: Vector3) -> void :
 	var fx: Node = get_node_or_null("/root/FXPool")
 	if fx == null:
 		return
 	var tint: Color = _zone_tint(bounce_pos)
-	if fx.has_method("spawn_burst"):
-		# Low dust puff in a muted zone colour (impact_burst.gd "upward" mode). Count and
-		# strength stay the same: CPU particles draw from the global RNG the seeded AI uses.
-		fx.call("spawn_burst", Vector3(bounce_pos.x, bounce_pos.y + 0.02, bounce_pos.z), tint.lerp(Color(0.62, 0.66, 0.72), 0.55), 0.7, true)
+	# The dust puff is HitFx's bounce tick now (fx/hit_fx.gd): no CPU particles, whose draws from
+	# the global RNG moved the seeded AI.
 	if fx.has_method("spawn_decal"):
 		fx.call("spawn_decal", bounce_pos, tint)
 
