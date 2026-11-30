@@ -20,6 +20,12 @@ uniform vec2 render_px = vec2(640.0, 360.0);   // the 3D render's size in pixels
 uniform float bright = 0.6;
 uniform float near_ref = 7.0;       // m: closer than this a mote is at full strength
 uniform float drift = 0.35;         // m, how far a mote wanders from its home
+// A gust (scripts/fx/hit_fx.gd): a smash, or a hard slide, stirs the motes near it out and up,
+// then they settle back. xyz the place, w the seconds since (game time; < 0 = none).
+global uniform vec4 dust_gust;
+global uniform float dust_gust_power;   // 1 = a smash
+const float GUST_PUSH = 0.9;            // m at the centre, at the peak
+const float GUST_REACH = 1.6;           // m: the push falls by e over this
 
 varying float glow;
 
@@ -33,11 +39,21 @@ void vertex() {
 		0.6 * sin(t * 0.07 + ph.y) + 0.3 * sin(t * 0.19 + ph.z * 2.3),
 		sin(t * 0.09 + ph.z) + 0.5 * sin(t * 0.23 + ph.x * 1.3));
 	vec3 wp = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	float stir = 0.0;
+	if (dust_gust.w >= 0.0 && dust_gust_power > 0.0) {
+		vec3 off = wp - dust_gust.xyz;
+		float d = length(off);
+		float a = dust_gust.w;
+		float env = (1.0 - exp(-a * 9.0)) * exp(-a * 0.9);   // out fast, settling over a few seconds
+		stir = env * exp(-d / GUST_REACH) * dust_gust_power;
+		vec3 dir = d > 0.01 ? off / d : vec3(0.0, 1.0, 0.0);
+		wp += (dir * vec3(1.0, 0.6, 1.0) + vec3(0.0, 0.25, 0.0)) * (GUST_PUSH * stir);
+	}
 	float lit = club_sun_lit(wp, normalize(light_dir));
 	// glints: a mote turning a flat face to the sun flashes now and then
 	float spin = 0.5 + 0.5 * sin(t * (0.8 + 1.6 * fract(ph.x * 3.1)) + ph.z * 5.0);
 	float glint = pow(spin, 7.0);
-	float g = lit * (0.15 + 0.85 * glint) * COLOR.a;
+	float g = lit * (0.15 + 0.85 * glint) * COLOR.a * (1.0 + 1.5 * stir);   // stirred dust tumbles and glints
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
 	float dist = clip.w;
 	float fall = clamp(near_ref / max(dist, 0.01), 0.0, 1.0);

@@ -182,4 +182,17 @@ func _test_hits() -> void:
 	var shock_age: float = fx.decals._age[0]
 	fx._process(0.0)
 	_check(fx.decals._age[0] == shock_age, "paused holds the shockwave")
+	# A smash stirs the sun-shaft dust; the gust holds while paused and ends by itself.
+	_check(fx.gust_age >= 0.0 and fx.gust_power == 1.0, "the smash stirred the dust (age %.2f)" % fx.gust_age)
+	var age: float = fx.gust_age
+	fx._process(0.0)
+	_check(fx.gust_age == age, "paused holds the gust")
+	fx.stir_dust(Vector3.ZERO, 0.3)
+	_check(fx.gust_power == 1.0, "a weak gust does not cut a young strong one")
+	for i in 400: fx._process(1.0 / 60.0)
+	_check(fx.gust_age < 0.0 and fx.gust_power == 0.0, "the gust is over after %.0f s" % Fx.GUST_SECONDS)
+	fx.stir_dust(Vector3.ZERO, 0.3)
+	_check(fx.gust_power == 0.3, "a slide can stir the dust once the air is still")
+	_check(ProjectSettings.has_setting("shader_globals/dust_gust") and ProjectSettings.has_setting("shader_globals/dust_gust_power"), "dust gust globals declared")
+	_check(FileAccess.get_file_as_string("res://shaders/club_dust.gdshader").contains("dust_gust"), "the Club Court dust reads the gust")
 	fx.queue_free()

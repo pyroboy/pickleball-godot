@@ -42,6 +42,7 @@ const SPARKS := {
 # Overheads hit down into the court: a shockwave on the floor under the contact.
 const SHOCK_SHOTS := ["SMASH", "SLICE_OVERHEAD", "OVERHEAD_SMASH", "BACKHAND_OVERHEAD"]
 const SHOCK_TEXEL := 0.06       # m of court per sheet texel (32 texels: about 1.9 m across)
+const GUST_SECONDS := 5.0       # a dust gust is over (motes home) after this
 const STAGGER := 1.0 / 60.0     # s between the pieces of a Big hit: burst, then sparks, then shockwave
 
 # Contact sprite per tier: sheet sprite, frames a second.
@@ -68,6 +69,10 @@ var _light_on := true
 var _sparks_on := true
 var _sprites_on := true
 var _shock_on := true
+var _gust_on := true
+var gust_age := -1.0            # s since the last dust gust (game time); < 0 = none
+var gust_power := 0.0
+var _gust_at := Vector3.ZERO
 var _pending: Array = []        # [due (game clock), callable]: the staggered pieces of a Big hit
 var _was_lit := false
 
@@ -108,6 +113,7 @@ func setup(game, match_feel) -> void:
 func _exit_tree() -> void:
 	# The uniforms are global: leave the title, studio and menu cards unlit.
 	HitLight.publish_off()
+	_end_gust()
 
 static func _settings() -> Node:
 	var tree := Engine.get_main_loop() as SceneTree
@@ -130,6 +136,8 @@ func _read_settings() -> void:
 	_sprites_on = bool(get_value.call("video.fx_sprites", true))
 	if not _sprites_on and sprites != null: sprites.clear()
 	_shock_on = bool(get_value.call("video.fx_shockwave", true))
+	_gust_on = bool(get_value.call("video.fx_dust_gust", true))
+	if not _gust_on: _end_gust()
 
 func _on_grade(grade: String) -> void:
 	if grade != "PERFECT": return
@@ -167,7 +175,25 @@ func _ball_velocity() -> Vector3:
 	var ball = _game.ball if _game != null else null
 	return ball.linear_velocity if ball != null else Vector3.UP
 
+## Stirs the Club Court's sun-shaft dust (shaders/club_dust.gdshader) at `at`. A weaker gust
+## never cuts off a stronger one that is still young.
+func stir_dust(at: Vector3, power: float) -> void:
+	if not _gust_on: return
+	if gust_age >= 0.0 and gust_age < 1.5 and gust_power * (1.0 - gust_age / 1.5) > power: return
+	gust_age = 0.0
+	gust_power = power
+	_gust_at = at
+	RenderingServer.global_shader_parameter_set("dust_gust", Vector4(at.x, at.y, at.z, 0.0))
+	RenderingServer.global_shader_parameter_set("dust_gust_power", power)
+
+func _end_gust() -> void:
+	gust_age = -1.0
+	gust_power = 0.0
+	RenderingServer.global_shader_parameter_set("dust_gust", Vector4(0.0, 0.0, 0.0, -1.0))
+	RenderingServer.global_shader_parameter_set("dust_gust_power", 0.0)
+
 func _play_shock(at: Vector3) -> void:
+	stir_dust(Vector3(at.x, maxf(at.y * 0.6, 0.6), at.z), 1.0)
 	if not _shock_on or decals == null: return
 	decals.play("shock", Vector3(at.x, PickleballConstants.FLOOR_Y + 0.012, at.z), LIGHT_POWER, 20.0, SHOCK_TEXEL, 0.0, 0.08)
 
@@ -216,6 +242,11 @@ func _process(delta: float) -> void:
 	clock += delta
 	while not _pending.is_empty() and float(_pending[0][0]) <= clock:
 		(_pending.pop_front()[1] as Callable).call()
+	if gust_age >= 0.0 and delta > 0.0:
+		gust_age += delta
+		if gust_age >= GUST_SECONDS: _end_gust()
+		else:
+			RenderingServer.global_shader_parameter_set("dust_gust", Vector4(_gust_at.x, _gust_at.y, _gust_at.z, gust_age))
 	light.step(delta)
 	var lit: bool = light.strength > 0.0
 	if lit or _was_lit:
