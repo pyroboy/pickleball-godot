@@ -3,8 +3,9 @@ shader_type spatial;
 // floor plane and by CourtSurface so the two meet without a seam: a fresh acrylic pickleball
 // court (deep steel blue, the kitchen a lighter blue) on a green acrylic run-off with a thin
 // white border, laid on polished maple boards (staggered planks, fine grain, a few darker
-// boards) out to the walls. Ceiling lights show as soft glossy streaks in the varnish. Fine
-// sand grit in the acrylic keeps it from reading as flat colour. The bright pickleball lines
+// boards, eased edges, a slight crown) out to the walls. The varnish mirrors the LED panels
+// and the window band (view dependent, Fresnel); the acrylic is matte, with sand grit and
+// faint roller marks so it does not read as flat colour. The bright pickleball lines
 // are their own mesh (court.gd CourtLines). Worked out on a 5 cm world grid like the barangay
 // floor so the pattern matches the pixel look. Static: no TIME, nothing per frame.
 // Colours are tonemap-compensated (scripts/environment/env_palette.gd).
@@ -21,7 +22,6 @@ uniform vec3 wood : source_color;
 uniform vec3 wood_lt : source_color;
 uniform vec3 wood_dk : source_color;
 uniform vec3 seam : source_color;
-uniform vec3 gloss : source_color;
 uniform float gain = 2.2;
 uniform float grid = 20.0;
 uniform vec2 court_half = vec2(3.05, 6.705);
@@ -30,7 +30,15 @@ uniform vec2 runoff_half = vec2(5.2, 9.75);
 uniform float border_w = 0.05;
 uniform float plank_w = 0.15;      // m, boards run along z
 uniform float plank_len = 2.4;
-uniform vec3 light_rows = vec3(-5.0, 0.0, 5.0);   // x of the ceiling light rows (gloss streaks)
+uniform vec3 light_rows = vec3(-5.0, 0.0, 5.0);   // x of the ceiling light rows (reflections)
+// Varnish reflections (view dependent, Fresnel): the LED panels (face at led_y, 0.6 x 2.5 m,
+// centred between the 6 m bays) and the clerestory glass band on each side, blurred more the
+// further the reflected ray travels. The maple is glossy, the acrylic matte.
+uniform float led_y = 10.395;
+uniform vec3 led_col : source_color = vec3(1.0, 0.97, 0.9);
+uniform vec3 sky_col : source_color = vec3(0.78, 0.86, 0.95);   // the shaded side's glass
+uniform vec3 sun_glass : source_color = vec3(1.0, 0.9, 0.72);   // the sun side's glass
+uniform vec2 gloss_amount = vec2(0.55, 0.18);                   // wood, acrylic
 uniform vec2 pattern_offset = vec2(0.0);
 // Afternoon sun through the clerestory windows (club_sun_window.gdshaderinc): warm patches
 // striped by the mullions, broken by the columns, softer the further the light has come.
@@ -75,6 +83,10 @@ void fragment() {
 		if (a.x < kitchen_half.x && a.y < kitchen_half.y) c = n > 0.93 ? kitchen_lt : kitchen;
 		else if (a.x < court_half.x && a.y < court_half.y) c = n > 0.93 ? court_lt : court;
 		else c = n > 0.93 ? runoff_lt : runoff;
+		// roller marks in the coat: broad faint bands along the court, a little mottling
+		float roll = vnoise(vec2(p.x * 1.6, p.y * 0.18)) * 0.6 + vnoise(p * 0.9) * 0.4;
+		c *= 0.965 + 0.07 * roll;
+		if (n < 0.05) c *= 0.93;   // grit pits: the odd texel a shade darker
 		// thin white border where the run-off meets the boards
 		if (runoff_half.x - a.x < border_w || runoff_half.y - a.y < border_w) c = border;
 	} else {
@@ -87,15 +99,47 @@ void fragment() {
 		// fine grain along the board
 		float g = vnoise(vec2(p.x * 40.0, p.y * 2.5) + board * 13.0);
 		if (g > 0.78) c = mix(c, wood_dk, 0.5);
-		// seams: the side seam on the column's first texel row, the end joint a texel wide
+		// seams: the side seam on the column's first texel row, the end joint a texel wide.
+		// The board edges are eased: the texel beside a seam catches light on one side and
+		// falls into shade on the other, and each board has a slight crown.
 		float along = fract((p.y + off) / plank_len) * plank_len;
-		if (fract(p.x / plank_w) * plank_w < 1.0 / grid || along < 1.0 / grid) c = seam;
+		float across = fract(p.x / plank_w) * plank_w;
+		float texel = 1.0 / grid;
+		if (across < texel || along < texel) c = seam;
+		else if (across < 2.0 * texel) c *= 1.07;
+		else if (across > plank_w - texel) c *= 0.9;
+		else c *= 0.97 + 0.06 * (1.0 - abs(across / plank_w * 2.0 - 1.0));
+		c *= 0.97 + 0.06 * hash(vec2(row, col * 1.7));   // boards at very slightly different heights
 	}
-	// varnish gloss: the ceiling light rows reflect as soft streaks along z (stepped, two tones)
-	float best = min(min(abs(p.x - light_rows.x), abs(p.x - light_rows.y)), abs(p.x - light_rows.z));
-	float streak = (1.0 - smoothstep(0.15, 0.6, best)) * (0.55 + 0.45 * vnoise(vec2(p.x * 0.5, p.y * 0.35)));
-	if (streak > 0.55) c = mix(c, gloss, 0.16);
-	else if (streak > 0.3) c = mix(c, gloss, 0.08);
+	// varnish reflections (view dependent): what the floor mirrors, faded by Fresnel
+	vec3 wp = vec3(p.x + pattern_offset.x, world_pos.y, p.y + pattern_offset.y);
+	vec3 v = normalize(CAMERA_POSITION_WORLD - wp);
+	vec3 r = vec3(-v.x, v.y, -v.z);
+	float fres = mix(0.06, 1.0, pow(1.0 - clamp(v.y, 0.0, 1.0), 4.0));
+	float glossy = (a.x < runoff_half.x && a.y < runoff_half.y) ? gloss_amount.y : gloss_amount.x;
+	vec3 refl = vec3(0.0);
+	if (r.y > 0.02) {
+		// LED panels
+		float tl = (led_y - wp.y) / r.y;
+		vec3 hl = wp + r * tl;
+		float blur = 0.08 + 0.025 * tl;
+		float rx = min(min(abs(hl.x - light_rows.x), abs(hl.x - light_rows.y)), abs(hl.x - light_rows.z));
+		float rz = abs(fract(hl.z / 6.0 + 0.5) - 0.5) * 6.0;
+		refl += led_col * (1.0 - smoothstep(0.3 - blur, 0.3 + blur, rx)) * (1.0 - smoothstep(1.25 - blur, 1.25 + blur, rz))
+			* (1.0 - smoothstep(15.0 - blur, 15.0 + blur, abs(hl.z)));
+		// the glass band on the side the ray heads to: the sun side warm and bright, the other sky
+		if (abs(r.x) > 0.02) {
+			float side = sign(r.x);
+			float tw = (side * abs(win_band.x) - wp.x) / r.x;
+			vec3 hw = wp + r * tw;
+			float bw = 0.06 + 0.03 * tw;
+			float glass = smoothstep(win_band.y - bw, win_band.y + bw, hw.y) * (1.0 - smoothstep(win_band.z - bw, win_band.z + bw, hw.y))
+				* club_sun_frames(hw.z, bw * 0.5);
+			bool sunny = win_band.w > 0.5 && side * win_band.x > 0.0;
+			refl += (sunny ? sun_glass : sky_col) * glass;
+		}
+	}
+	c = mix(c, c + refl * 0.5, glossy * fres);
 	// sun patches, then the varnish catching them a little brighter on the boards
 	float sun = club_sun_lit(vec3(p.x + pattern_offset.x, world_pos.y, p.y + pattern_offset.y), normalize(light_dir));
 	c *= mix(vec3(1.0), sun_patch, sun);

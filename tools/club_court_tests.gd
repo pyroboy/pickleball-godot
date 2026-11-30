@@ -54,7 +54,8 @@ func _initialize() -> void:
 		if n is MeshInstance3D: meshes += 1
 		if n is Label3D: labels += 1
 		if n is CollisionObject3D: bodies += 1
-	_ok(meshes == 7, "seven meshes: floor, hall, lights, two shaft sets, dust, shadow layer (got %d)" % meshes)
+	_ok(meshes == 9, "nine meshes: floor, hall, lights, glass, two shaft sets, dust, sky, shadow layer (got %d)" % meshes)
+	_ok(world.SKY_RADIUS > Vector2(world.HALF.x, world.HALF.y).length() + world.HEIGHT, "the sky dome is outside the whole hall")
 	_ok(labels == 8, "eight labels: title, two scores and the banner at each end (got %d)" % labels)
 	_ok(bodies == 0, "nothing has collision")
 	_ok(surface.material_override == world._floor, "the court surface wears the hall floor (one seamless floor)")

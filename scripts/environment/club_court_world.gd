@@ -37,6 +37,9 @@ const PixelFont := preload("res://assets/fonts/arjo_pixel.fnt")
 const ShaftShader := preload("res://shaders/club_light_shafts.gdshader")
 const DustShader := preload("res://shaders/club_dust.gdshader")
 const PixelPost := preload("res://scripts/graphics/pixel_post.gd")
+const SkyShader := preload("res://shaders/club_sky.gdshader")
+const GlassShader := preload("res://shaders/club_glass.gdshader")
+const SKY_RADIUS := 70.0
 
 const HALF := Vector2(11.0, 18.0)       # inside of the walls (x, z), m
 const HEIGHT := 12.0                    # ceiling; the match camera tops out near 10.2 m
@@ -70,6 +73,9 @@ var _score_labels: Array = []     # per end: [left, right]
 var _shaft_mat: ShaderMaterial
 var _dust_mat: ShaderMaterial
 var _shafts: Array = []           # [-x side, +x side] MeshInstance3D
+var _glass: SurfaceTool           # the clerestory panes (see-through, their own material)
+var _glass_mat: ShaderMaterial
+var _sky_mat: ShaderMaterial
 var _clock := 0.0
 var _render_px := Vector2.ZERO
 
@@ -96,6 +102,7 @@ func setup(game: Node, parent: Node3D) -> void:
 	_build_floor(game)
 	var hall := Kit.begin()
 	var glow := Kit.begin()
+	_glass = Kit.begin()
 	_build_shell(hall, glow)
 	_build_roof(hall, glow)
 	for end: float in [-1.0, 1.0]: _build_end(hall, glow, end)
@@ -105,6 +112,7 @@ func setup(game: Node, parent: Node3D) -> void:
 	_add_mesh("ClubLights", glow, _glow)
 	_build_shafts()
 	_build_dust()
+	_build_sky()
 	_apply_sun()
 	_build_mask()
 	_bake_mask()
@@ -161,7 +169,7 @@ func _build_floor(game: Node) -> void:
 	# Court blue: darker than the blue team's kit, away from the ball's yellow-green.
 	var cols := {"court": "#2c5878", "court_lt": "#34627f", "kitchen": "#3d7595", "kitchen_lt": "#467d9b",
 		"runoff": "#3a6b57", "runoff_lt": "#42735f", "border": "#e9ebe6",
-		"wood": "#c49b6a", "wood_lt": "#cfa776", "wood_dk": "#ad8559", "seam": "#94704a", "gloss": "#fff6e4"}
+		"wood": "#c49b6a", "wood_lt": "#cfa776", "wood_dk": "#ad8559", "seam": "#94704a"}
 	for k in cols: _floor.set_shader_parameter(k, _c(cols[k]))
 	_floor.set_shader_parameter("gain", Pal.GAIN)
 	_floor.set_shader_parameter("court_half", COURT_HALF)
@@ -203,8 +211,12 @@ func _wall(st: SurfaceTool, glow: SurfaceTool, axis: int, sign: float, u0: float
 	var length := u1 - u0
 	var paint := _c("#dcd9d1")
 	var course := _c("#cfccc4")
-	# the wall itself, full height, then everything in front of it
-	Kit.box(st, at.call(mid, HEIGHT * 0.5, -0.1), size.call(length, HEIGHT, 0.2), paint, Basis.IDENTITY, false)
+	# the wall itself (open at the window band, where the sky shows), then everything in front of it
+	if windows:
+		Kit.box(st, at.call(mid, GLASS_Y.x * 0.5, -0.1), size.call(length, GLASS_Y.x, 0.2), paint, Basis.IDENTITY, false)
+		Kit.box(st, at.call(mid, (GLASS_Y.y + HEIGHT) * 0.5, -0.1), size.call(length, HEIGHT - GLASS_Y.y, 0.2), paint, Basis.IDENTITY, false)
+	else:
+		Kit.box(st, at.call(mid, HEIGHT * 0.5, -0.1), size.call(length, HEIGHT, 0.2), paint, Basis.IDENTITY, false)
 	# skirting, pads with a backing (the seams), teal stripe
 	Kit.box(st, at.call(mid, GROUND_Y + 0.06, 0.03), size.call(length, 0.12, 0.06), _c("#2a2f38"))
 	Kit.box(st, at.call(mid, 1.13, 0.02), size.call(length, 1.98, 0.04), _c("#1c2533"))
@@ -223,7 +235,7 @@ func _wall(st: SurfaceTool, glow: SurfaceTool, axis: int, sign: float, u0: float
 	if windows:
 		# sill, glass band, mullions, head
 		Kit.box(st, at.call(mid, 8.0, 0.08), size.call(length, 0.12, 0.16), _c("#a3a8ad"))
-		Kit.box(glow, at.call(mid, 9.3, 0.01), size.call(length, 2.5, 0.02), _c("#c9e2ef"))
+		Kit.box(_glass, at.call(mid, 9.3, 0.01), size.call(length, 2.5, 0.02), Color.WHITE)
 		var n := maxi(1, int(round(length / 1.5)))
 		for k in n + 1:
 			var u := u0 + length * float(k) / n
@@ -425,6 +437,8 @@ func _apply_sun() -> void:
 		m.set_shader_parameter("light_dir", to_sun)
 		m.set_shader_parameter("win_band", band)
 	for i in _shafts.size(): _shafts[i].visible = (i == 0) == (side < 0.0)
+	_sky_mat.set_shader_parameter("light_dir", to_sun)
+	_glass_mat.set_shader_parameter("win_band", band)
 
 
 func _build_air() -> void:
@@ -440,6 +454,29 @@ func _build_air() -> void:
 	_dust_mat = ShaderMaterial.new()
 	_dust_mat.shader = DustShader
 	_dust_mat.set_shader_parameter("sun_col", sun)
+
+
+## The sky around the hall (seen through the windows) and the see-through glass.
+func _build_sky() -> void:
+	_glass_mat = ShaderMaterial.new()
+	_glass_mat.shader = GlassShader
+	_glass_mat.set_shader_parameter("sun_col", Sun.SUN_COLOR)
+	_add_mesh("ClubGlass", _glass, _glass_mat)
+	_glass = null
+	_sky_mat = ShaderMaterial.new()
+	_sky_mat.shader = SkyShader
+	_sky_mat.set_shader_parameter("sun_col", Sun.SUN_COLOR)
+	var dome := MeshInstance3D.new()
+	dome.name = "ClubSky"
+	var sphere := SphereMesh.new()
+	sphere.radius = SKY_RADIUS
+	sphere.height = SKY_RADIUS * 2.0
+	sphere.radial_segments = 32
+	sphere.rings = 16
+	dome.mesh = sphere
+	dome.material_override = _sky_mat
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(dome)
 
 
 ## One soft prism per window pane on each side, from the glass along the sunlight to the
@@ -612,6 +649,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_shaft_mat.set_shader_parameter("haze_time", _clock)
 	_dust_mat.set_shader_parameter("dust_time", _clock)
+	_sky_mat.set_shader_parameter("sky_time", _clock)
 	var px := get_viewport().get_visible_rect().size * PixelPost.scale_in_use
 	if px != _render_px:
 		_render_px = px
