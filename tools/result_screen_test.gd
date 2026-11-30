@@ -580,7 +580,7 @@ func _rewards_checks() -> void:
 	_check(seen == ["roll_dink"] and _popups(s).is_empty(), "See shot emits see_shot(id) and closes (%s)" % [seen])
 	_drop(s)
 	# No steps and no rewards: nothing shows.
-	s = _add(ResultScreen.new(), {"won": true, "score": [7, 2], "partner": "", "opponents": [], "outcome": {}, "rewards": []})
+	s = _add(ResultScreen.new(), {"won": true, "score": [7, 5], "partner": "", "opponents": [], "outcome": {}, "rewards": []})
 	await _frames(3)
 	_check(s.rewards_shown() and _toast(s) == null and _popups(s).is_empty(), "no rewards: no toast, no pop-up")
 	_drop(s)

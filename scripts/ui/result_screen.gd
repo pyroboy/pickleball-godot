@@ -64,6 +64,10 @@ const WORDS := {
 	"rally": "Longest rally: %d shots",
 	"rally_one": "Longest rally: 1 shot",
 	"one_more": "ONE MORE",
+	"level_try": "That was a big win. Try %s next?",
+	"level_back": "Tough one. Back to %s next?",
+	"level_go": "Play %s next",
+	"level_set": "Next match: %s",
 	"board": "Court board",
 	"card": "Result card",
 	"tap_hint": "Tap to see it all",
@@ -133,6 +137,18 @@ var _save: Button
 
 ## The info the screen shows, from MatchStats' summary and ProgressService's outcome ({} when
 ## the match recorded none: no rating or Level rows then). `rec_court`: an open play Rec game.
+## docs/FUN_PLAN.md B4.2, an honest ladder: one level step offered after a clear result, never
+## a hidden change during a match. {} when the score says the level fits.
+const LEVEL_NAMES := ["Easy", "Medium", "Hard"]
+const LEVEL_UP_MARGIN := 4
+const LEVEL_DOWN_MARGIN := 5
+static func level_suggestion(score: Array, difficulty: int, rated: bool) -> Dictionary:
+	if rated or score.size() < 2: return {}
+	var margin: int = int(score[0]) - int(score[1])
+	if margin >= LEVEL_UP_MARGIN and difficulty < 2: return {"to": difficulty + 1, "up": true}
+	if margin <= -LEVEL_DOWN_MARGIN and difficulty > 0: return {"to": difficulty - 1, "up": false}
+	return {}
+
 static func info_for(summary: Dictionary, outcome: Dictionary, rec_court: bool) -> Dictionary:
 	var score: Array = summary.get("score", [0, 0])
 	var partner: Variant = summary.get("partner", {})
@@ -315,6 +331,10 @@ func _build_steps() -> void:
 		if bool(outcome.get("counted", false)) and int(outcome.get("level_after", 0)) > 0: _add_step(_level_step(outcome))
 		var take: Variant = outcome.get("takeaway", {})
 		if take is Dictionary and str(take.get("text", "")) != "": _add_step(_takeaway_step(str(take.text)))
+	var settings: Node = get_node_or_null("/root/Settings")
+	var difficulty: int = int(settings.call("get_value", "gameplay.difficulty", 0)) if settings != null else 0
+	var suggestion: Dictionary = level_suggestion(info.get("score", []), difficulty, bool(info.get("rated", false)))
+	if not suggestion.is_empty(): _add_step(_ladder_step(suggestion))
 	var rally := int(info.get("longest_rally", 0))
 	var best := str(info.get("best_rally_path", ""))
 	if rally <= 0 and best == "": return
@@ -442,6 +462,30 @@ func _level_step(outcome: Dictionary) -> Control:
 		box.add_child(daily)
 	return card
 
+
+func _ladder_step(suggestion: Dictionary) -> Control:
+	var card := _card("LadderStep", UiTheme.GOLD)
+	var box := VBoxContainer.new()
+	box.mouse_filter = Control.MOUSE_FILTER_PASS
+	card.add_child(box)
+	var level: String = LEVEL_NAMES[int(suggestion.to)]
+	var line := CourtBoard.body_label((WORDS.level_try if bool(suggestion.up) else WORDS.level_back) % level, UiTheme.INK)
+	line.name = "LadderLine"
+	box.add_child(line)
+	var to: int = int(suggestion.to)
+	var button := _add_button(box, WORDS.level_go % level, func(): _take_level(card, to), QUIET_HEIGHT, QUIET_FONT_PX)
+	button.name = "LadderGo"
+	UiTheme.make_quiet(button, UiTheme.GOLD)
+	return card
+
+## The player's own tap: the next match is played on that level (saved like the Settings row).
+func _take_level(card: Control, to: int) -> void:
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null: settings.call("set_value", "gameplay.difficulty", to)
+	var button := card.find_child("LadderGo", true, false) as Button
+	if button != null:
+		button.text = WORDS.level_set % LEVEL_NAMES[to]
+		button.disabled = true
 
 func _takeaway_step(text: String) -> Control:
 	var card := _card("TakeawayStep", UiTheme.BLUE)
