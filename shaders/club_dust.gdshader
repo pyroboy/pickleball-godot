@@ -1,9 +1,11 @@
 shader_type spatial;
 // Club Court dust (visual only; scripts/environment/club_court_world.gd _build_dust): motes
-// drifting in the hall air, each one render pixel (two when close), snapped to the pixel
-// grid so it steps cleanly instead of shimmering. A mote is bright only where the sun
-// reaches it through the windows (club_sun_window.gdshaderinc), so the dust shows up inside
-// the light shafts and vanishes as it drifts into shade, and it glints as it tumbles.
+// drifting in the hall air, never more than one render pixel, snapped to the pixel grid so
+// it steps cleanly instead of shimmering. Real dust is far smaller than a pixel: a mote only
+// shows where the sun reaches it through the windows (club_sun_window.gdshaderinc), it is
+// faint most of the time and glints now and then as it tumbles, and it fades fast with
+// distance (its light is spread over a pixel that covers more and more air), so close to the
+// camera there are a few sparkles and further off only the shafts' own dusty haze.
 // Every mote is four vertices at its own home point: VERTEX is the home, UV the corner
 // (-1..1), COLOR.rgb three phases, COLOR.a its size and brightness. Its clock is
 // `dust_time` from the script, never TIME, so a pause draws nothing.
@@ -15,8 +17,8 @@ uniform vec3 light_dir = vec3(-0.46, 0.64, 0.61);   // toward the sun (Sun.to_su
 uniform vec3 sun_col : source_color = vec3(1.0, 0.86, 0.66);
 uniform float dust_time = 0.0;      // s (club_court_world.gd)
 uniform vec2 render_px = vec2(640.0, 360.0);   // the 3D render's size in pixels (PixelPost scale)
-uniform float bright = 0.75;
-uniform float ambient = 0.06;       // a mote in the shade is barely there
+uniform float bright = 0.6;
+uniform float near_ref = 5.0;       // m: closer than this a mote is at full strength
 uniform float drift = 0.35;         // m, how far a mote wanders from its home
 
 varying float glow;
@@ -34,17 +36,19 @@ void vertex() {
 	float lit = club_sun_lit(wp, normalize(light_dir));
 	// glints: a mote turning a flat face to the sun flashes now and then
 	float spin = 0.5 + 0.5 * sin(t * (0.8 + 1.6 * fract(ph.x * 3.1)) + ph.z * 5.0);
-	float g = mix(ambient, 1.0, lit) * (0.35 + 0.65 * spin * spin * spin) * COLOR.a;
+	float glint = pow(spin, 8.0);
+	float g = lit * (0.15 + 0.85 * glint) * COLOR.a;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
 	float dist = clip.w;
-	float px = dist < 5.0 ? 2.0 : 1.0;
+	float fall = clamp(near_ref / max(dist, 0.01), 0.0, 1.0);
+	g *= fall * fall;                  // a sub-pixel speck: its light spreads with distance
 	g *= smoothstep(1.0, 2.5, dist);   // none right in the camera's face
-	if (g < 0.02 || clip.w <= 0.0) {
+	if (g < 0.015 || clip.w <= 0.0) {
 		POSITION = vec4(2.0, 2.0, 2.0, 1.0);   // off screen: costs nothing to fill
 	} else {
 		vec2 pix = (clip.xy / clip.w * 0.5 + 0.5) * render_px;
-		pix = floor(pix) + (px > 1.5 ? 0.0 : 0.5);
-		vec2 ndc = pix / render_px * 2.0 - 1.0 + UV * px / render_px;
+		pix = floor(pix) + 0.5;
+		vec2 ndc = pix / render_px * 2.0 - 1.0 + UV / render_px;
 		POSITION = vec4(ndc * clip.w, clip.z, clip.w);
 	}
 	glow = g;

@@ -3,7 +3,8 @@ shader_type spatial;
 // the afternoon sun through each clerestory pane, seen in the hall's haze. Each pane is a
 // prism from the glass down along the sunlight to the floor; its faces add a little warm
 // light, soft at the face edges (no hard prism outline) and grazing faces fading, so the
-// overlap reads as a volume. Inside, finer streaks run along the light (uneven dust), and
+// overlap reads as a volume. Inside, finer streaks run along the light (uneven dust), slow
+// clouds of denser dust drift through the beams (the dust itself, seen as a volume), and
 // the steel columns cut gaps like they cut the floor patches (club_sun_window.gdshaderinc).
 // The haze is thin near the glass and dies out just above the floor, where the floor's own
 // sun patch takes over. COLOR.r is the pane's own strength (glass a little dirtier here and
@@ -59,6 +60,11 @@ void fragment() {
 	float drift = haze_time * 0.04;
 	float s = 0.6 * vnoise(q * 1.7 + vec2(drift, 0.0)) + 0.4 * vnoise(q * 5.3 - vec2(0.0, drift * 1.6));
 	s = mix(0.45, 1.35, s);
+	// drifting dust clouds (about 1-3 m): two noise slices through the air, carried slowly on
+	// a draught across the hall and rising a little, so the beams thicken and thin as they pass
+	vec3 air = world_pos + vec3(-0.11, -0.03, 0.07) * haze_time;
+	float cloud = 0.55 * vnoise(air.xz * 0.45 + air.y * 0.3) + 0.45 * vnoise(vec2(air.x + air.z, air.y) * 0.6 + 5.0);
+	s *= mix(0.55, 1.6, smoothstep(0.3, 0.75, cloud));
 	// the columns' gaps (the trace back to the glass, z only)
 	float t;
 	vec3 h = club_sun_hit(world_pos, l, t);
