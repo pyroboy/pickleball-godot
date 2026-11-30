@@ -10,6 +10,13 @@ const TAG_PIXEL := .004
 const TAG_HEAD_HEIGHT := 1.2    # above the body origin (head is ~0.92): a nameplate over the card
 const TAG_CLEAR_MARGIN := 16.0  # screen px the floor spot must be clear by before the tag returns
 const YOUR_RING := UiTheme.TEAM_BLUE   # today's ring; drawn through UiTheme.team_colour(0)
+## docs/FUN_PLAN.md B2.2: your ring is also the release timer, under your feet where your eyes
+## already are (not on the HIT pad under your thumb). While a ball you can play comes in, the
+## ring starts wide and closes to its normal size at the release moment, then flashes white
+## while the release is ready. No glow; the HIT pad ring stays as a backup.
+const TIMER_LEAD := 0.6        # s before release the ring starts closing
+const TIMER_WIDE := 0.9        # extra radius (x normal) at the start of the close
+const TIMER_READY := Color("ffffff")
 var game
 var rows:Array=[]
 func setup(owner)->void:
@@ -51,13 +58,20 @@ func _update_cues()->void:
 	var avoid:bool=camera!=null and controls!=null and controls.enabled and controls.visible
 	# One player cue at a time: your ring and tag step aside for the aim, timing,
 	# landing, smash and movement cues (player_cue_priority.gd).
-	var you_cue:bool=CuePriority.current(game)==CuePriority.YOU
+	var cue:int=CuePriority.current(game)
+	var you_cue:bool=cue==CuePriority.YOU
+	var timer:Dictionary=_release_timer() if cue in [CuePriority.TIMING,CuePriority.AIM] else {}
 	for row in rows:
 		var actor=row.actor;var is_server:bool=actor==server;var human:bool=not actor.is_ai
 		var end_sign:float=-1.0 if actor.court_side==1 else 1.0
 		var at:Vector3=actor.get_global_transform_interpolated().origin   # drawn position (smooth at 30 Hz physics)
 		row.marker.global_position=Vector3(at.x,PickleballConstants.FLOOR_Y+.018,at.z)
-		row.marker.visible=(human and you_cue) or (not human and is_server)
+		row.marker.visible=(human and (you_cue or not timer.is_empty())) or (not human and is_server)
+		if human:
+			var wide:float=1.0+TIMER_WIDE*clampf(float(timer.get("until",0.0))/TIMER_LEAD,0.0,1.0) if not timer.is_empty() else 1.0
+			row.marker.scale=Vector3(wide,.45,wide)
+			var colour:Color=TIMER_READY if bool(timer.get("ready",false)) else UiTheme.team_colour(0)
+			if row.material.albedo_color!=colour:row.material.albedo_color=colour
 		var serving:int=int(is_server)
 		if serving!=row.serving:   # text and colour change only when the server changes
 			row.serving=serving;row.label.text=row.names[serving]
@@ -71,6 +85,15 @@ func _update_cues()->void:
 			above=rect.size.x>0.0 and (rect.grow(margin).intersects(controls.stick_zone) or rect.grow(margin).intersects(controls.hit_zone))
 		row.above=above
 		row.label.global_position=Vector3(at.x,at.y+TAG_HEAD_HEIGHT,at.z) if above else feet
+
+## {until, ready} for your release, or {} when no ball you can play is coming.
+func _release_timer()->Dictionary:
+	var human=game.get_human_actor() if game.has_method("get_human_actor") else null
+	if human==null or human.get("posture")==null or human.posture.human_contact==null:return {}
+	var state:Dictionary=human.posture.human_contact.release_timing_state()
+	var until:float=float(state.get("time_until_release",-1.0))
+	if until<0.0 or bool(state.get("preparation_only",false)) or bool(state.get("queued",false)):return {}
+	return {"until":until,"ready":bool(state.get("release_ready",false))}
 
 static func _default_tag(actor)->String:
 	return "YOU" if not actor.is_ai else "PARTNER" if actor.team_id==0 else "OPP 1" if actor.actor_id==1 else "OPP 2"

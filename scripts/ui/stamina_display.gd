@@ -154,7 +154,7 @@ func _perf_process(delta: float) -> void:
 	if game.ball != null and not camera.is_position_behind(game.ball.global_position):
 		ball_screen = camera.unproject_position(game.ball.get_global_transform_interpolated().origin)
 	var tool_active: bool = game._tool_state_active()
-	# Settings "Stamina bars" (off by default): no bars, numbers or words, only the sweat.
+	# Settings "Stamina bars" (off by default) adds the other players' bars; yours always shows.
 	var show_bars: bool = bool(Settings.get_value("gameplay.stamina_bars", false))
 	var rally: bool = game.game_state == game.GameState.PLAYING
 	var pulse: float = 0.5 + 0.5 * sin(_clock * 6.0)
@@ -162,8 +162,10 @@ func _perf_process(delta: float) -> void:
 		var player = _players[i]
 		if not is_instance_valid(player): continue
 		var bar: StaminaBar = bars[i]
-		var blocked := tool_active or not show_bars
-		var clear_to_show := not tool_active and show_bars
+		# docs/FUN_PLAN.md B2.2: your own bar always shows; the setting adds everyone else's.
+		var show_bar: bool = show_bars or player == game.player_left
+		var blocked := tool_active or not show_bar
+		var clear_to_show := not tool_active and show_bar
 		var value: float = player.stamina.value
 		var mine: bool = player.team_id == game.player_left.team_id
 		# Ghost chunk: a drop holds as white, then drains.
@@ -178,9 +180,9 @@ func _perf_process(delta: float) -> void:
 		var anchor: Vector3 = heads[i].get_global_transform_interpolated().origin + Vector3.UP * 0.15 if is_instance_valid(heads[i]) else player.get_global_transform_interpolated().origin + Vector3.UP
 		var head_screen := Vector2.INF
 		if not camera.is_position_behind(anchor): head_screen = camera.unproject_position(anchor)
-		if drop >= POP_COST_MIN and mine and head_screen.is_finite() and not tool_active and show_bars:
+		if drop >= POP_COST_MIN and mine and head_screen.is_finite() and not tool_active and show_bar:
 			_pop("-%d" % int(round(drop)), COLOR_TIRED if value < LOW_STAMINA_ENTER else Color(1, 1, 1), head_screen - Vector2(0, 28.0 * scale))
-		if -drop >= REFILL_MIN and not rally and head_screen.is_finite() and not tool_active and show_bars:
+		if -drop >= REFILL_MIN and not rally and head_screen.is_finite() and not tool_active and show_bar:
 			_pop("+%d LONG RALLY" % int(round(-drop)), Color("7dff9a"), head_screen - Vector2(0, 28.0 * scale))
 		_last_value[i] = value
 		if tool_active: feedback[i].reset(value)
@@ -223,7 +225,7 @@ func _perf_process(delta: float) -> void:
 			_low_stamina[i] = true
 		elif value >= LOW_STAMINA_EXIT:
 			_low_stamina[i] = false
-		if _low_stamina[i] and not was_low and head_screen.is_finite() and not tool_active and show_bars:
+		if _low_stamina[i] and not was_low and head_screen.is_finite() and not tool_active and show_bar:
 			_pop("TIRED", COLOR_TIRED, head_screen - Vector2(0, 46.0 * scale))
 		bar.fill = _color_for(player, value, i)
 		bar.pulse = pulse if value < VERY_LOW else 0.0
@@ -236,10 +238,10 @@ func _perf_process(delta: float) -> void:
 				_drop_clock[i] = lerpf(0.7, 0.25, fatigue)
 				var side: float = -1.0 if _fx_rng.randf() < 0.5 else 1.0
 				_overlay.drops.append({"pos": head_screen + Vector2(side * 10.0 * scale, -6.0 * scale), "vel": Vector2(side * 18.0, -30.0) * scale, "age": 0.0})
-	# Your big bar with the number, top of the court area.
+	# Your big bar with the number, top of the court area: always (docs/FUN_PLAN.md B2.2).
 	var me = game.player_left
 	var mi: int = _players.find(me)
-	if is_instance_valid(me) and not tool_active and mi >= 0 and show_bars:
+	if is_instance_valid(me) and not tool_active and mi >= 0:
 		_big.visible = true
 		_big.size = Vector2(150, 12) * scale
 		_big.position = court.position + Vector2(12, 14) * scale
