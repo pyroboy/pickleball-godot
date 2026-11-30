@@ -851,8 +851,8 @@ func show_shot_feedback(shot_name: String, flick_dir: Vector2, touch: bool) -> v
 	_timing_word = ""
 	queue_redraw()
 
-## A press that can't reach the ball (docs/FUN_PLAN.md B1b): TOO FAR / TOO LATE in the
-## NO TIME grey, where the shot name would have shown.
+## A press that can't reach the ball (docs/FUN_PLAN.md B1b): TOO FAR / TOO LATE (or PARTNER'S
+## when the team claim gave it to your partner) in the NO TIME grey, where the shot name shows.
 func show_miss_word(word: String) -> void:
 	_shot_fb_name = word
 	_shot_fb_dir = Vector2.ZERO

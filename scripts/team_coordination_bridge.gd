@@ -196,11 +196,24 @@ func _human_offer(brain,observed:Dictionary,age:float,latency:float,ready:bool,f
   var actor:Dictionary=policy.roster[int(observed.actor_id)]
   predicted_root.x=clampf(predicted_root.x,actor.min_x,actor.max_x);predicted_root.z=clampf(predicted_root.z,actor.min_z,actor.max_z)
   if point.distance_to(predicted_root+shoulder_offset)>float(observed.head_reach):continue
+  if PerfToggles.claim_travel_time and not _human_has_time(predicted_root,point,time):continue
   var bounces:int=observed_bounces+int(brain._perceived_state.get("bounces",0))+int(sample.get("bounces",0))
   if bounces>=2:continue
   if not policy._context.get("both_bounces_complete",false) and bounces<=0:continue
   result.target=predicted_root;result.contact=point;result.time=time;result.reachable=true;break
  return result
+
+## docs/FUN_PLAN.md B1c: the human's footwork needs time for any step (charged_footwork.gd).
+## A ball beyond the in-place reach counts as the human's only if that step fits before it.
+const HUMAN_IN_PLACE_REACH:=0.7   # m, flat: met without a step
+const HUMAN_STRIKE:=0.1           # s: the swing's own strike after the feet are set
+func _human_has_time(root:Vector3,point:Vector3,time:float) -> bool:
+ var gap:float=Vector2(point.x-root.x,point.z-root.z).length()
+ if gap<=HUMAN_IN_PLACE_REACH:return true
+ var Footwork=preload("res://scripts/charged_footwork.gd")
+ var near:bool=absf(root.z)<PickleballConstants.NON_VOLLEY_ZONE+.85
+ var speed:float=Footwork.SHUFFLE_SPEED if near else Footwork.MAX_SPEED
+ return Footwork.travel_time(gap-HUMAN_IN_PLACE_REACH,speed)+HUMAN_STRIKE<=time
 
 func advise(brain,ordinary_offer:Dictionary,delta:float) -> Dictionary:
  if not _begin(delta):return {"pursue":false,"reason":"coordination not configured"}

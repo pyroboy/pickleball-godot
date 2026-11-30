@@ -3876,3 +3876,38 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (double_bounce 1) | rally 7.2s, between 7.7s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: IDENTICAL to b1a_ai_off: the change reaches the human seat only.
+
+## 2026-11-30 12:35 · b1c_off · human_seat
+- Objective: B1c: does counting the human's footwork time in the team claim cut uncovered balls on the human team without the partner stealing reachable balls? keep if UNCOVERED drops and human hits hold
+- Seeds: 1 × 300 s · wall 56 s
+- Data:
+  - human seat: sets none, styles 0,1,0,2, difficulty 0, aim 0
+  - serves 1, hits 18, misses 0, errors 2, faults 0
+  - points won 1 lost 12, mean 8.38 shots per rally, endings {'FORCED_ERROR': 3, 'UNFORCED_ERROR': 5, 'WINNER': 3, 'UNCOVERED': 2}
+  - aim focus engaged 5, 19.3 s real time in aim slow motion
+- Verdict: base for b1c_on (claim_travel_time off, LATE_TAP, Easy, 300 s): 18 human hits, 2 UNCOVERED, rally mean 8.4 shots, points 1-12.
+
+## 2026-11-30 12:35 · b1c_on · human_seat
+- Objective: B1c: does counting the human's footwork time in the team claim cut uncovered balls on the human team without the partner stealing reachable balls? keep if UNCOVERED drops and human hits hold
+- Seeds: 1 × 300 s · wall 58 s
+- Data:
+  - human seat: sets none, styles 0,1,0,2, difficulty 0, aim 0
+  - serves 2, hits 17, misses 0, errors 4, faults 0
+  - points won 2 lost 9, mean 14.18 shots per rally, endings {'FORCED_ERROR': 5, 'UNFORCED_ERROR': 3, 'WINNER': 2, 'BODY_HIT': 1}
+  - aim focus engaged 9, 31.17 s real time in aim slow motion
+- Verdict: keep claim_travel_time on. UNCOVERED 2 -> 0, rally mean 8.4 -> 14.2 shots, points won 1 -> 2 (of 11-13), human hits 18 -> 17, stretched 0. The partner now covers short balls the human can't make: refused presses rise (10 -> 46) because the probe taps every soft ball, including the partner's; those now say PARTNER'S instead of TOO FAR (follow-up commit).
+
+## 2026-11-30 12:36 · b1c_ai_off · bench
+- Objective: B1c: does counting the human's footwork time in the team claim cut uncovered balls on the human team without the partner stealing reachable balls? keep if UNCOVERED drops and human hits hold (all-AI side: what moves)
+- Seeds: 1 × 120 s · wall 23 s
+- Data:
+  - Points 2 (double_bounce 1, ball_in_net 1) | rally 32.3s, between 9.0s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: base for b1c_ai_on.
+
+## 2026-11-30 12:36 · b1c_ai_on · bench
+- Objective: B1c: does counting the human's footwork time in the team claim cut uncovered balls on the human team without the partner stealing reachable balls? keep if UNCOVERED drops and human hits hold (all-AI side: what moves)
+- Seeds: 1 × 120 s · wall 23 s
+- Base: b1c_ai_off: IDENTICAL within 1.00 mm
+- Data:
+  - Points 2 (double_bounce 1, ball_in_net 1) | rally 32.3s, between 9.0s, serve wait 0.8s | serves 3, faulted at the hit 0
+- Verdict: IDENTICAL to b1c_ai_off: the bench's AI stand-in for the human is never modelled through _human_offer, so all-AI play does not move.

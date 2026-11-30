@@ -787,6 +787,7 @@ func _note_swing_end(outcome: String, reason: String) -> void:
 	data["reason"] = reason
 	data["held_s"] = snappedf(elapsed, 0.01) if outcome != "refused" else 0.0
 	var word: String = miss_word(outcome, reason, float(data.get("ball_d", 0.0)))
+	if word != "" and _partner_owns_ball(): word = "PARTNER'S"
 	data["word"] = word
 	PerfMonitor.note("human_swing_end", data)
 	last_press_end = data
@@ -794,6 +795,17 @@ func _note_swing_end(outcome: String, reason: String) -> void:
 	# A press that can't make it says so at once (docs/FUN_PLAN.md B1b), never silently.
 	var controls = player.get_parent().get("mobile_controls")
 	if word != "" and controls != null and controls.has_method("show_miss_word"): controls.show_miss_word(word)
+
+## The team claim gives the ball to your AI partner (B1c): a press on it is not a miss.
+func _partner_owns_ball() -> bool:
+	var game = player.get_parent()
+	var coord = game.get("team_coordination")
+	if coord == null: return false
+	for p in game.get_players():
+		if p == player or p.team_id != player.team_id: continue
+		var d: Dictionary = coord.last_decision_by_actor.get(p.get_actor_id(), {})
+		if not d.is_empty() and int(d.get("owner", -1)) == p.get_actor_id(): return true
+	return false
 
 ## The word for a press that ended without a hit: TOO FAR (no way to the ball), TOO LATE (the
 ## ball got there first). A ball your partner took, or a press with no ball coming, says nothing.

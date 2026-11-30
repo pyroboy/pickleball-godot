@@ -138,6 +138,8 @@ func _yields_to_human(id: int, team: int, prior: Dictionary) -> bool:
  if roster[id].human or not prior.has(id):return false
  for other in teams[team]:
   if other==id or not roster[other].human or not prior.has(other):continue
+  # B1c: a ball the human can't reach in time is not theirs, even on their side.
+  if PerfToggles.claim_travel_time and bool(prior[other].get("ready",false)) and not bool(prior[other].get("reachable",false)):return false
   var human_x:float=Vector3(prior[other].root).x;var ai_x:float=Vector3(prior[id].root).x
   var side:float=signf(human_x-ai_x) if absf(human_x-ai_x)>.3 else signf(Vector3(roster[other].home).x-Vector3(roster[id].home).x)
   if side==0.0:return false
