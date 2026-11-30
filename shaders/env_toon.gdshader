@@ -48,6 +48,7 @@ uniform vec3 grime_rust : source_color = vec3(0.55, 0.32, 0.2);
 // haze by distance from the camera: nothing for haze.x metres, then an exponential approach
 // (haze.y per metre) to at most haze.z of haze_col, thinner at the floor, thicker up high.
 #include "res://shaders/club_sun_window.gdshaderinc"
+#include "res://shaders/club_gi.gdshaderinc"
 uniform vec3 sun_patch = vec3(1.5, 1.3, 1.05);
 uniform vec3 haze = vec3(0.0);
 uniform vec3 haze_col : source_color = vec3(0.8, 0.77, 0.72);
@@ -130,6 +131,7 @@ void fragment() {
 	float out_d = length(max(abs(world_pos.xz) - court_half, vec2(0.0)));
 	float k = fog.z * (1.0 - exp(-fog.y * max(out_d - fog.x, 0.0)));
 	c = mix(c, fog_col, k);
+	c *= club_gi(world_pos, n);   // the hall's baked light (club only)
 	if (win_band.w > 0.5 && d > 0.05) {
 		vec3 q = (floor(world_pos * 20.0) + 0.5) / 20.0;   // the 5 cm pixel grid
 		float sun = club_sun_lit(q, normalize(light_dir));

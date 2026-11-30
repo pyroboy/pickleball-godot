@@ -88,6 +88,11 @@ func _initialize() -> void:
 	_ok(band.x < 0.0 and band.w > 0.5 and Sun.to_sun().x < 0.0, "the floor's sun patches trace to the -x windows")
 	var dust_aabb: AABB = world.get_node("ClubDust").mesh.get_aabb()
 	_ok(dust_aabb.position.y > 0.0 and dust_aabb.end.y < world.GLASS_Y.y and absf(dust_aabb.position.x) < world.HALF.x, "dust floats inside the hall, below the glass")
+	# the ray-traced light bake is loaded and matches the hall (re-run tools/bake_club_light.gd after changing it)
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(world.BAKE_DIR + "/bake.json"))
+	_ok(meta is Dictionary and int(meta.hall_vertices) == hall.mesh.surface_get_array_len(0), "the light bake matches the hall (else re-run tools/bake_club_light.gd)")
+	var gi: Vector4 = world._floor.get_shader_parameter("gi_on")
+	_ok(world._gi_loaded and gi.x > 0.5 and gi.y < 0.0 and world._toon.get_shader_parameter("gi_a") is ImageTexture3D, "baked light on the floor and the hall, sun side -x")
 	# the scoreboards follow the score
 	game.score_left = 3
 	game.score_right = 5

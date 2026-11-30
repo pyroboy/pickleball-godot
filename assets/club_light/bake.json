@@ -1,0 +1,16 @@
+{
+  "cell": 0.5,
+  "floor": [
+    220,
+    360
+  ],
+  "floor_texel": 0.1,
+  "grid": [
+    44,
+    24,
+    72
+  ],
+  "hall_vertices": 22392,
+  "lights_vertices": 630,
+  "reference": 0.8244668841362
+}

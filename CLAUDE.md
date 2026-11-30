@@ -100,6 +100,9 @@ in the game, tested and committed before the next one starts. No swarms or multi
   to film from), `tools/replay_record.gd` (rallies + HUD takes), `tools/replay_scout.py` (find the
   moments), `tools/replay_film.gd` (replay shots from a shot list), `tools/replay_cut.py`; reference
   `docs/REPLAY_VIDEO_TOOLS.md`. Film from the scratch copy, never change game files for a video.
+- Club Court light: sun shafts, dust, sky and floor reflections are shaders in `shaders/club_*`; the hall's
+  ray-traced light is baked by `tools/bake_club_light.gd` (about 50 s, into `assets/club_light/`). Re-run the
+  bake after changing the hall's geometry; `tools/club_court_tests.gd` fails while the bake is stale.
 - Headless smoke check:
 
 ```bash

@@ -40,6 +40,10 @@ const PixelPost := preload("res://scripts/graphics/pixel_post.gd")
 const SkyShader := preload("res://shaders/club_sky.gdshader")
 const GlassShader := preload("res://shaders/club_glass.gdshader")
 const SKY_RADIUS := 70.0
+## The ray-traced light bake (tools/bake_club_light.gd; re-run it after changing the hall).
+const BAKE_DIR := "res://assets/club_light"
+const GI_STRENGTH := 0.8          # how strongly the baked light shades (club_gi.gdshaderinc)
+const GI_BOUNCE := 0.35           # how much warm sun bounce it adds
 
 const HALF := Vector2(11.0, 18.0)       # inside of the walls (x, z), m
 const HEIGHT := 12.0                    # ceiling; the match camera tops out near 10.2 m
@@ -76,6 +80,7 @@ var _shafts: Array = []           # [-x side, +x side] MeshInstance3D
 var _glass: SurfaceTool           # the clerestory panes (see-through, their own material)
 var _glass_mat: ShaderMaterial
 var _sky_mat: ShaderMaterial
+var _gi_loaded := false
 var _clock := 0.0
 var _render_px := Vector2.ZERO
 
@@ -113,6 +118,7 @@ func setup(game: Node, parent: Node3D) -> void:
 	_build_shafts()
 	_build_dust()
 	_build_sky()
+	_load_bake()
 	_apply_sun()
 	_build_mask()
 	_bake_mask()
@@ -439,6 +445,33 @@ func _apply_sun() -> void:
 	for i in _shafts.size(): _shafts[i].visible = (i == 0) == (side < 0.0)
 	_sky_mat.set_shader_parameter("light_dir", to_sun)
 	_glass_mat.set_shader_parameter("win_band", band)
+	if _gi_loaded:
+		for m in [_toon, _floor]: m.set_shader_parameter("gi_on", Vector4(1.0, side, GI_STRENGTH, GI_BOUNCE))
+
+
+## The baked light, if the bake is there (the hall shades flat without it).
+func _load_bake() -> void:
+	var paths := [BAKE_DIR + "/volume_a.res", BAKE_DIR + "/volume_b.res", BAKE_DIR + "/floor.res"]
+	for path in paths:
+		if not ResourceLoader.exists(path): return
+	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(BAKE_DIR + "/bake.json"))
+	if not (meta is Dictionary): return
+	var layers := int(meta.grid[1])
+	_toon.set_shader_parameter("gi_a", _volume(load(paths[0]), layers))
+	_toon.set_shader_parameter("gi_b", _volume(load(paths[1]), layers))
+	_floor.set_shader_parameter("gi_floor", ImageTexture.create_from_image(load(paths[2])))
+	_gi_loaded = true
+
+
+## A baked volume (its y layers stacked down one image) as a 3D texture.
+static func _volume(stack: Image, layers: int) -> ImageTexture3D:
+	var w := stack.get_width()
+	var h := stack.get_height() / layers
+	var slices: Array[Image] = []
+	for i in layers: slices.append(stack.get_region(Rect2i(0, h * i, w, h)))
+	var tex := ImageTexture3D.new()
+	tex.create(Image.FORMAT_RGBA8, w, h, layers, false, slices)
+	return tex
 
 
 func _build_air() -> void:

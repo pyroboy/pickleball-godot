@@ -44,6 +44,16 @@ uniform vec2 pattern_offset = vec2(0.0);
 // striped by the mullions, broken by the columns, softer the further the light has come.
 #include "res://shaders/club_sun_window.gdshaderinc"
 uniform vec3 light_dir = vec3(-0.46, 0.64, 0.61);   // toward the sun (Sun.to_sun())
+// The ray-traced light bake (tools/bake_club_light.gd): R = light on the floor (pools under
+// the LED rows, less under the trusses' shade and by the walls), G / B = warm bounce for the
+// sun from -x / +x, A = contact shade where the floor meets walls and furniture. 0.5 = median.
+// gi_on as in club_gi.gdshaderinc; without a bake the wall foot falls back to a fixed band.
+uniform sampler2D gi_floor : filter_linear, repeat_disable;
+uniform vec4 gi_on = vec4(0.0);
+uniform vec4 gi_floor_rect = vec4(-11.0, -18.0, 22.0, 36.0);
+uniform vec3 gi_bounce_col : source_color = vec3(1.0, 0.78, 0.56);
+uniform vec2 gi_range = vec2(0.5, 1.45);
+uniform float contact_min = 0.55;
 uniform vec3 sun_patch = vec3(1.5, 1.3, 1.05);
 // A darker band where the floor meets the walls and pads (the corner gets less light).
 uniform vec2 hall_half = vec2(11.0, 18.0);
@@ -143,11 +153,19 @@ void fragment() {
 	// sun patches, then the varnish catching them a little brighter on the boards
 	float sun = club_sun_lit(vec3(p.x + pattern_offset.x, world_pos.y, p.y + pattern_offset.y), normalize(light_dir));
 	c *= mix(vec3(1.0), sun_patch, sun);
-	// the shade along the wall foot, two steps like the gloss
-	vec2 to_wall = hall_half - abs(p + pattern_offset);
-	float wall = min(to_wall.x, to_wall.y);
-	if (wall < 0.25) c *= wall_shade;
-	else if (wall < 0.6) c *= mix(wall_shade, 1.0, 0.5);
+	if (gi_on.x > 0.5) {
+		// baked light: the LED pools, the contact shade, the warm bounce off sunlit walls
+		vec4 g = texture(gi_floor, (wp.xz - gi_floor_rect.xy) / gi_floor_rect.zw);
+		float light = clamp(mix(1.0, g.r * 2.0, gi_on.z), gi_range.x, gi_range.y);
+		c *= light * mix(contact_min, 1.0, g.a);
+		c += c * gi_bounce_col * (gi_on.y < 0.0 ? g.g : g.b) * 2.0 * gi_on.w;
+	} else {
+		// the shade along the wall foot, two steps like the gloss
+		vec2 to_wall = hall_half - abs(p + pattern_offset);
+		float wall = min(to_wall.x, to_wall.y);
+		if (wall < 0.25) c *= wall_shade;
+		else if (wall < 0.6) c *= mix(wall_shade, 1.0, 0.5);
+	}
 	if (haze.z > 0.0) {
 		float hd = max(distance(world_pos, CAMERA_POSITION_WORLD) - haze.x, 0.0);
 		float lift = mix(0.65, 1.35, smoothstep(1.0, 11.0, world_pos.y));   // hazier up under the roof
