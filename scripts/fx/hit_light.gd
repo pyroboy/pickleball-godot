@@ -61,9 +61,13 @@ func step(delta: float) -> void:
 	strength = _peak * _fade()
 	if _age >= _life: strength = 0.0
 
+## Holds near the peak for the first HOLD_SHARE of the light's life, then eases out (a long,
+## soft glow-down rather than a blink).
+const HOLD_SHARE := 0.25
 func _fade() -> float:
-	var left: float = clampf(1.0 - _age / _life, 0.0, 1.0)
-	return left * left
+	var t: float = clampf((_age / _life - HOLD_SHARE) / (1.0 - HOLD_SHARE), 0.0, 1.0)
+	var left: float = 1.0 - t
+	return left * left * (3.0 - 2.0 * left) if t > 0.0 else 1.0
 
 func clear() -> void:
 	strength = 0.0

@@ -23,6 +23,7 @@ func _initialize() -> void:
 	_test_presets()
 	_test_footwork()
 	_test_ball_events()
+	_test_lengths()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -102,7 +103,7 @@ func _test_sparks() -> void:
 	var lowest := INF
 	var bounced := 0
 	var t := 0.0
-	while t < 0.7:
+	while t < 1.5:
 		sp.step(1.0 / 60.0, null)
 		t += 1.0 / 60.0
 		for i in 16:
@@ -110,7 +111,7 @@ func _test_sparks() -> void:
 	for i in 16: bounced += int(sp._bounced[i])
 	_check(lowest >= 0.075 - 1e-4, "no spark goes under the court (%.3f)" % lowest)
 	_check(bounced >= 4, "sparks that reach the court bounce once (%d of 16; the rest fade in the air)" % bounced)
-	_check(sp.alive == 0, "all are gone within 0.7 s (%d left)" % sp.alive)
+	_check(sp.alive == 0, "all are gone within 1.5 s (%d left)" % sp.alive)
 	sp.burst(Vector3(0, 1, 0), Vector3.UP, 100, 30.0, 1.0, 2.0)
 	sp.step(0.0, null)
 	_check(sp.alive == Sparks.POOL, "the pool caps the lines (%d)" % sp.alive)
@@ -259,7 +260,7 @@ func _test_footwork() -> void:
 	leg.left_contact_serial += 1
 	fw._process(dt)
 	fw.marks.step(0.0, null)
-	_check(fw.marks.count_playing("scuff") == 1 and fw.marks.count_playing("skid") == 1, "a hard stop from a sprint scuffs and skids")
+	_check(fw.marks.count_playing("scuff") == 1 and fw.marks.count_playing("skid") == 0, "a hard stop from a sprint scuffs, no skid streak")
 	_check(absf(fw.marks._at[0].x - (-0.15)) < 0.01 and absf(fw.marks._at[0].y - 0.086) < 0.01, "the scuff is under the planted foot, on the court")
 	# Paused: nothing moves on.
 	var age: float = fw.marks._age[0]
@@ -311,9 +312,7 @@ func _test_ball_events() -> void:
 	fx.setup(game, null)
 	fx._on_bounce(Vector3(0.5, 0.075, -7.4))
 	fx.decals.step(0.0, null)
-	_check(fx.decals.count_playing("skid") == 1 and fx.decals.count_playing("tick") == 0, "a ball landing out skids on the run-off")
-	fx._on_bounce(Vector3(0.5, 0.075, -3.0))
-	_check(fx.decals.count_playing("tick") == 1, "a ball landing in ticks")
+	_check(fx.decals.count_playing("skid") == 0 and fx.decals.count_playing("tick") == 1, "a ball landing out ticks too, no skid mark")
 	fx.post_ping(Vector3(3.35, 0.5, 0))
 	fx.sparks.step(0.0, null)
 	_check(fx.sparks.alive == 5 and fx.sprites.count_playing("star_small") == 1, "a post hit throws a few sparks")
@@ -329,3 +328,21 @@ func _test_ball_events() -> void:
 	fx._on_paddle_any(0)
 	_check(fx.sprites.count_playing("puff") == 2, "the serve gets its quiet puff")
 	game.queue_free()
+
+func _test_lengths() -> void:
+	# Slow enough to enjoy (user, build 248): every hit effect lasts long enough to watch.
+	var Fx = load("res://scripts/fx/hit_fx.gd")
+	var Sprites = load("res://scripts/fx/fx_sprites.gd")
+	var star: Array = Fx.CONTACTS[Fx.Tier.CRISP]
+	var burst: Array = Fx.CONTACTS[Fx.Tier.BIG]
+	var star_s: float = Sprites.duration(star[0], star[1], star[2], star[3])
+	var burst_s: float = Sprites.duration(burst[0], burst[1], burst[2], burst[3])
+	_check(star_s >= 0.7 and burst_s >= 0.9, "a drive's star shows %.2f s, a smash burst %.2f s" % [star_s, burst_s])
+	_check(float(Fx.LIGHTS[Fx.Tier.BIG][3]) >= 0.5 and float(Fx.LIGHTS[Fx.Tier.CRISP][3]) >= 0.3, "lights glow down over a third to over half a second")
+	var L = load("res://scripts/fx/hit_light.gd")
+	var l = L.new()
+	l.fire(Vector3.ZERO, Color.WHITE, 1.0, 2.0, 0.6, 0.0)
+	l.step(0.12)
+	_check(l.strength > 0.95, "the light holds near its peak first (%.2f after 0.12 s)" % l.strength)
+	l.step(0.3)
+	_check(l.strength > 0.05 and l.strength < 0.6, "then eases down (%.2f at 0.42 s)" % l.strength)

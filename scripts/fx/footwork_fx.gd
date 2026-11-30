@@ -3,8 +3,8 @@ extends Node
 ## foot's contact serial in the leg IK (player_leg_ik.gd right/left_contact_serial) ticks on a
 ## touchdown, and the mark goes where that foot was locked. Indoors on acrylic and maple there is
 ## no dust: a hard plant (a stop or a cut from speed) leaves a dark rubber scuff that fades in a
-## few seconds, a plant from a sprint also a short skid streak along the travel, and a slide
-## kicks a few motes in the sun shafts (HitFx.stir_dust, small). Split-step landings leave a
+## few seconds, and a stop from a sprint kicks a few motes in the sun shafts (HitFx.stir_dust,
+## small). No skid streaks (removed after build 248). Split-step landings leave a
 ## faint scuff pair, jump landings a scuff under each foot. Ordinary steps leave nothing.
 ##
 ## Reads players and their leg IK, writes nothing back; lives under HitFx, never under a
@@ -15,11 +15,9 @@ const FxSprites := preload("res://scripts/fx/fx_sprites.gd")
 
 const HARD_FROM := 3.2          # m/s: a plant this soon after this speed can scuff
 const HARD_SLOW := 0.7          # ... when the body is now under this share of that speed
-const SKID_FROM := 4.2          # m/s: and from this speed it skids
+const SKID_FROM := 4.2          # m/s: a stop from this speed stirs the sun-shaft dust
 const RUBBER := Color(0.17, 0.15, 0.14)
-const SKID_TINT := Color(0.24, 0.21, 0.19)
 const SCUFF_TEXEL := 0.02       # m per sheet texel (scuff: 16 texels = 0.32 m, a shoe)
-const SKID_TEXEL := 0.024       # skid: 32 texels = 0.77 m
 const MARK_HOLD := 2.2          # s a scuff stays before it fades
 const MARK_FADE := 1.2
 const PEAK_DECAY := 6.0         # m/s per s: how fast the remembered top speed falls
@@ -89,7 +87,7 @@ func _process(delta: float) -> void:
 					if not (right_down if side == 0 else left_down): continue
 					if peak >= HARD_FROM and speed <= peak * HARD_SLOW:
 						plant(feet[side], v, peak)
-						_note("skid" if peak >= SKID_FROM else "scuff", player, feet[side])
+						_note("scuff", player, feet[side])
 						peak = speed   # one hard plant per stop
 		_peak[i] = peak
 	if on: PerfMonitor.record("fx_footwork", Time.get_ticks_usec() - t0)
@@ -99,15 +97,13 @@ func _note(kind: String, player, foot: Vector3) -> void:
 	var body: Vector3 = player.global_position
 	PerfMonitor.note("foot_mark", {"kind": kind, "off": snappedf(Vector2(foot.x - body.x, foot.z - body.z).length(), 0.01)})
 
-## A hard plant at `foot`: a scuff, and from a sprint a skid streak behind it along the travel.
+## A hard plant at `foot`: a scuff.
 func plant(foot: Vector3, velocity: Vector3, from_speed: float) -> void:
 	var way := Vector3(velocity.x, 0.0, velocity.z)
 	_scuff(foot, way, 1.0)
-	if from_speed >= SKID_FROM and way.length() > 0.05:
-		var dir := way.normalized()
-		marks.play("skid", _on_floor(foot - dir * 0.3), SKID_TINT, 20.0, SKID_TEXEL, MARK_HOLD, MARK_FADE, yaw_of(dir))
-		played.skid += 1
-		if _fx != null: _fx.stir_dust(foot + Vector3.UP * 0.3, 0.3)
+	# No skid streak (user, build 248: skid marks are useless); a stop from a sprint still kicks
+	# a few motes in the sun shafts.
+	if from_speed >= SKID_FROM and _fx != null: _fx.stir_dust(foot + Vector3.UP * 0.3, 0.3)
 
 func _scuff(foot: Vector3, velocity: Vector3, size: float, hold := MARK_HOLD, fade := MARK_FADE) -> void:
 	var way := Vector3(velocity.x, 0.0, velocity.z)

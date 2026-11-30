@@ -30,33 +30,34 @@ const LIGHT_WARM := Color(1.0, 0.92, 0.78)
 const LIGHT_POWER := Color(1.0, 0.62, 0.3)
 const LIGHT_PERFECT := Color(1.0, 1.0, 0.95)
 const LIGHTS := {
-	Tier.QUIET_PLUS: [LIGHT_PERFECT, 0.3, 1.0, 0.07],
-	Tier.CRISP: [LIGHT_WARM, 0.55, 1.6, 0.08],
-	Tier.BIG: [LIGHT_POWER, 1.0, 2.6, 0.14],
+	Tier.QUIET_PLUS: [LIGHT_PERFECT, 0.3, 1.0, 0.25],
+	Tier.CRISP: [LIGHT_WARM, 0.55, 1.6, 0.35],
+	Tier.BIG: [LIGHT_POWER, 1.0, 2.6, 0.6],
 }
 
 # Sparks per tier: count, cone (deg), speed min, max (m/s), life min, max (s).
 const SPARKS := {
-	Tier.CRISP: [5, 45.0, 1.5, 3.5, 0.18, 0.32],
-	Tier.BIG: [16, 60.0, 2.5, 6.5, 0.35, 0.6],
+	Tier.CRISP: [5, 45.0, 1.2, 3.0, 0.45, 0.8],
+	Tier.BIG: [16, 60.0, 2.0, 5.0, 0.8, 1.4],
 }
 # Overheads hit down into the court: a shockwave on the floor under the contact.
 const SHOCK_SHOTS := ["SMASH", "SLICE_OVERHEAD", "OVERHEAD_SMASH", "BACKHAND_OVERHEAD"]
-const OUT_SKID := Color(0.78, 0.82, 0.62)   # pale ball fuzz on the run-off
-const OUT_SKID_TEXEL := 0.018   # 32 texels: about 0.58 m
 const TAPE_FROM := 0.82         # m: a net contact this high is the tape (as the net sound decides)
 const TICK_TEXEL := 0.03        # m per texel for the bounce tick (16 texels: about 0.5 m)
 const SHOCK_TEXEL := 0.06       # m of court per sheet texel (32 texels: about 1.9 m across)
 const GUST_SECONDS := 5.0       # a dust gust is over (motes home) after this
 const STAGGER := 1.0 / 60.0     # s between the pieces of a Big hit: burst, then sparks, then shockwave
 
-# Contact sprite per tier: sheet sprite, frames a second.
+# Contact sprite per tier: sheet sprite, frames a second, last frame held (s), then faded (s).
+# Slow enough to enjoy (user, build 248: "too fast, I can't enjoy them"): a Crisp star shows
+# for about 0.8 s, a Big burst about 1 s.
 const CONTACTS := {
-	Tier.QUIET: ["puff", 20.0],
-	Tier.QUIET_PLUS: ["star_small", 20.0],
-	Tier.CRISP: ["star", 24.0],
-	Tier.BIG: ["burst", 24.0],
+	Tier.QUIET: ["puff", 8.0, 0.0, 0.15],
+	Tier.QUIET_PLUS: ["star_small", 8.0, 0.08, 0.2],
+	Tier.CRISP: ["star", 9.0, 0.1, 0.25],
+	Tier.BIG: ["burst", 10.0, 0.1, 0.3],
 }
+const SMALL_FPS := 8.0          # the ball-event sprites (serve, tape, post, bounce tick)
 const PUFF_TINT := Color(0.86, 0.9, 0.92)
 const SPRITE_BACK := 0.12       # m back along the ball's flight: the sprite sits on the paddle side
 const SPRITE_DEPTH := 0.15      # m further from the camera than the ball: the ball draws over it
@@ -248,18 +249,12 @@ func _end_gust() -> void:
 	RenderingServer.global_shader_parameter_set("dust_gust_power", 0.0)
 
 ## A bounce on the court: a small pixel tick lying on the court in a muted zone colour (it took
-## over from the CPU-particle dust puff; the bounce ring is hit_feedback.gd's decal). A ball
-## landing out leaves a pale skid mark on the run-off along its flight instead.
+## over from the CPU-particle dust puff; the bounce ring is hit_feedback.gd's decal). The out-ball
+## skid mark was removed (user, build 248: skid marks are useless).
 func _on_bounce(at: Vector3) -> void:
 	if not ball_events_on or decals == null: return
 	var floor_at := Vector3(at.x, PickleballConstants.FLOOR_Y + 0.012, at.z)
-	var v: Vector3 = _ball_velocity()
-	var playing: bool = _game == null or _game.game_state == _game.GameState.PLAYING
-	if playing and is_out(at) and Vector2(v.x, v.z).length() > 1.0:
-		var dir := Vector3(v.x, 0.0, v.z).normalized()
-		decals.play("skid", floor_at + dir * 0.25, OUT_SKID, 20.0, OUT_SKID_TEXEL, 1.5, 1.0, FootworkFx.yaw_of(dir))
-		return
-	decals.play("tick", floor_at, bounce_tint(at), 20.0, TICK_TEXEL)
+	decals.play("tick", floor_at, bounce_tint(at), SMALL_FPS, TICK_TEXEL, 0.0, 0.15)
 
 ## Out of the court lines (a ball touching a line is in).
 static func is_out(at: Vector3) -> bool:
@@ -272,7 +267,7 @@ func _on_paddle_any(_team: int) -> void:
 	if not _sprites_on or _sprites_big_only or sprites == null or _game.ball == null: return
 	var at: Vector3 = _game.ball.global_position
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	sprites.play("puff", contact_place(at, _ball_velocity(), cam.global_position if cam != null else at + Vector3(0, 5, 8)), PUFF_TINT, 20.0)
+	sprites.play("puff", contact_place(at, _ball_velocity(), cam.global_position if cam != null else at + Vector3(0, 5, 8)), PUFF_TINT, SMALL_FPS, 1.0, 0.0, 0.15)
 
 ## A ball on the net post: a few short sparks off the post (the point ends there).
 func _on_rally_ended(_winner: int, reason: String, _detail: String) -> void:
@@ -280,8 +275,8 @@ func _on_rally_ended(_winner: int, reason: String, _detail: String) -> void:
 	post_ping(_game.ball.global_position)
 
 func post_ping(at: Vector3) -> void:
-	if _sparks_on and sparks != null: sparks.burst(at, -_ball_velocity(), 5, 70.0, 1.5, 3.5, 0.18, 0.32)
-	if _sprites_on and sprites != null: sprites.play("star_small", at, LIGHT_WARM, 20.0)
+	if _sparks_on and sparks != null: sparks.burst(at, -_ball_velocity(), 5, 70.0, 1.2, 3.0, 0.45, 0.8)
+	if _sprites_on and sprites != null: sprites.play("star_small", at, LIGHT_WARM, SMALL_FPS, 1.0, 0.08, 0.2)
 
 ## A ball into the net: the net already ripples (net_runtime.gd impacts); a ball on the tape also
 ## shows a small white puff where it clipped the cord.
@@ -292,7 +287,7 @@ func _check_net() -> void:
 	_net_impacts = n
 	if not ball_events_on or not _sprites_on or sprites == null or _game == null or _game.ball == null: return
 	var at: Vector3 = _game.ball.global_position
-	if at.y >= TAPE_FROM: sprites.play("puff", at, Color(1.0, 1.0, 0.96), 20.0)
+	if at.y >= TAPE_FROM: sprites.play("puff", at, Color(1.0, 1.0, 0.96), SMALL_FPS, 1.0, 0.0, 0.15)
 
 static func bounce_tint(at: Vector3) -> Color:
 	var z: float = absf(at.z)
@@ -302,7 +297,7 @@ static func bounce_tint(at: Vector3) -> Color:
 func _play_shock(at: Vector3) -> void:
 	stir_dust(Vector3(at.x, maxf(at.y * 0.6, 0.6), at.z), 1.0)
 	if not _shock_on or decals == null: return
-	decals.play("shock", Vector3(at.x, PickleballConstants.FLOOR_Y + 0.012, at.z), LIGHT_POWER, 20.0, SHOCK_TEXEL, 0.0, 0.08)
+	decals.play("shock", Vector3(at.x, PickleballConstants.FLOOR_Y + 0.012, at.z), LIGHT_POWER, 8.0, SHOCK_TEXEL, 0.05, 0.35)
 
 static func contact_tint(tier: int, perfect: bool, name_key: String) -> Color:
 	match tier:
@@ -319,7 +314,7 @@ func _play_contact(tier: int, perfect: bool, name_key: String, at: Vector3) -> v
 	var out: Vector3 = ball.linear_velocity if ball != null else Vector3.ZERO
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var where: Vector3 = contact_place(at, out, cam.global_position if cam != null else at + Vector3(0, 5, 8))
-	sprites.play(str(entry[0]), where, contact_tint(tier, perfect, name_key), float(entry[1]))
+	sprites.play(str(entry[0]), where, contact_tint(tier, perfect, name_key), float(entry[1]), 1.0, float(entry[2]), float(entry[3]))
 
 ## Where a contact sprite goes: back along the ball's flight (the paddle side) and a little
 ## further from the camera than the ball, so the ball always draws over it.

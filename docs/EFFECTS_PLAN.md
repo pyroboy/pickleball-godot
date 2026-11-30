@@ -105,3 +105,13 @@ the net only gained a white puff where a ball clips the tape.
   `scripts/ui/hit_timing_feedback.gd`, with its own switch.
 - Scoreboard and LED panels pulse when a rally is won.
 - Replaying effects in photo-mode rallies.
+
+## After the first phone look (build 248, 2026-11-30)
+
+User: the hit effects were too fast to enjoy, and the skid marks useless. Now a drive's star
+shows about 0.8 s and a smash burst about 1 s (fewer frames a second, last frame held, dithered
+fade); lights hold near their peak for a quarter of their life and glow down over 0.25 / 0.35 /
+0.6 s (Quiet+ / Crisp / Big); sparks live 0.8-1.4 s (Big) and fall a little floatier; the
+shockwave runs about 0.9 s. Skid streaks (sprint stops and out balls) are gone; scuffs and bounce
+ticks stay.
+

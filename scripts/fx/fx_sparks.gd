@@ -2,13 +2,14 @@ extends MultiMeshInstance3D
 ## Welding-style sparks (visual only; docs/EFFECTS_PLAN.md shared core 3). A fixed pool of short
 ## lines, each stretched along its own velocity: born white, cooling to yellow and orange (never
 ## a dull red, which vanishes on the green run-off and the maple), pulled by gravity and air drag,
-## one bounce off the court losing most of its speed, then sliding to a stop as it fades.
+## one bounce off the court losing most of its speed, then sliding to a stop as it fades (about a
+## second for a Big hit).
 ## Pooled (POOL lines, the oldest is reused), one MultiMesh, own RNG: the seeded AI's global
 ## generator is never drawn from. Runs in _process on game time, so a pause holds it.
 
 const POOL := 64
-const GRAVITY := 9.8
-const DRAG := 2.6               # 1/s
+const GRAVITY := 7.0          # a little floaty: the sparks hang long enough to enjoy
+const DRAG := 1.8               # 1/s
 const BOUNCE := 0.32            # vertical speed kept off the court
 const SKID := 0.45              # floor speed kept at the bounce
 const MIN_PIXELS := 1.6         # a line is never thinner than this many render pixels
@@ -58,7 +59,7 @@ func _init() -> void:
 
 ## Throw `count` sparks from `at`, around `direction` (any length) within `spread_deg`, at
 ## `speed_min`..`speed_max` m/s, each living `life_min`..`life_max` s.
-func burst(at: Vector3, direction: Vector3, count: int, spread_deg: float, speed_min: float, speed_max: float, life_min := 0.35, life_max := 0.6) -> void:
+func burst(at: Vector3, direction: Vector3, count: int, spread_deg: float, speed_min: float, speed_max: float, life_min := 0.8, life_max := 1.4) -> void:
 	var forward := direction.normalized() if direction.length() > 0.01 else Vector3.UP
 	var side := forward.cross(Vector3.UP)
 	if side.length() < 0.1: side = forward.cross(Vector3.RIGHT)
