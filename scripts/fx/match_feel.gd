@@ -33,11 +33,20 @@ signal shot_struck(hitter, name_key: String, speed: float, at: Vector3)
 
 const IN_COLOR := Color("5ff0ff")
 const OUT_COLOR := Color("ffab5c")
+## docs/FUN_PLAN.md B2.1: the landing ring turns grey with NO TIME when your footwork has no
+## way to the ball (same grey as the movement guide's NO TIME), and says SHORT for a ball
+## landing in the kitchen. Words carry the meaning; no glow.
+const NO_TIME_COLOR := Color("acbbc8")
+const NO_TIME_ENTRY := 0.1          # s without a plan before the ring turns grey (no flicker)
+const NO_TIME_NEAR := 2.5           # m: only for a landing near you (a far one is the partner's)
 const CuePriority = preload("res://scripts/ui/player_cue_priority.gd")
 const LabelPill = preload("res://scripts/ui/label_pill_3d.gd")
 const UiTheme = preload("res://scripts/ui/game_ui_theme.gd")
 ## Incoming landing this frame: 0 none, 1 in, 2 out (read by player_cue_priority.gd).
 var landing_state := 0
+## The landing ring's word this frame: "", "OUT", "NO TIME" or "SHORT" (logged on change).
+var landing_word := ""
+var _no_plan_seconds := 0.0
 
 var _game
 var _flashes: Array[MeshInstance3D] = []
@@ -238,19 +247,39 @@ func _update_landing() -> void:
 	var out: bool = show and RallyScorer.is_outside_painted_court(landing)
 	landing_state = (2 if out else 1) if show else 0
 	# One player cue at a time: the landing ring and chevrons only when they are the cue.
-	show = show and CuePriority.current(_game) in [CuePriority.LANDING, CuePriority.OUT]
+	# The ring stays on the court while the timing cue runs, so you still see where it lands.
+	show = show and CuePriority.current(_game) in [CuePriority.LANDING, CuePriority.OUT, CuePriority.TIMING]
 	_landing.visible = show
+	var word: String = ""
+	if show:
+		var controller = human.get("posture").human_contact if human.get("posture") != null else null
+		# No way to the ball: nothing in reach, no footwork running, and the only plan (if any) is
+		# a preparation pose the footwork can't reach in time.
+		var plan: Dictionary = controller.anticipated_contact if controller != null else {}
+		var no_plan: bool = controller != null and controller.contact.is_empty() and not controller.footwork.active and controller.phase < 0 and (plan.is_empty() or bool(plan.get("preparation_only", false)))
+		var near: bool = Vector2(landing.x - human.global_position.x, landing.z - human.global_position.z).length() <= NO_TIME_NEAR
+		_no_plan_seconds = _no_plan_seconds + get_process_delta_time() if no_plan and near and not out else 0.0
+		word = "OUT" if out else ("NO TIME" if _no_plan_seconds >= NO_TIME_ENTRY else ("SHORT" if absf(landing.z) < PickleballConstants.NON_VOLLEY_ZONE else ""))
+	else:
+		_no_plan_seconds = 0.0
+	if word != landing_word:
+		landing_word = word
+		if show: PerfMonitor.note("landing_cue", {"word": word, "z": snappedf(landing.z, 0.01), "t": snappedf(float(flight.get("first_bounce_time", -1.0)), 0.01)})
 	if not show:
 		_landing_label.visible = false
 		for chevron in _chevrons: chevron.visible = false
 		return
-	var color: Color = OUT_COLOR if out else IN_COLOR
+	var color: Color = OUT_COLOR if out else (NO_TIME_COLOR if word == "NO TIME" else IN_COLOR)
 	_landing_material.albedo_color = Color(color, 0.85)
 	# The ring closes in as the ball arrives, a simple timing cue.
 	var wide: float = 1.0 + clampf(float(flight.first_bounce_time), 0.0, 1.2) * 0.7
 	_landing.scale = Vector3(wide, 0.25, wide)
 	_landing.global_position = Vector3(landing.x, PickleballConstants.FLOOR_Y + 0.02, landing.z)
-	_landing_label.visible = out
+	_landing_label.visible = word != ""
+	if _landing_label.text != word and word != "":
+		_landing_label.text = word
+		_landing_label.modulate = color
+		LabelPill.fit(_landing_label)
 	_landing_label.global_position = Vector3(landing.x, PickleballConstants.FLOOR_Y + 0.95, landing.z)
 	var pulse: float = fmod(_clock * 2.2, 1.0)
 	for index in _chevrons.size():
