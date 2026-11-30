@@ -14,6 +14,7 @@ const SMASH_MIN_SPEED := 13.0      # m/s, moving down at least SMASH_MIN_DROP
 const SMASH_MIN_DROP := 1.5
 const PaddleDimensions = preload("res://scripts/paddle_dimensions.gd")
 const ShotNames = preload("res://scripts/shot_names.gd")
+const Courts = preload("res://scripts/environment/courts.gd")
 const ARC_SECONDS := 0.15          # how much of the paddle path the ribbon shows
 const ARC_FADE := 0.28
 const ARC_SAMPLES := 16
@@ -456,6 +457,7 @@ func _update_tap_sparks(real: float) -> void:
 		spark.visible = true
 
 func _spawn_dust(at: Vector3, size: float) -> void:
+	if Courts.current_id() == "club": return   # indoors no dust: shoe scuffs instead (fx/footwork_fx.gd)
 	for offset in [-0.14, 0.14]:
 		var puff := _dust[_next_dust]
 		_dust_age[_next_dust] = 0.0

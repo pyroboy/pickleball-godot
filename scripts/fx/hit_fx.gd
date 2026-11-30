@@ -9,6 +9,7 @@ extends Node3D
 const HitLight := preload("res://scripts/fx/hit_light.gd")
 const FxSparks := preload("res://scripts/fx/fx_sparks.gd")
 const FxSprites := preload("res://scripts/fx/fx_sprites.gd")
+const FootworkFx := preload("res://scripts/fx/footwork_fx.gd")
 const ShotNames := preload("res://scripts/shot_names.gd")
 
 enum Tier { QUIET, QUIET_PLUS, CRISP, BIG }
@@ -61,6 +62,7 @@ var light := HitLight.new()
 var sparks: FxSparks
 var sprites: FxSprites
 var decals: FxSprites           # flat on the court
+var footwork: FootworkFx        # shoe scuffs and skids (pack 2)
 var clock := 0.0
 var _game
 var _perfect_at := -INF         # game clock of the last PERFECT grade not yet used
@@ -113,6 +115,9 @@ func setup(game, match_feel) -> void:
 	add_child(sprites)
 	decals = FxSprites.new(16, true)
 	add_child(decals)
+	footwork = FootworkFx.new()
+	add_child(footwork)
+	footwork.setup(_game, self)
 	if _game != null and _game.ball != null and _game.ball.has_signal("bounced"):
 		_game.ball.bounced.connect(_on_bounce)
 	_read_settings()

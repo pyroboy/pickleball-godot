@@ -21,6 +21,7 @@ func _initialize() -> void:
 	_test_sprites()
 	_test_hits()
 	_test_presets()
+	_test_footwork()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -226,3 +227,69 @@ func _test_presets() -> void:
 	for i in 3: fx._process(Fx.STAGGER)
 	_check(fx.sprites.count_playing("burst") == 1 and fx.decals.count_playing("shock") == 0, "Calm smash: the burst, no shockwave")
 	fx.queue_free()
+
+func _fake(source: String) -> Object:
+	var script := GDScript.new()
+	script.source_code = source
+	script.reload()
+	return script.new()
+
+func _test_footwork() -> void:
+	var Foot = load("res://scripts/fx/footwork_fx.gd")
+	var leg = _fake("extends RefCounted\nvar right_contact_serial := 0\nvar left_contact_serial := 0\nvar right_foot_lock_pos := Vector3(0.15, 0.08, 3.0)\nvar left_foot_lock_pos := Vector3(-0.15, 0.08, 3.0)\n")
+	var player = _fake("extends Node3D\nvar leg_ik\nvar current_velocity := Vector3.ZERO\nvar is_jumping := false\n")
+	player.leg_ik = leg
+	root.add_child(player)
+	var fw = Foot.new()
+	root.add_child(fw)
+	fw.setup(null, null)
+	fw.track(player)
+	var dt := 1.0 / 60.0
+	# Ordinary running steps leave nothing.
+	player.current_velocity = Vector3(2.0, 0, 0)
+	for i in 30:
+		if i % 10 == 0: leg.right_contact_serial += 1
+		fw._process(dt)
+	_check(fw.played.scuff == 0, "ordinary steps leave no mark")
+	# A hard stop from a sprint: a scuff and a skid where the foot planted.
+	player.current_velocity = Vector3(5.0, 0, 0)
+	for i in 10: fw._process(dt)
+	player.current_velocity = Vector3(0.6, 0, 0)
+	leg.left_contact_serial += 1
+	fw._process(dt)
+	fw.marks.step(0.0, null)
+	_check(fw.marks.count_playing("scuff") == 1 and fw.marks.count_playing("skid") == 1, "a hard stop from a sprint scuffs and skids")
+	_check(absf(fw.marks._at[0].x - (-0.15)) < 0.01 and absf(fw.marks._at[0].y - 0.086) < 0.01, "the scuff is under the planted foot, on the court")
+	# Paused: nothing moves on.
+	var age: float = fw.marks._age[0]
+	fw._process(0.0)
+	fw.marks.step(0.0, null)
+	_check(fw.marks._age[0] == age, "paused holds the marks")
+	# Split-step landing: a faint pair. Jump landing: a scuff under each foot.
+	player.current_velocity = Vector3.ZERO
+	for i in 60: fw._process(dt)
+	leg.right_contact_serial += 1
+	leg.left_contact_serial += 1
+	fw._process(dt)
+	_check(fw.played.split == 1, "a split-step landing marks both feet")
+	player.is_jumping = true
+	fw._process(dt)
+	player.is_jumping = false
+	fw._process(dt)
+	_check(fw.played.jump == 1, "a jump landing marks both feet")
+	# Marks fade away by themselves.
+	fw.marks.step(Foot.MARK_HOLD + Foot.MARK_FADE + 0.2, null)
+	_check(fw.marks.alive == 0, "the marks fade away")
+	# Switched off: no marks.
+	var hf = _fake("extends RefCounted\nvar footwork_on := false\nfunc stir_dust(_a, _b): pass\n")
+	fw._fx = hf
+	var before: int = fw.played.scuff
+	player.current_velocity = Vector3(5.0, 0, 0)
+	for i in 10: fw._process(dt)
+	player.current_velocity = Vector3.ZERO
+	leg.left_contact_serial += 1
+	fw._process(dt)
+	_check(fw.played.scuff == before, "switched off: no marks")
+	_check(is_equal_approx(Foot.yaw_of(Vector3(1, 0, 0)), 0.0) and is_equal_approx(Foot.yaw_of(Vector3(0, 0, -1)), PI / 2.0), "skid streaks lie along the travel")
+	fw.queue_free()
+	player.queue_free()
