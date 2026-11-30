@@ -1728,6 +1728,8 @@ func _on_rally_ended(winner: int, reason: String, detail: String) -> void :
 		# Casual players get the reason in a few friendly words, from their side's
 		# view, inside the result banner (line calls included).
 		var told: Dictionary = preload("res://scripts/fault_explainer.gd").explain(reason, detail, winner, human_actor.team_id)
+		var dropped_line: String = _dropped_in_line(human_actor) if reason == "DOUBLE_BOUNCE" and not told.won else ""
+		if dropped_line != "": told.line = dropped_line
 		scoreboard_ui.show_fault(told.headline, told.line, 1 if told.won else -1)
 	elif not line_call:
 		scoreboard_ui.show_fault(reason.replace("_", " "), detail)
@@ -1754,6 +1756,23 @@ func _retry_point_settlement() -> void:
 		_reset_ball(false)
 		return
 	_on_point_scored(_settle_retry_team)
+
+## Why a ball died on your side (docs/FUN_PLAN.md B1b / B2.2), from what really happened: your
+## last press in this rally, whose ball the team claim said it was, where it bounced.
+func _dropped_in_line(human_actor) -> String:
+	var controller = human_actor.posture.human_contact if human_actor.get("posture") != null else null
+	var press: Dictionary = controller.last_press_end if controller != null else {}
+	var recent: bool = not press.is_empty() and Time.get_ticks_msec() - int(press.get("msec", 0)) < 2500
+	if recent and str(press.get("word", "")) == "TOO FAR": return "Too far to reach. Move sooner!"
+	if recent and str(press.get("word", "")) == "TOO LATE": return "Too late! Press as it comes."
+	var coord = get("team_coordination")
+	if coord != null:
+		for p in get_players():
+			if p == human_actor or p.team_id != human_actor.team_id: continue
+			var d: Dictionary = coord.last_decision_by_actor.get(p.get_actor_id(), {})
+			if not d.is_empty() and int(d.get("owner", -1)) == p.get_actor_id(): return "Your partner's ball."
+	if ball != null and absf(ball.global_position.z) < PickleballConstants.NON_VOLLEY_ZONE: return "Short ball. Step in!"
+	return ""
 
 func _on_point_scored(winning_team: int) -> void :
 	if _is_practice():

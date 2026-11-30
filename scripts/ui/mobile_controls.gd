@@ -851,6 +851,16 @@ func show_shot_feedback(shot_name: String, flick_dir: Vector2, touch: bool) -> v
 	_timing_word = ""
 	queue_redraw()
 
+## A press that can't reach the ball (docs/FUN_PLAN.md B1b): TOO FAR / TOO LATE in the
+## NO TIME grey, where the shot name would have shown.
+func show_miss_word(word: String) -> void:
+	_shot_fb_name = word
+	_shot_fb_dir = Vector2.ZERO
+	_shot_fb_color = Color("acbbc8")
+	_shot_fb_age = 0.0
+	_timing_word = ""
+	queue_redraw()
+
 ## The release timing word (PERFECT / GOOD / EARLY / LATE), above the shot name.
 var _timing_word := ""
 const TIMING_WORD_COLORS := {"PERFECT": Color("7dff9a"), "GOOD": Color("ffe5a3"), "EARLY": Color("ff6b5e"), "LATE": Color("ff6b5e")}

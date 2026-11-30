@@ -59,6 +59,8 @@ var hit: bool = false
 ## The open press (docs/FUN_PLAN.md B0): what was known at release, closed by one
 ## human_swing_end note (refused / cancelled / whiff / hit).
 var _press: Dictionary = {}
+## The last closed press (B1b): game.gd reads it to say why a ball died at your feet.
+var last_press_end: Dictionary = {}
 var _cancel_why: String = ""
 var _flight_id: int = -1
 # Perf: contact planning (Planner.select, with its heavy select_extended fallback)
@@ -784,7 +786,21 @@ func _note_swing_end(outcome: String, reason: String) -> void:
 	data["outcome"] = outcome
 	data["reason"] = reason
 	data["held_s"] = snappedf(elapsed, 0.01) if outcome != "refused" else 0.0
+	var word: String = miss_word(outcome, reason, float(data.get("ball_d", 0.0)))
+	data["word"] = word
 	PerfMonitor.note("human_swing_end", data)
+	last_press_end = data
+	last_press_end["msec"] = Time.get_ticks_msec()
+	# A press that can't make it says so at once (docs/FUN_PLAN.md B1b), never silently.
+	var controls = player.get_parent().get("mobile_controls")
+	if word != "" and controls != null and controls.has_method("show_miss_word"): controls.show_miss_word(word)
+
+## The word for a press that ended without a hit: TOO FAR (no way to the ball), TOO LATE (the
+## ball got there first). A ball your partner took, or a press with no ball coming, says nothing.
+static func miss_word(outcome: String, reason: String, ball_distance: float) -> String:
+	if outcome == "refused" and reason == "no_plan": return "TOO FAR" if ball_distance > 2.0 else "TOO LATE"
+	if outcome == "cancelled" and reason in ["no_contact", "double_bounce"]: return "TOO LATE"
+	return ""
 
 func cancel(suppress_hold: bool = true) -> void :
 	if not _press.is_empty(): _note_swing_end("cancelled", _cancel_why if _cancel_why != "" else "cancel")
