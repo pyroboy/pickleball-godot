@@ -1,6 +1,7 @@
 extends SceneTree
 ## Stage 2 settings check (docs/GAME_INTERFACE_UPDATE.md): gameplay.aim_speed and
-## gameplay.match_format default to 0 and read as 0 for any bad value; a --pin-settings run
+## gameplay.match_format default to 2 (Short window, Rally to 7: docs/FUN_PLAN.md B4.1) and
+## read as 0 for any bad value; a --pin-settings run
 ## reads its --set= pins and writes no settings file; the Settings > Gameplay tab shows both
 ## rows inside the viewport at 720x1280 and on a 375x667 pt phone (option buttons >= 44 pt,
 ## text >= 14 pt). Never saves: bad values go into the in-memory config only and are removed.
@@ -8,6 +9,8 @@ extends SceneTree
 ##   (it starts itself again with --pin-settings --set=... as a child process)
 
 const KEYS := ["gameplay.aim_speed", "gameplay.match_format"]
+## The new-player defaults (docs/FUN_PLAN.md B4.1); pinned runs keep 0.
+const DEFAULT_OF := {"gameplay.aim_speed": 2, "gameplay.match_format": 2}
 ## Stage 3 (s3-match-core): new keys, session overrides and the disabled-row note.
 const S3_ROW_KEYS := ["gameplay.aim_speed", "gameplay.match_format", "gameplay.assist_level"]
 const S3_BOOL_KEYS := ["gameplay.ai_skill_per_player", "gameplay.touch_stamp_fix", "interface.court_home"]
@@ -112,7 +115,7 @@ func _tick(delta: float) -> void:
 			_settings().clear_session_override(S3_OVERRIDE_KEY)
 			_step = 13; _wait = 0.1
 		13:
-			_override_row_check(_tag(), false, 0)
+			_override_row_check(_tag(), false, int(DEFAULT_OF[S3_OVERRIDE_KEY]))
 			_panel.queue_free(); _panel = null
 			# A panel built while the override is already in effect.
 			_settings().set_session_override(S3_OVERRIDE_KEY, 1)
@@ -145,13 +148,13 @@ func _value_checks() -> void:
 	var s := _settings()
 	var config: ConfigFile = s.get("_config")
 	for key in KEYS:
-		_check(s.DEFAULTS.has(key) and s.DEFAULTS[key] == 0, "%s in DEFAULTS as 0" % key)
+		_check(s.DEFAULTS.has(key) and s.DEFAULTS[key] == DEFAULT_OF[key], "%s in DEFAULTS as %d" % [key, DEFAULT_OF[key]])
 		var name: String = key.split(".")[1]
 		var had: bool = config.has_section_key("gameplay", name)
 		var saved: Variant = config.get_value("gameplay", name) if had else null
 		if had: config.erase_section_key("gameplay", name)
 		var v: Variant = s.get_value(key)
-		_check(typeof(v) == TYPE_INT and v == 0, "%s reads 0 by default (got %s)" % [key, str(v)])
+		_check(typeof(v) == TYPE_INT and v == DEFAULT_OF[key], "%s reads %d by default (got %s)" % [key, DEFAULT_OF[key], str(v)])
 		for bad in [7, -1, 3, "x", "", 1.5, true]:
 			config.set_value("gameplay", name, bad)
 			v = s.get_value(key)
@@ -255,7 +258,8 @@ func _row_check(tag: String, key: String) -> void:
 	var listed: Array = []
 	for i in opt.item_count: listed.append(opt.get_item_text(i))
 	_check(listed == names, "%s %s lists %s" % [tag, key, str(listed)])
-	_check(opt.selected == 0, "%s %s shows option 0 (%s)" % [tag, key, opt.get_item_text(maxi(opt.selected, 0))])
+	var want: int = int(DEFAULT_OF.get(key, 0))
+	_check(opt.selected == want, "%s %s shows option %d (%s)" % [tag, key, want, opt.get_item_text(maxi(opt.selected, 0))])
 	var row: Control = opt.get_parent()
 	var r: Rect2 = row.get_global_rect()
 	_check(view.encloses(r) and gameplay.get_global_rect().grow(1).encloses(opt.get_global_rect()), "%s %s row inside the viewport and scroller (%s)" % [tag, key, r])

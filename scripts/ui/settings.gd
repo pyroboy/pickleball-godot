@@ -47,7 +47,7 @@ const DEFAULTS: Dictionary = {
 	"audio.footsteps": 0.75, 
 	"gameplay.difficulty": 0,
 	"gameplay.court": 1,   # venue (scripts/environment/courts.gd): 0 Barangay Court, 1 Club Court (indoor, no audience, the default)
-	"gameplay.point_transition": 0, # Physical pickup remains the default.
+	"gameplay.point_transition": 1, # 0 Physical pickup, 1 Quick reset (default since docs/FUN_PLAN.md B4.1: short waits between points)
 	"gameplay.player_trait": 0,   # player_traits.gd PLAYER_OPTIONS: which shot variants your player favours
 	"gameplay.ai_style_partner": 0,
 	"gameplay.ai_style_opponent_one": 1,
@@ -57,8 +57,8 @@ const DEFAULTS: Dictionary = {
 	"gameplay.reaction_button": true, 
 	"gameplay.timing_vibration": true, 
 	"gameplay.aim_focus_seconds": 3.0,
-	"gameplay.aim_speed": 0,      # 0 Casual (aim slow motion, gameplay.aim_focus_seconds long), 1 Real speed (none), 2 Short window (0.3 s); read by solo_aim_focus.gd
-	"gameplay.match_format": 0,   # 0 To 11 side-out (today), 1 Side-out to 7, 2 Rally scoring to 7; read by match_format.gd and open play
+	"gameplay.aim_speed": 2,      # (default Short since docs/FUN_PLAN.md B4.1) 0 Casual (aim slow motion, gameplay.aim_focus_seconds long), 1 Real speed (none), 2 Short window (0.3 s); read by solo_aim_focus.gd
+	"gameplay.match_format": 2,   # (default Rally to 7 since docs/FUN_PLAN.md B4.1: a short first match where every rally scores) 0 To 11 side-out, 1 Side-out to 7, 2 Rally scoring to 7; read by match_format.gd and open play
 	"gameplay.movement_guide": false,
 	"gameplay.stamina_tips": true,
 	"video.blur_ball": true,       # motion blur parts (strength: video.motion_smear)
@@ -393,7 +393,8 @@ static func _pinned() -> bool:
 ## Defaults that differ in a bench or pinned tool run: benches keep playing the barangay court
 ## (ball kids, crowd) so every baseline in docs/BENCH_LOG.md stays comparable; pin
 ## `SETS=gameplay.court=1` to bench the Club Court.
-const PINNED_DEFAULTS: Dictionary = {"gameplay.court": 0}
+## Pinned runs (benches, tools) keep the pre-B4.1 match setup so bench results stay comparable.
+const PINNED_DEFAULTS: Dictionary = {"gameplay.court": 0, "gameplay.match_format": 0, "gameplay.point_transition": 0, "gameplay.aim_speed": 0}
 
 static func _int_choice(key: String, value: Variant) -> int:
 	return int(value) if typeof(value) == TYPE_INT and value >= 0 and value < int(INT_CHOICES[key]) else 0
