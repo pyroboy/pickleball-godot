@@ -62,9 +62,10 @@ static var stroke_stance_steps: bool = true  # footwork: while a stroke pose sho
 static var short_ball_footwork: bool = true  # B1a: steps of 0.6 m or less are a quick lunge step (no split, short plant/load); forward steps after the bounce run at full speed; a press made while the stick moved still gets help once the stick rests
 static var claim_travel_time: bool = true    # B1c: the AI partner counts your real footwork time (a ball you need a step for must leave you time to step); a ball you can't make is no longer "yours", so the partner may take it on your side
 static var human_dink_fit: bool = true       # B5.1: your soft shots name their tactic, so the dink fit (timing-based net margin) reaches you as it does the AI; a touch shot released over 0.45 s early is a mistimed (EARLY) one
+static var easy_patience_mono: bool = true   # B4.3: Easy tries low speed-ups no sooner and no more often than Medium (it used to start after 2 soft shots at 45%, Medium after 4 at 32%)
 
 const NAMES: Array[String] = [
-	"side_stretch", "side_stretch_distance", "feet_stay_planted", "split_real", "feet_set_contact", "lunge_step", "ai_stutter", "retreat_drop_step", "crossover_long", "braking_step", "split_mini", "serve_step_through", "side_strides", "side_lunge", "feet_and_knees", "backpedal_lead", "side_reverse", "side_spread_cap", "side_even_rhythm", "side_strides_fast", "side_strides_fast_only", "side_no_limp", "stroke_stance_steps", "short_ball_footwork", "claim_travel_time", "human_dink_fit", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
+	"side_stretch", "side_stretch_distance", "feet_stay_planted", "split_real", "feet_set_contact", "lunge_step", "ai_stutter", "retreat_drop_step", "crossover_long", "braking_step", "split_mini", "serve_step_through", "side_strides", "side_lunge", "feet_and_knees", "backpedal_lead", "side_reverse", "side_spread_cap", "side_even_rhythm", "side_strides_fast", "side_strides_fast_only", "side_no_limp", "stroke_stance_steps", "short_ball_footwork", "claim_travel_time", "human_dink_fit", "easy_patience_mono", "stroke_anchor_steps", "stroke_human_steps", "stroke_stride_steps", "hold_continues_prepose",
 	"single_physics_step", "display_paced_30", "human_plan_once", "touch_on_change",
 	"contact_idle_skip", "contact_lean", "card_redraw_on_change", "ai_plan_once", "crowd_offscreen_skip",
 	"material_prewarm", "env_bake_cache", "pose_math_cache", "swing_restore_light", "hand_turn_closed_form",
@@ -126,6 +127,7 @@ static func set_toggle(toggle_name: String, value: bool) -> void:
 		"short_ball_footwork": short_ball_footwork = value
 		"claim_travel_time": claim_travel_time = value
 		"human_dink_fit": human_dink_fit = value
+		"easy_patience_mono": easy_patience_mono = value
 		"stroke_anchor_steps": stroke_anchor_steps = value
 		"stroke_human_steps": stroke_human_steps = value
 		"stroke_stride_steps": stroke_stride_steps = value
@@ -160,6 +162,7 @@ static func get_toggle(toggle_name: String) -> bool:
 		"short_ball_footwork": return short_ball_footwork
 		"claim_travel_time": return claim_travel_time
 		"human_dink_fit": return human_dink_fit
+		"easy_patience_mono": return easy_patience_mono
 		"stroke_anchor_steps": return stroke_anchor_steps
 		"stroke_human_steps": return stroke_human_steps
 		"stroke_stride_steps": return stroke_stride_steps

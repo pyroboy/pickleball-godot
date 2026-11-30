@@ -42,6 +42,10 @@ const PATIENCE_ON := true
 const PATIENCE_START := [2, 4, 3]
 const PATIENCE_RAMP := [6.0, 8.0, 5.0]
 const PATIENCE_BASE := [0.45, 0.32, 0.6]
+## docs/FUN_PLAN.md B4.3 (switch easy_patience_mono): Easy no sooner or likelier than Medium,
+## so Easy is not the level that bangs low balls the most.
+const PATIENCE_START_EASY := 5
+const PATIENCE_BASE_EASY := 0.25
 const PATIENCE_MAX := 0.6
 ## Lowest ball (m relative to the tape) a patience speed-up is tried from, by difficulty. Hard
 ## rolls it from a little below the net (bench 2026-11-23: 200 of 267 Hard rally contacts were

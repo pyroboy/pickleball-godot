@@ -66,10 +66,11 @@ static func low_speedup_probability(context: Dictionary) -> float:
 	var excess: float = float(context.get("ball_height", 0.0)) - float(context.get("net_height", 1.0))
 	var d: int = clampi(int(context.get("difficulty", 1)), 0, 2)
 	if excess < float(Tuning.PATIENCE_MIN_EXCESS[d]): return 0.0
-	var run: float = float(context.get("soft_run", 0)) - float(Tuning.PATIENCE_START[d])
+	var easy_mono: bool = d == 0 and PerfToggles.easy_patience_mono
+	var run: float = float(context.get("soft_run", 0)) - float(Tuning.PATIENCE_START_EASY if easy_mono else Tuning.PATIENCE_START[d])
 	if run <= 0.0: return 0.0
 	var style_w: float = float(Styles.PROFILES[Styles.valid_id(context.get("style_id", 0))].weights.get("SPEED_UP", 1.0))
-	var p: float = float(Tuning.PATIENCE_BASE[d]) * clampf(run / float(Tuning.PATIENCE_RAMP[d]), 0.0, 1.0) * style_w
+	var p: float = float(Tuning.PATIENCE_BASE_EASY if easy_mono else Tuning.PATIENCE_BASE[d]) * clampf(run / float(Tuning.PATIENCE_RAMP[d]), 0.0, 1.0) * style_w
 	if excess > 0.0: p *= 1.5
 	# Tired: conserve (fewer risky low speed-ups); fresh: no extra (a low speed-up is a gamble).
 	return clampf(p * minf(1.0, stamina_aggression(context)) * grade_factor(context) * green_boost(context), 0.0, Tuning.PATIENCE_MAX)

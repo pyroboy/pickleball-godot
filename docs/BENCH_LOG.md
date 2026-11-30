@@ -3954,3 +3954,24 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (double_bounce 1) | rally 7.2s, between 7.7s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: IDENTICAL to b5_ai_on: contact vibration is presentation only.
+
+## 2026-11-30 12:48 · b43_easy_off · bench
+- Objective: B4.3: does easy_patience_mono make Easy try low speed-ups no more often than Medium without shortening Easy rallies? keep if Easy low speed-ups per 100 kitchen shots <= Medium's and rally median does not drop by more than 1
+- Seeds: 1 × 180 s · wall 33 s
+- Data:
+  - Points 3 (ball_in_net 2, double_bounce 1) | rally 49.5s, between 8.8s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: base for b43_easy_on.
+
+## 2026-11-30 12:49 · b43_easy_on · bench
+- Objective: B4.3: does easy_patience_mono make Easy try low speed-ups no more often than Medium without shortening Easy rallies? keep if Easy low speed-ups per 100 kitchen shots <= Medium's and rally median does not drop by more than 1
+- Seeds: 1 × 180 s · wall 33 s
+- Data:
+  - Points 3 (ball_in_net 2, double_bounce 1) | rally 49.5s, between 8.8s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: inconclusive: the patience speed-up was never reached in 180 s (Easy and Medium alike: 3 speed-ups in about 120 kitchen shots, none from a low ball; 3 points, Easy rallies median 53 shots), so on and off play the same. Kept on (it only brings Easy's low speed-ups down to Medium's start and chance). Next: read it from the B0 phone logs, or force long dink runs, before any retune.
+
+## 2026-11-30 12:49 · b43_medium · bench
+- Objective: B4.3: does easy_patience_mono make Easy try low speed-ups no more often than Medium without shortening Easy rallies? keep if Easy low speed-ups per 100 kitchen shots <= Medium's and rally median does not drop by more than 1 (Medium reference)
+- Seeds: 1 × 180 s · wall 33 s
+- Data:
+  - Points 3 (ball_in_net 2, double_bounce 1) | rally 33.6s, between 9.8s, serve wait 0.8s | serves 4, faulted at the hit 0
+- Verdict: reference for b43: Medium also made no low speed-up in 180 s.
