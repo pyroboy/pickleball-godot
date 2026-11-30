@@ -270,6 +270,9 @@ func _show(tf: float, shutter: float) -> void:
 	for player in players:
 		rigs.append(_history._rig(player))
 		skins.append(_history._skin(player))
+	# Skirt cloth follows the replay as in photo mode (photo_history.show_back): stepped tick by tick
+	# up to the shown tick (restarting at rest a little earlier after a jump back or between shots).
+	_history._step_skirts(rigs, int(floor(clampf(tf, 0.0, float(_count() - 1)))), _count())
 	var gap: float = maxf(shutter, 0.02)
 	var paddle_before: Array = []
 	for back in [2.0, 1.0, 0.0]:
