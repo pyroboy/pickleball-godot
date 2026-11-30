@@ -17,6 +17,7 @@ func _initialize() -> void:
 	_test_light()
 	_test_shaders()
 	_test_sparks()
+	_test_sprites()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -112,3 +113,35 @@ func _test_sparks() -> void:
 	_check(end.r > 0.9 and end.g > 0.4, "sparks cool to orange, never a dull red (%s)" % str(end))
 	_check(Sparks.spark_color(0.0).b > 0.9 and Sparks.spark_color(1.0).a == 0.0, "born white, gone at the end")
 	sp.free()
+
+func _test_sprites() -> void:
+	var Sprites = load("res://scripts/fx/fx_sprites.gd")
+	var Fx = load("res://scripts/fx/hit_fx.gd")
+	# The sheet layout matches the drawing tool's, and the sheet is the size it says.
+	var py: String = FileAccess.get_file_as_string("res://tools/make_fx_sheet.py")
+	for key in Sprites.SHEET:
+		var e: Array = Sprites.SHEET[key]
+		_check(py.contains('"%s": (%d, %d, %d, %d, %d)' % [key, e[0], e[1], e[2], e[3], e[4]]), "sheet layout matches the drawing tool: %s" % key)
+		_check(e[0] + e[2] * e[4] <= int(Sprites.SHEET_SIZE.x) and e[1] + e[3] <= int(Sprites.SHEET_SIZE.y), "%s fits the sheet" % key)
+	var tex: Texture2D = load("res://assets/fx/fx_sheet.png")
+	_check(tex != null and tex.get_size() == Sprites.SHEET_SIZE, "the sheet loads at %s" % str(Sprites.SHEET_SIZE))
+	for tier in Fx.CONTACTS:
+		_check(Sprites.SHEET.has(Fx.CONTACTS[tier][0]), "tier %d plays a sprite on the sheet" % tier)
+	var sp = Sprites.new(4, false)
+	sp.play("star", Vector3(0, 1, 0), Color.YELLOW, 24.0)
+	sp.step(0.0, null)
+	_check(sp.alive == 1, "a sprite shows on its first frame")
+	sp.step(0.0, null)
+	_check(sp._age[0] == 0.0, "no time (paused) holds it")
+	sp.step(Sprites.duration("star", 24.0, 0.0, 0.0) + 0.01, null)
+	_check(sp.alive == 0, "it is gone after its frames (%.2f s)" % Sprites.duration("star", 24.0, 0.0, 0.0))
+	for i in 9: sp.play("puff", Vector3.ZERO, Color.WHITE)
+	sp.step(0.0, null)
+	_check(sp.alive == 4, "the pool caps the sprites (%d)" % sp.alive)
+	sp.free()
+	# Contact sprites sit behind the ball for the camera.
+	var cam := Vector3(0, 6, 9)
+	for v in [Vector3(0, 2, -12), Vector3(0, -3, 10), Vector3(8, 0, 0), Vector3.ZERO]:
+		var at := Vector3(0.5, 1.0, 4.0)
+		var place: Vector3 = Fx.contact_place(at, v, cam)
+		_check(place.distance_to(cam) > at.distance_to(cam) + 0.05, "the contact sprite is behind the ball for the camera (ball flying %s)" % str(v))

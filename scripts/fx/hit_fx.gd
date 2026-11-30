@@ -8,6 +8,8 @@ extends Node3D
 
 const HitLight := preload("res://scripts/fx/hit_light.gd")
 const FxSparks := preload("res://scripts/fx/fx_sparks.gd")
+const FxSprites := preload("res://scripts/fx/fx_sprites.gd")
+const ShotNames := preload("res://scripts/shot_names.gd")
 
 enum Tier { QUIET, QUIET_PLUS, CRISP, BIG }
 
@@ -37,8 +39,20 @@ const SPARKS := {
 	Tier.BIG: [16, 60.0, 2.5, 6.5],
 }
 
+# Contact sprite per tier: sheet sprite, frames a second.
+const CONTACTS := {
+	Tier.QUIET: ["puff", 20.0],
+	Tier.QUIET_PLUS: ["star_small", 20.0],
+	Tier.CRISP: ["star", 24.0],
+	Tier.BIG: ["burst", 24.0],
+}
+const PUFF_TINT := Color(0.86, 0.9, 0.92)
+const SPRITE_BACK := 0.12       # m back along the ball's flight: the sprite sits on the paddle side
+const SPRITE_DEPTH := 0.15      # m further from the camera than the ball: the ball draws over it
+
 var light := HitLight.new()
 var sparks: FxSparks
+var sprites: FxSprites
 var clock := 0.0
 var _game
 var _perfect_at := -INF         # game clock of the last PERFECT grade not yet used
@@ -46,6 +60,7 @@ var _last_human_hit := -INF
 var _last_human_tier := Tier.QUIET
 var _light_on := true
 var _sparks_on := true
+var _sprites_on := true
 var _was_lit := false
 
 ## The tier of a hit: soft play quiet, a PERFECT on it a small accent, power and PERFECT on
@@ -76,6 +91,8 @@ func setup(game, match_feel) -> void:
 	sparks = FxSparks.new()
 	sparks.floor_y = PickleballConstants.FLOOR_Y
 	add_child(sparks)
+	sprites = FxSprites.new(24, false)
+	add_child(sprites)
 	_read_settings()
 
 func _exit_tree() -> void:
@@ -96,6 +113,8 @@ func _read_settings() -> void:
 	if not _light_on: light.clear()
 	_sparks_on = bool(get_value.call("video.fx_sparks", true))
 	if not _sparks_on and sparks != null: sparks.clear()
+	_sprites_on = bool(get_value.call("video.fx_sprites", true))
+	if not _sprites_on and sprites != null: sprites.clear()
 
 func _on_grade(grade: String) -> void:
 	if grade != "PERFECT": return
@@ -120,7 +139,30 @@ func _on_shot(hitter, name_key: String, speed: float, at: Vector3) -> void:
 	var tier: int = tier_for(name_key, perfect, speed)
 	if hitter != null and hitter == human: _last_human_tier = tier_for(name_key, false, speed)
 	_play_light(tier, perfect, at, card_flash, false)
+	_play_contact(tier, perfect, name_key, at)
 	_play_sparks(tier, at)
+
+static func contact_tint(tier: int, perfect: bool, name_key: String) -> Color:
+	match tier:
+		Tier.QUIET: return PUFF_TINT
+		Tier.QUIET_PLUS: return LIGHT_PERFECT
+		Tier.CRISP: return ShotNames.color(name_key)
+	return Color(1.0, 0.95, 0.7) if perfect else LIGHT_POWER
+
+func _play_contact(tier: int, perfect: bool, name_key: String, at: Vector3) -> void:
+	if not _sprites_on or sprites == null or not CONTACTS.has(tier): return
+	var entry: Array = CONTACTS[tier]
+	var ball = _game.ball if _game != null else null
+	var out: Vector3 = ball.linear_velocity if ball != null else Vector3.ZERO
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var where: Vector3 = contact_place(at, out, cam.global_position if cam != null else at + Vector3(0, 5, 8))
+	sprites.play(str(entry[0]), where, contact_tint(tier, perfect, name_key), float(entry[1]))
+
+## Where a contact sprite goes: back along the ball's flight (the paddle side) and a little
+## further from the camera than the ball, so the ball always draws over it.
+static func contact_place(at: Vector3, ball_velocity: Vector3, camera: Vector3) -> Vector3:
+	var where: Vector3 = at - (ball_velocity.normalized() * SPRITE_BACK if ball_velocity.length() > 0.1 else Vector3.ZERO)
+	return where + (where - camera).normalized() * SPRITE_DEPTH
 
 func _play_sparks(tier: int, at: Vector3) -> void:
 	if not _sparks_on or sparks == null or not SPARKS.has(tier): return

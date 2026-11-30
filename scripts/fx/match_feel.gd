@@ -187,16 +187,8 @@ func _handle_hit() -> void:
 		_spawn_label(hitter, name_key)
 		if Vector2(hitter.current_velocity.x, hitter.current_velocity.z).length() > 3.5:
 			_spawn_dust(hitter.global_position, 0.5)   # lunge
-	if speed < FLASH_MIN_SPEED: return
-	var smash: bool = kind == "SMASH"
-	var strength: float = clampf((speed - FLASH_MIN_SPEED) / 9.0, 0.0, 1.0)
-	var flash: MeshInstance3D = _flashes[_next_flash]
-	_flash_age[_next_flash] = 0.0
-	_flash_size[_next_flash] = lerpf(0.28, 0.6, strength) + (0.45 if smash else 0.0)
-	_next_flash = (_next_flash + 1) % _flashes.size()
-	flash.global_position = ball.global_position
-	(flash.material_override as StandardMaterial3D).albedo_color = Color(1.0, 0.72, 0.3, 0.6) if smash else Color(1.0, 1.0, 0.9, 0.5)
-	flash.visible = true
+	# The contact flash is HitFx's sprite and light by shot tier now (fx/hit_fx.gd); the flash
+	# spheres stay for the partner tap.
 
 func _on_rally_ended(winner: int, reason: String, _detail: String) -> void:
 	_rally_hits = 1
