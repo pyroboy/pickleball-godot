@@ -56,6 +56,10 @@ var motion_context: Dictionary = {}
 var preparation_motion_context: Dictionary = {}
 var queued_movement_allowed: = false
 var hit: bool = false
+## The open press (docs/FUN_PLAN.md B0): what was known at release, closed by one
+## human_swing_end note (refused / cancelled / whiff / hit).
+var _press: Dictionary = {}
+var _cancel_why: String = ""
 var _flight_id: int = -1
 # Perf: contact planning (Planner.select, with its heavy select_extended fallback)
 # ran every physics tick while a ball was incoming, up to ~170 ms in one frame.
@@ -214,7 +218,9 @@ func _perf_update(delta: float) -> void:
 		_superblock_clock = 0.0
 		anticipation_path.clear()
 		if footwork.active and phase <= 0:
-			if phase == 0: cancel()
+			if phase == 0:
+				_cancel_why = _lost_reason(ball) if ball != null else "no_ball"
+				cancel()
 			else: footwork.cancel("flight no longer incoming")
 	if _held_pose_pending: _flush_held_pose()
 	var preparation: Dictionary = preparation_contact()
@@ -676,7 +682,10 @@ func request_swing(ratio: float) -> bool:
 	_superblock_held_last = false
 	if phase >= 0: return false
 	var ball = player._get_ball_ref()
-	if ball == null or ball.flight_id != _flight_id: return false
+	if ball == null or ball.flight_id != _flight_id:
+		_press = _press_facts({}, ball)
+		_note_swing_end("refused", "not_tracking")
+		return false
 	var action_game = player.get_parent()
 	_released_joint_path = false
 	# The Erne marker (special_moments.gd) means "an Erne is on here": HIT takes it.
@@ -696,6 +705,8 @@ func request_swing(ratio: float) -> bool:
 		footwork.activate_plan(anticipated_contact, player._get_ball_ref())
 	var preparation: Dictionary = preparation_contact()
 	if contact.is_empty() and not footwork.active and preparation.is_empty():
+		_press = _press_facts({}, ball)
+		_note_swing_end("refused", "no_plan")
 		cancel()
 		return false
 	_released_joint_path = true
@@ -705,6 +716,7 @@ func request_swing(ratio: float) -> bool:
 	release_error = NAN
 	if not timed.is_empty() and timed.get("def") != null and is_finite(float(timed.get("time", NAN))):
 		release_error = float(timed.time) - float(timed.def.ft_duration_strike) - preload("res://scripts/gameplay_tuning.gd").TIMING_CENTRE
+	_press = _press_facts(timed, ball)
 
 
 	queued_movement_allowed = contact.is_empty() or footwork.active and not footwork.ready_to_strike() or Vector2(player.current_velocity.x, player.current_velocity.z).length() > 0.35
@@ -740,7 +752,43 @@ func request_swing(ratio: float) -> bool:
 	_remember_sweep(player._get_ball_ref())
 	return true
 
+## What a press knew at release (B0 of docs/FUN_PLAN.md): read by human_swing_end only.
+func _press_facts(timed: Dictionary, ball) -> Dictionary:
+	var facts: Dictionary = {"flight": int(ball.flight_id) if ball != null else -1,
+		"bounces": int(ball.bounces_since_last_hit) if ball != null else -1,
+		"fw": str(footwork.state), "fw_active": bool(footwork.active), "fw_why": str(footwork.cancel_reason),
+		"stick": bool(footwork.suppressed), "stamina": snappedf(float(player.stamina.value), 0.1) if player.get("stamina") != null else -1.0}
+	if ball != null:
+		var gap: Vector3 = ball.global_position - player.global_position
+		facts["ball_d"] = snappedf(Vector2(gap.x, gap.z).length(), 0.01)
+		facts["ball_h"] = snappedf(ball.global_position.y, 0.01)
+	if not timed.is_empty():
+		facts["t_contact"] = snappedf(float(timed.get("time", NAN)), 0.01)
+		facts["plan_d"] = snappedf(float(timed.get("distance", footwork.plan.get("distance", -1.0))), 0.01)
+		facts["prep_only"] = bool(timed.get("preparation_only", false))
+	elif not footwork.plan.is_empty():
+		facts["plan_d"] = snappedf(float(footwork.plan.get("distance", -1.0)), 0.01)
+	return facts
+
+func _lost_reason(ball) -> String:
+	if ball == null or not ball.is_in_play: return "dead_ball"
+	if ball.bounces_since_last_hit >= 2: return "double_bounce"
+	if ball.last_hit_by == player.player_num: return "own_hit"
+	if ball.flight_id != swing_flight_id: return "new_flight"
+	return "lost"
+
+func _note_swing_end(outcome: String, reason: String) -> void:
+	if _press.is_empty(): return
+	var data: Dictionary = _press
+	_press = {}
+	data["outcome"] = outcome
+	data["reason"] = reason
+	data["held_s"] = snappedf(elapsed, 0.01) if outcome != "refused" else 0.0
+	PerfMonitor.note("human_swing_end", data)
+
 func cancel(suppress_hold: bool = true) -> void :
+	if not _press.is_empty(): _note_swing_end("cancelled", _cancel_why if _cancel_why != "" else "cancel")
+	_cancel_why = ""
 	superblock_hint = {}
 	_superblock_held_last = false
 	_preparation_hold_suppressed = suppress_hold and Input.is_action_pressed("ui_accept")
@@ -804,6 +852,7 @@ func _advance_swing(delta: float, ball) -> void :
 			_apply_visual()
 			return
 		if contact.is_empty() or not same_flight:
+			_cancel_why = _lost_reason(ball) if not same_flight else "no_contact"
 			cancel()
 			posture.transition_pose_blend = visual_pose
 			return
@@ -865,6 +914,7 @@ func _advance_swing(delta: float, ball) -> void :
 					if hit: game.clear_frozen_spin_selection()
 			if callback_epoch != ball.contact_callback_epoch(): return
 			if hit or elapsed >= strike_time + 0.1:
+				_note_swing_end("hit" if hit else "whiff", "" if hit else "strike_missed")
 				player.get_parent().release_aim_target()
 				_finish_start_pose = visual_pose
 				phase = 2
@@ -1137,6 +1187,7 @@ func notify_physical_hand_contact(evidence: Dictionary) -> void:
 	# authority already verified and applied its un-aimed normal impulse.
 	if phase not in [1, 2]: return
 	hit = true
+	_note_swing_end("hit", "")
 	last_contact_evidence = evidence.duplicate(true)
 	_finish_start_pose = visual_pose
 	phase = 2
@@ -1177,6 +1228,7 @@ func settle_contact_intent(intent: Dictionary, certificate: Dictionary) -> Dicti
 func finish_contact_intent(intent: Dictionary) -> void:
 	if not contact_intent_is_current(intent): return
 	if elapsed >= strike_time + .1:
+		_note_swing_end("whiff", "strike_missed")
 		player.get_parent().release_aim_target()
 		_finish_start_pose = visual_pose
 		phase = 2; elapsed = 0.0

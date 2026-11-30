@@ -707,6 +707,7 @@ func _wire_settings() -> void :
 	_apply_setting("gameplay.difficulty", s.call("get_value", "gameplay.difficulty", 0))
 	_apply_setting("gameplay.reaction_delay", s.call("get_value", "gameplay.reaction_delay", 0.0))
 	if RuntimePolicy.autoplay: _note_bench_settings(s)
+	else: _note_match_settings(s)
 	_apply_setting("video.shadow_quality", s.call("get_value", "video.shadow_quality", 1))
 	if s.has_signal("settings_changed") and not s.settings_changed.is_connected(_apply_setting):
 		s.settings_changed.connect(_apply_setting)
@@ -735,6 +736,14 @@ func _note_bench_settings(s: Node) -> void:
 			levels.append(ai_level_for(pa) if pa != null else -1)
 		note["ai_levels"] = levels
 	PerfMonitor.note("bench_settings", note)
+
+## Phone and Mac play (docs/FUN_PLAN.md B0): the settings that shape a match, once per
+## match start, so a phone log says which difficulty and format it was played on.
+func _note_match_settings(s: Node) -> void:
+	var note: Dictionary = {"difficulty": ai_difficulty}
+	for key in ["gameplay.match_format", "gameplay.point_transition", "gameplay.aim_speed", "gameplay.assist_level", "gameplay.stamina_bars", "gameplay.ai_skill_per_player"]:
+		note[key.trim_prefix("gameplay.")] = s.call("get_value", key)
+	PerfMonitor.note("match_settings", note)
 
 func _apply_setting(key: String, value: Variant) -> void :
 	var styles = preload("res://scripts/ai_playing_styles.gd")
