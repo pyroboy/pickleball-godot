@@ -1,0 +1,173 @@
+[gd_resource type="Resource" script_class="PostureDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://dcwratt6mjxjp" path="res://scripts/stroke_body_keyframe.gd" id="1"]
+[ext_resource type="Script" uid="uid://c4e2paj0madt2" path="res://scripts/posture_definition.gd" id="2"]
+
+[sub_resource type="Resource" id="Resource_kmtjt"]
+script = ExtResource("1")
+values = {
+"back_foot_back": -0.12,
+"body_pitch_deg": 8.43643622,
+"body_roll_deg": -2.97383743,
+"body_yaw_deg": -8,
+"crouch_amount": 0.01999999999999999,
+"front_foot_forward": 0.16,
+"head_pitch_deg": -28.0,
+"head_track_ball_weight": 0.8,
+"head_yaw_deg": 0.0,
+"hip_yaw_deg": -8.4464591,
+"lead_foot": 1,
+"left_elbow_pole": Vector3(-0.4683184, -0.3051666, -0.21623014),
+"left_foot_offset": Vector3(0, 0, 0),
+"left_foot_yaw_deg": 5.0,
+"left_hand_mode": 4,
+"left_hand_offset": Vector3(-0.14999926, -0.34272137, -0.43678132),
+"left_knee_pole": Vector3(0, 0, 0),
+"left_shoulder_rotation_deg": Vector3(-0.4390145, 7.5401635, 0.24493554),
+"paddle_pitch_sign_source": 1,
+"paddle_pitch_signed_deg": 5.0,
+"paddle_roll_sign_source": 1,
+"paddle_roll_signed_deg": 0.0,
+"paddle_yaw_sign_source": 1,
+"paddle_yaw_signed_deg": 0.0,
+"right_elbow_pole": Vector3(0.47970116, -0.34803337, -0.22019278),
+"right_foot_offset": Vector3(0, 0, 0),
+"right_foot_yaw_deg": -10.0,
+"right_hand_offset": Vector3(0, 0, 0),
+"right_knee_pole": Vector3(0, 0, 0),
+"right_shoulder_rotation_deg": Vector3(-0.12004473, -8.0, 0.0744231),
+"spine_curve_deg": -15.8790353,
+"stance_width": 0.48,
+"torso_pitch_deg": -14.50156498,
+"torso_roll_deg": 8.40985165,
+"torso_yaw_deg": -19.2755878,
+"weight_shift": 0.68144257,
+"body_position_offset": Vector3(-0.013534113, 0.0, -0.007945136),
+"elbow_swivel_weight": 1.0,
+"right_elbow_swivel_deg": -28.31304144,
+"shoulder_protraction_m": 0.00465253,
+"paddle_in_hand_rotation_deg": -6.39311283,
+"left_elbow_swivel_deg": 8.69221493
+}
+
+[sub_resource type="Resource" id="Resource_0wkbi"]
+script = ExtResource("1")
+values = {
+"back_foot_back": -0.12,
+"body_pitch_deg": -0.639230393,
+"body_roll_deg": 1.151754587,
+"body_yaw_deg": 10,
+"crouch_amount": 0.092039931,
+"front_foot_forward": 0.16,
+"head_pitch_deg": -12.53883967,
+"head_track_ball_weight": 0.8,
+"head_yaw_deg": -23.4940271,
+"hip_yaw_deg": 6.20359785,
+"lead_foot": 1,
+"left_elbow_pole": Vector3(-0.44943142, -0.38136002, -0.24327753),
+"left_foot_offset": Vector3(0, 0, 0),
+"left_foot_yaw_deg": 5.0,
+"left_hand_mode": 4,
+"left_hand_offset": Vector3(-0.22466789, -0.35308528, -0.29728237),
+"left_knee_pole": Vector3(0, 0, 0),
+"left_shoulder_rotation_deg": Vector3(0.09632776, 9.560861, 1.3368822),
+"paddle_pitch_sign_source": 1,
+"paddle_pitch_signed_deg": 5.0,
+"paddle_roll_sign_source": 1,
+"paddle_roll_signed_deg": 0.0,
+"paddle_yaw_sign_source": 1,
+"paddle_yaw_signed_deg": 0.0,
+"right_elbow_pole": Vector3(0.4800933, -0.3513286, -0.21960904),
+"right_foot_offset": Vector3(0, 0, 0),
+"right_foot_yaw_deg": 20.0,
+"right_hand_offset": Vector3(0, 0, 0),
+"right_knee_pole": Vector3(0, 0, 0),
+"right_shoulder_rotation_deg": Vector3(0.0, -8.079079, 0.0),
+"spine_curve_deg": 0.091300221,
+"stance_width": 0.48,
+"torso_pitch_deg": -2.30120808,
+"torso_roll_deg": 2.093767558,
+"torso_yaw_deg": 17.09119984,
+"weight_shift": -0.23501316,
+"body_position_offset": Vector3(-0.001012724, -0.0020368658, -0.11399365),
+"elbow_swivel_weight": 1.0,
+"right_elbow_swivel_deg": -74.4841831,
+"shoulder_protraction_m": 0.0,
+"paddle_in_hand_rotation_deg": -28.35866996,
+"left_elbow_swivel_deg": -48.0953002
+}
+
+[resource]
+script = ExtResource("2")
+posture_id = 1
+display_name = "Forward"
+paddle_forehand_mul = 0.055783422
+paddle_forward_mul = 0.42224515
+paddle_y_offset = 0.123474042
+paddle_pitch_signed_deg = 5.0
+paddle_pitch_sign_source = 1
+paddle_yaw_sign_source = 1
+paddle_roll_sign_source = 1
+has_zone = true
+zone_x_min = -0.059
+zone_x_max = 0.341
+zone_y_min = 0.8757
+zone_y_max = 1.2757
+zone_forward_offset = 0.4197
+right_elbow_path = null
+left_elbow_path = null
+right_elbow_pole = Vector3(0.47497535, -0.35219204, -0.21559067)
+right_shoulder_rotation_deg = Vector3(-0.4101728, -7.7747808, -0.115409404)
+left_hand_mode = 4
+left_hand_offset = Vector3(-0.415873, -0.222966, -0.28506568)
+left_elbow_pole = Vector3(-0.55229604, -0.23994727, -0.10989954)
+left_shoulder_rotation_deg = Vector3(-10.998977, 8.616566, 2.1224267)
+stance_width = 0.48
+front_foot_forward = 0.16
+back_foot_back = -0.12
+right_foot_yaw_deg = 30.1759066
+left_foot_yaw_deg = 5.0
+lead_foot = 1
+crouch_amount = 0.109493619
+weight_shift = 0.098650874
+hip_yaw_deg = -1.396444877
+head_yaw_deg = 22.63529643
+head_pitch_deg = 17.06128512
+head_track_ball_weight = 0.8
+charge_paddle_offset = Vector3(-0.1731205, -0.20227186, -0.14966393)
+charge_hip_coil_deg = 2.0
+charge_back_foot_load = 0.25
+ft_paddle_offset = Vector3(-0.03338838, 0.21075532, 0.25472048)
+ft_hip_uncoil_deg = 2.0
+ft_front_foot_load = 0.8
+ft_duration_strike = 0.1
+ft_duration_sweep = 0.2
+ft_duration_settle = 0.18
+ft_duration_hold = 0.06
+ft_ease_curve = 2
+windup_body = SubResource("Resource_0wkbi")
+follow_through_body = SubResource("Resource_kmtjt")
+charge_duration = 0.32
+notes = "Three body/paddle keyframes tuned for shared trajectory contact. Backhand uses left paddle hand; support hand is released. Low strokes lift, center volleys block, overheads finish downward."
+last_tuned_by = "Codex"
+last_tuned_at = "2026-09-30"
+right_elbow_swivel_deg = -56.5173448
+elbow_swivel_weight = 1.0
+torso_yaw_deg = 3.34305141
+torso_pitch_deg = -15.0693074
+torso_roll_deg = 4.99885983
+spine_curve_deg = 4.491713094
+shoulder_protraction_m = 0.0000948
+body_position_offset = Vector3(0.012515157, -0.049012348, -0.038746558)
+body_pitch_deg = 8.70143518
+body_roll_deg = 5.10779686
+speed_strike_start = 0.5
+speed_strike_end = 1.5
+speed_finish_start = 3.0
+speed_finish_end = 0.0
+paddle_pitch_base_deg = -2.93643474
+paddle_yaw_base_deg = -2.59761005
+paddle_roll_base_deg = -58.9918895
+paddle_in_hand_rotation_deg = -16.65781257
+charge_paddle_rotation_deg = Vector3(-36.58243, -8.087513, -50.912636)
+ft_paddle_rotation_deg = Vector3(-2.58387, 21.11056, -29.737783)

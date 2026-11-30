@@ -262,5 +262,60 @@
   "time": "2026-11-26T07:43:06",
   "notes": [],
   "comment": ""
+ },
+ {
+  "pose": "s08",
+  "version": 5,
+  "stars": 3,
+  "aspects": {},
+  "by": "user",
+  "source": "phone",
+  "time": "2026-11-27T20:27:32",
+  "notes": [],
+  "comment": ""
+ },
+ {
+  "pose": "s15",
+  "version": 11,
+  "stars": 2,
+  "aspects": {},
+  "by": "user",
+  "source": "phone",
+  "time": "2026-11-27T20:27:32",
+  "notes": [],
+  "comment": ""
+ },
+ {
+  "pose": "s11",
+  "version": 12,
+  "stars": 2,
+  "aspects": {},
+  "by": "user",
+  "source": "phone",
+  "time": "2026-11-27T20:27:33",
+  "notes": [],
+  "comment": ""
+ },
+ {
+  "pose": "s01",
+  "version": 10,
+  "stars": 3,
+  "aspects": {},
+  "by": "user",
+  "source": "phone",
+  "time": "2026-11-27T20:27:33",
+  "notes": [],
+  "comment": ""
+ },
+ {
+  "pose": "s01",
+  "version": 15,
+  "stars": 3,
+  "aspects": {},
+  "by": "user",
+  "source": "phone",
+  "time": "2026-11-28T09:00:32",
+  "notes": [],
+  "comment": ""
  }
 ]

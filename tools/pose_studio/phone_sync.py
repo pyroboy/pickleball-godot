@@ -17,7 +17,7 @@ Usage: python3 tools/pose_studio/phone_sync.py [--device UDID] [--bundle ID] [--
 nothing changed; pushes back only when there is something new for the phone.
 Nothing is committed: review `git status` / `git diff` afterwards.
 """
-import argparse, hashlib, json, os, shutil, subprocess, sys, tempfile
+import argparse, hashlib, json, os, shutil, subprocess, sys, tempfile, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -30,10 +30,32 @@ APPLIED = os.path.join(ROOT, "pose_studio", "phone_applied.json")
 PUSHED = os.path.join(ROOT, "logs", "phone_sync_pushed.sha1")   # --auto: what the phone last got
 
 
-def devicectl(*args):
-    r = subprocess.run(["xcrun", "devicectl", "device", "copy"] + list(args), capture_output=True, text=True)
-    if r.returncode != 0:
-        raise SystemExit("devicectl failed: " + (r.stderr or r.stdout).strip()[-400:])
+def devicectl(*args, tries=3):
+    # Wi-Fi pairing drops copies now and then ("Connection reset by peer", error 4016 while the
+    # phone wakes): retry a few times before giving up.
+    for attempt in range(tries):
+        r = subprocess.run(["xcrun", "devicectl", "device", "copy"] + list(args), capture_output=True, text=True)
+        if r.returncode == 0: return
+        if attempt + 1 < tries: time.sleep(3 * (attempt + 1))
+    raise SystemExit("devicectl failed: " + (r.stderr or r.stdout).strip()[-400:])
+
+
+def phone_save_errors(device, bundle, tmp):
+    """The phone's own pose saves (Documents/mobile_*_overrides_v1.json) are separate from this
+    queue: when that file cannot be read, the phone plays packaged poses and its saves fail.
+    Report those warnings from the phone's latest Godot log so the failure never stays hidden."""
+    dest = os.path.join(tmp, "phone_log")
+    try:
+        devicectl("from", "--device", device, "--domain-type", "appDataContainer", "--domain-identifier", bundle,
+                  "--source", "Documents/logs/godot.log", "--destination", dest, tries=1)
+        text = open(dest, errors="replace").read()
+    except (SystemExit, OSError):
+        return []
+    seen = []
+    for line in text.splitlines():
+        if ("MobilePoseStore" in line or "MobileServePoseStore" in line or "Could not save" in line) and line.strip() not in seen:
+            seen.append(line.strip())
+    return seen
 
 
 def pull(device, bundle, dest):
@@ -159,6 +181,9 @@ def main():
         if a.auto:
             os.makedirs(os.path.dirname(PUSHED), exist_ok=True)
             with open(PUSHED, "w") as f: f.write(digest)
+        if not a.local and (not a.auto or new or failed):
+            for line in phone_save_errors(a.device, a.bundle, tmp):
+                print("phone save warning:", line)
         if not a.auto or new or failed:
             print("%d applied, %d already applied before, %d failed. Nothing committed: review with git status / git diff" % (new, before, len(failed)))
         if failed: sys.exit(1)

@@ -95,7 +95,9 @@ static func cue_for_height(height: float, _ball: bool = true) -> Vector3:
 	var diameter: float = lerpf(BALL_MAX_DIAMETER, BALL_MIN_DIAMETER, lift)
 	return Vector3(diameter, diameter, lerpf(BALL_MAX_OPACITY, BALL_MIN_OPACITY, lift))
 
-func update_shadows() -> void :
+## `replay_dt`: photo mode's rally replay moved the drawn ball while paused (photo_history.gd
+## _show_ball): the shadow follows it, and its blur comes from the replayed motion, this long a step.
+func update_shadows(replay_dt: float = 0.0) -> void :
 	if _targets.is_empty(): return
 	var target: Node3D = _targets[0]
 	var shadow: MeshInstance3D = _shadows[0]
@@ -127,7 +129,8 @@ func update_shadows() -> void :
 		var settings: Node = get_node_or_null("/root/Settings")
 		_blur_strength = (float(settings.call("get_value", "video.motion_smear", 1.0)) if bool(settings.call("get_value", "video.blur_ball", true)) else 0.0) if settings != null and settings.has_method("get_value") else 1.0
 	var dt: float = get_process_delta_time()
-	if get_tree().paused: pass   # photo mode / pause: the shadow keeps the blur it had
+	if replay_dt > 0.0: dt = replay_dt
+	if get_tree().paused and replay_dt <= 0.0: pass   # photo mode / pause: the shadow keeps the blur it had
 	elif _shadow_was.is_finite() and dt > 0.0 and at.distance_to(_shadow_was) < 2.0: _shadow_speed = _shadow_speed.lerp((at - _shadow_was) / dt, 0.6)
 	else: _shadow_speed = Vector3.ZERO
 	_shadow_was = at

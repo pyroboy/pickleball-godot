@@ -27,7 +27,7 @@ class_name PixelCardRig
 ##   opponent get an accent
 ## - anticipation hold + contact pop (squash and stretch of the cards, about their
 ##   joint anchors, so hands stay on the paddle), driven by player.hitting
-## - far tier: players across the net draw from their profile's far set (half the texel
+## - far tier (off: FAR_TIER): players across the net draw from their profile's far set (half the texel
 ##   density, match rows baked at the 20 degree angle the camera has on the far court; the
 ##   "far" entry in cards_meta.json, tools/bake_pixel_cards.py). One far texel is about one
 ##   pixel of the pixel viewport there, so far players stop dropping texels. The far grid is
@@ -71,6 +71,10 @@ const REACH_OFF: = 0.82
 # Far tier by distance to the camera, measured against the net line at the player's own x
 # (the camera sits lower and further back in portrait, so one fixed distance would split
 # a team): far when this much beyond the net, near again when closer than FAR_EXIT.
+## Off (user, 2026-11-27: "I don't like the opponents rendered in low quality LOD"): everyone
+## draws from the full-size art. The far set is neither loaded nor used unless this is turned on
+## or PICKLEBALL_CARD_FAR=1 forces it.
+const FAR_TIER: = false
 const FAR_ENTER: = 1.2
 const FAR_EXIT: = 0.2
 const FAR_MIN_DIST: = 15.0            # never far closer than this (first-person and close cameras)
@@ -108,7 +112,7 @@ const FIRST_PERSON_HOLD_M: = 0.08
 # card is drawn as tall as the torso really looks from the eye (the sine of the angle between
 # the spine and the line of sight), relative to the height its art was drawn for. Without this
 # the chest lay across the view like a cut-out and hid the legs and feet behind it.
-const ART_ELEV_DEG: = {"head": 30.0, "torso": 40.0, "shorts": 44.0, "shoe": 44.0}   # tools/bake_pixel_cards.py PART_ELEV
+const ART_ELEV_DEG: = {"head": 30.0, "torso": 40.0, "shorts": 44.0, "shoe": 44.0, "shoulder": 40.0}   # tools/bake_pixel_cards.py PART_ELEV
 const ART_LOW_DEG: = 8.0
 const ART_TOP_DEG: = 78.0
 const FIRST_PERSON_MIN_TALL: = 0.3
@@ -121,12 +125,37 @@ const FIRST_PERSON_MIN_TALL: = 0.3
 ## hand over its own upper arm and the head's edge; far forearms and hands, shins and shoes keep
 ## their real depth (an arm reaching across the body stays in front), with the old small side
 ## nudge on shins and shoes. Native twin: native/src/pickle_cards.cpp layer_depth().
-const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8, "waist": 9, "neck": 10, "shoulder_joint": 11, "knee_joint": 12}
+const LAYER_CODE: = {"torso": 0, "head": 1, "shorts": 2, "upper_arm": 3, "forearm": 4, "hand": 5, "thigh": 6, "shin": 7, "shoe": 8, "waist": 9, "neck": 10, "shoulder_web": 11,
+	"shoulder": 12}
 const LAYER_NECK: = Vector2(-0.012, -0.006)    # the neck: behind the collar and the chin
 const LAYER_WAIST: = Vector2(-0.012, -0.004)   # the waist: over the shorts, under the chest
 const LAYER_HEAD: = 0.05       # m in front of the torso plane, at least
-const LAYER_SHORTS: = -0.015   # m in front, at most (behind the shirt)
-const LAYER_THIGH: = -0.03     # at most (behind the shorts)
+const LAYER_SHORTS: = -0.027   # m in front, at most (behind the shirt and the waist)
+## ... and at least this: in front of the nearer thigh (LAYER_THIGH + LAYER_THIGH_NUDGE =
+## -0.038). Before, hips set back behind the chest (most stances) put the bottom card behind the
+## thighs: the thighs covered it from the front and it covered them from behind (seen with
+## PICKLEBALL_CARD_DEBUG=parts, 2026-11-28). The order is now always chest, waist, bottom, thighs.
+const LAYER_SHORTS_BACK: = -0.03
+## A garment-only bottom card (the baked grid's "bottom_over": a bikini bottom, baked with the body
+## as a mask so it holds the cloth alone; tools/bake_pixel_cards.py MASK) is laid over the waist and
+## both thighs, which stay plain skin and show through it (user, 2026-11-28: "the upper thigh and
+## waist should never contain bikini colours, only the pelvis shape"). Its rows are not hub rows:
+## a hub's outline is drawn 0.2 m further back, and thin cloth is nearly all outline.
+const LAYER_BRIEF_CODE: = 14
+const LAYER_BRIEF: = Vector2(-0.003, -0.001)   # in front of the waist (LAYER_WAIST), just behind the chest
+## A 3D miniskirt (scripts/graphics/skirt_cloth.gd; looks with a "skirt" entry in the meta) is drawn
+## at LAYER_SKIRT in front of the torso plane (skirt_plane): over the panty and the thighs, under
+## the waist, the chest, the near arm and the hands (user, 2026-11-28: "make sure the waist always
+## renders on top of the skirt"). With a skirt the panty card leaves its LAYER_BRIEF (in front of
+## the waist) for the shorts layer, behind it: chest, waist, skirt, panty, thighs. LAYER_SKIRT
+## sits 10.5 mm behind the waist and 4.5 mm in front of the panty: the near half's squashed depth
+## (skirt_cloth.gd SQUASH, up to 3 mm toward the camera) and its tier lifts (2 mm) still leave
+## several depth steps to both for a far player (tools/skirt_cloth_tests.gd); the skirt reads the joints every frame, the cards are built
+## once a tick and blended. Only a strip at its waistband stays there, under the waist: below it the
+## skirt writes a depth just in front of the waist card (shaders/skirt_cloth.gdshader BAND_UNDER,
+## FRONT; user, 2026-11-29: the Home hero's waist card cut a slant into the skirt's top).
+const LAYER_SKIRT: = -0.021
+const LAYER_THIGH: = -0.05     # at most (behind the shorts: 1.8 cm clear of them with the side nudge; 1 mm was not enough for a close camera, the Home hero's)
 const LAYER_ARM_NEAR: = 0.02   # near upper arm: at least this ...
 const LAYER_ARM_NEAR_MAX: = 0.045   # ... and at most this (under the head)
 const LAYER_ARM_FAR: = -0.02   # far upper arm: at most
@@ -147,25 +176,70 @@ const LAYER_THIGH_NUDGE: = 0.012
 const WAIST_SPLIT: = 26.0      # texels down the torso cell where the chest ends and the waist starts
 const WAIST_END: = 34.0        # the hem: the bottom edge of the torso drawing
 const WAIST_HIP_LIFT: = 0.010  # metres up the hips' axis from the hip joint to the hem
+## The waist card draws the torso drawing from WAIST_UNDER texels above the split only. Before
+## (user, 2026-11-27: "why is there a card behind the torsos") its quad held the whole drawing: a
+## second chest and pair of shoulders stood behind the chest card and showed in every bend.
+## Bare hip (a garment-only bottom card, "bottom_over"): the waist's hem is not an edge of the body,
+## the pelvis and the thighs carry on under it in the same skin (user, 2026-11-28: "blend the waist,
+## upper thigh and pelvis so they don't have dark borders around the pelvis"). The baker leaves the
+## hem's bottom outline in the skin's own colour (tools/bake_pixel_cards.py open_hem) and the
+## shader's sun bands read the waist as if it carried on below row WAIST_END - HEM_OPEN.
+const HEM_OPEN: = 4.0
+## ... and the bare pelvis under the hem is drawn as fill texels on the waist card (the baker's
+## pelvis_fill), which the shader puts `fill_behind` metres behind the card: FILL_MARGIN behind the
+## farther thigh card, wherever the legs are (a fixed distance put it over the thighs whenever the
+## hips sat back from the chest). So it shows only in the gaps the three cards leave. Read from the
+## joints each build, as the bend rule is.
+const FILL_MARGIN: = 0.06
+const FILL_RANGE: = Vector2(0.03, 0.9)
+var _fill_cards := PackedInt32Array()   # [waist card, thigh card, thigh card], empty = no pelvis fill
+var _fill_shown: float = -1.0
+const WAIST_UNDER: = 2.0       # texels of the waist that stay under the chest's lower edge
 ## Neck card (user, 2026-11-27): a skin strip from under the chin to inside the collar, drawn from
 ## the plain top of the forearm drawing (NECK_ART texels; cropped before the wristband), behind
 ## the head and the torso. Its ends are the rig's own nodes like the waist's.
 const NECK_CHIN: = 4.0         # texels below the head joint, along the head's axis (the chin)
 const NECK_COLLAR: = 6.0       # texels above the torso joint, along its axis (inside the collar)
 const NECK_ART: = Vector2(8.0, 12.0)   # forearm drawing rows used (anchor .. crop)
-## Joint cards (user, 2026-11-27: a piece between shoulder and torso, and a knee piece): short
-## rounded patches over a joint, drawn from a few rows of the limb art there and marked in their
-## UV (u + 4 * (1 + art_to + 64 * art_from)) so the shader rounds them as one patch and leaves the
-## limb table (taper, caps) alone. Shoulder: from between the shoulder and the neck base to
-## JOINT_SHOULDER_DOWN texels down the arm, the top of the upper-arm drawing (sleeve or skin), so
-## the chest and the shoulder blade flow into the arm. Knee: JOINT_KNEE_REACH texels up the thigh
-## and down the shin, the top of the shin drawing. Their ends are the rig's own nodes.
-const JOINT_SHOULDER_IN: = 0.2       # share of the way from the shoulder to the neck base
-const JOINT_SHOULDER_DOWN: = 3.0      # texels down the arm
-const JOINT_SHOULDER_ART: = Vector2(8.0, 11.0)
-const JOINT_KNEE_REACH: = 2.5
-const JOINT_KNEE_ART: = Vector2(8.0, 13.0)
-var _joints: Array = []   # [card part, top node, bottom node, kind ("shoulder" / "knee"), limb node]
+## Shoulder web (user, 2026-11-27: "collar bone ... shoulder blade ... armpit card that does not
+## look broken, so that torso and upper arm are not detached"). One strip per arm, pinned at both
+## ends like the waist: from inside the chest (WEB_IN texels from the shoulder joint toward the
+## spine, WEB_DROP below it) to WEB_DOWN texels down the upper arm, so it stretches and turns as
+## the arm lifts. What keeps it from reading as a piece stuck on (the old joint cards did):
+## it is drawn BEHIND both the chest and the arm (LAYER_WEB), so it only shows in the gap between
+## them; and it is one row of the arm's own drawing (WEB_ROW: skin, or the sleeve) carried along
+## its whole length, so it has the arm's colour, width, outline and sun band and no ends.
+const WEB_IN: = 3.0
+const WEB_DROP: = 2.25
+const WEB_DOWN: = 3.5
+const WEB_ROW: = 9.0              # the row of the upper arm drawing it is made of
+const LAYER_WEB: = Vector2(-0.010, -0.006)   # near side: just behind the chest (the arm is in front of that)
+const LAYER_WEB_FAR: = -0.12      # far side: this far behind where the far upper arm is put
+var _webs: Array = []             # [chest-end node, arm-end node, arm]
+## Shoulder girdle (user, 2026-11-28: "the torso divided into a ribcage shape and a collar bone /
+## shoulder blade shape, so that the shoulders connect better to the torso"). The torso drawing is
+## the ribcage alone now (no shoulder stubs); each shoulder has its own drawing (atlas row
+## "shoulder", tools/bake_pixel_cards.py shoulder_part: collar bone and the slope from the neck,
+## shoulder cap, shoulder blade, the chest's edge in front of the armpit), drawn for the right
+## side and mirrored for the left. Its card is pinned at the shoulder joint and stands as the
+## torso stands (the rig's own node: the joint's place, the torso's turn), a hub like the chest:
+## its outline goes behind (HUB_PARTS) and it layers just behind the chest (LAYER_CODE), so it
+## shows beside and above the ribcage, over the far arm and under the near one. Seen from a
+## front or back 3/4 the near shoulder is nearer than the chest: its girdle then draws over the
+## chest (LAYER_GIRDLE_NEAR; user: "I don't see it at 3/4 angles", it was hidden behind the chest)
+## and still under its own arm. It tilts and lifts a little with a raised arm (GIRDLE_TILT), as a
+## shoulder does. An atlas without the row (the old card set) has no girdle.
+## PICKLEBALL_CARD_DEBUG=nogirdle hides them. Native twin of the depth rule: pickle_cards.cpp.
+const LAYER_GIRDLE_NEAR: = 0.012   # m in front of the torso plane: over the chest, under the near upper arm (LAYER_ARM_NEAR)
+const LAYER_GIRDLE_FROM: = 0.3     # side weight where the girdle starts to come forward ...
+const LAYER_GIRDLE_TO: = 0.8       # ... and where it is fully in front
+const GIRDLE_TILT_FROM: = 30.0     # degrees the arm is lifted from hanging before the girdle starts to follow
+const GIRDLE_TILT_FULL: = 150.0
+const GIRDLE_TILT: = 24.0          # degrees the girdle turns with a fully raised arm
+const GIRDLE_LIFT: = 0.025         # metres it rises then
+var _girdles: Array = []          # [the card's node, arm]
+static var shoulder_girdle: bool = true
+static var shoulder_web: bool = true   # PICKLEBALL_CARD_DEBUG=noweb: no shoulder webs, for comparison
 var _neck_top: Node3D
 var _neck_bottom: Node3D
 var _neck_head: Node3D
@@ -174,33 +248,216 @@ var _waist_bottom: Node3D
 var _waist_torso: Node3D
 var _waist_hips: Node3D
 
-## Joint smoothing: each limb's width at its far joint, as a share of its width at its own joint
+## Each limb's width at its far joint, as a share of its width at its own joint
 ## (pixel_card_body.gdshaderinc limb_rows). Tilted (axial) drawings use their part's.
-const LIMB_TAPER: = {"upper_arm": 0.9, "forearm": 0.75, "thigh": 0.85, "shin": 0.75}
-## Rounded caps past the joints (shader JOINT_CAP): 1 = at the part's own joint, 2 = at the far one.
-## Shoulder, elbow, hip and knee are capped; the wrist and ankle are not (the hand / shoe sits there).
-## User, 2026-11-27: "the limbs should not be rounded ... they should be cards": no caps; joints
-## are covered by joint cards instead (JOINT_*). Kept as a table for experiments.
-const LIMB_CAPS: = {"upper_arm": 0, "forearm": 0, "thigh": 0, "shin": 0}
-## Texels of a limb drawing left out right below its own joint: the upper arm starts this far down
-## so its top sits under the torso's own shoulder (chest in front, shoulder blade behind) instead
-## of rising above the shoulder line (user, 2026-11-27).
-const LIMB_DROP: = {"upper_arm": 2}   # with its cap the round top reaches 0.5 texel above the joint
+const LIMB_TAPER: = {"upper_arm": 0.9, "forearm": 0.75, "thigh": 1.0, "shin": 1.0}
+## Legs are not narrowed by the shader any more (user, 2026-11-28: "more like pixel art rather
+## than forced bent pixels"): their knee, calf and ankle are drawn in whole texels by the baker
+## (tools/bake_pixel_cards.py THIGH_STEP, calf_rows). The shader's calf profile is kept behind
+## `calf_shape` (off; PICKLEBALL_CARD_DEBUG=calf turns it on for comparison).
+## The lower leg's shape (the shader's calf_shape): its drawing is one width, the calf's; the
+## shader draws the knee SHIN_KNEE of that, the calf in full a third of the way down, then in to
+## the ankle (LIMB_TAPER.shin). The thigh narrows to the knee's width, not the calf's.
+const SHIN_KNEE: = 0.82               # shaders/pixel_card_body.gdshaderinc SHIN_KNEE
+static var calf_shape: bool = false
+## Card colours (PICKLEBALL_CARD_DEBUG=parts): each card in one flat colour of its own, to read the
+## draw order (the shader's debug_parts). PART_IDS = the shader's part numbers.
+static var debug_parts: bool = false
+const SkirtCloth: = preload("res://scripts/graphics/skirt_cloth.gd")
+static var skirts: bool = true   # PICKLEBALL_CARD_DEBUG=noskirt: no 3D skirts
+var _skirt: Node3D
+var _skirt_tex: String = ""
+var _hips_node: Node3D
+var _torso_node: Node3D
+static var hide_part: float = 0.0   # PICKLEBALL_CARD_DEBUG=nobottom (3.0): that part's cards are not drawn (the shader's hide_part)
+const PART_IDS: = {"head": 1.0, "torso": 2.0, "shorts": 3.0, "upper_arm": 4.0, "forearm": 5.0, "hand": 6.0, "thigh": 7.0, "shin": 8.0, "shoe": 9.0, "shoulder": 10.0}
 
-## The shader's limb row table from the atlas grid in use: (joint, next joint) as shares of the
-## cell height and the taper, per atlas row; 0 for rows that are not limbs.
-static func limb_rows(grid: Dictionary) -> PackedVector4Array:
+## Which part each atlas row of `grid` draws (the shader's row_part), 0 for none.
+static func row_parts(grid: Dictionary) -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	out.resize(48)
+	for key in grid.parts:
+		var q: Dictionary = grid.parts[key]
+		var base: String = str(q.get("of", key)).trim_suffix("_low").trim_suffix("_top")
+		if base.begins_with("hand"): base = "hand"
+		var r: int = int(q.row)
+		if r >= 0 and r < 48: out[r] = float(PART_IDS.get(base, 0.0))
+	return out
+## An upper arm and a thigh take their taper from the art instead (limb_tables), when the atlas
+## can be measured: the width the next limb is drawn at its top over the width this one is drawn
+## at its far end, so the two are exactly the same width on screen at the elbow and the knee
+## (user, 2026-11-28: "focus on the knees": a fixed 0.85 left the thigh 0.6 texel narrower than
+## the shin there). Never outside TAPER_RANGE.
+const TAPER_RANGE: = Vector2(0.4, 1.0)   # 0.4: a thick thigh (eight texels) down to a slim knee
+## Joint melt (user, 2026-11-27: "the borders upper and bottom of the limb cards melted so they
+## render properly"; pixel_card_body.gdshaderinc has the steps). No joint cards: each limb drawing
+## is measured when its atlas loads and the shader melts its two ends. Per end, in the shader's
+## limb_blend table: RUN_MELT = the end keeps its drawn shape, its end border takes the colour of
+## the texel inside it; JOINT_RUN (texels) = also carried flat that far past the joint, the
+## in-between piece of a bend. Only a joint whose two drawings are the same material there gets
+## the run (skin to skin: MATERIAL_MATCH on their mean colours); a shorts hem over a bare knee or
+## an elbow band keeps its drawn edge. RUN_DRAWN = untouched (a drawing too short to measure).
+const RUN_MELT: = -75.0
+const RUN_DRAWN: = -100.0
+const JOINT_RUN: = 1.0            # texels: at a right-angle bend the two runs leave the corner one texel short (a chamfer), and never poke out of a shallow one
+const NEAR_CELL: = 40.0           # texels down a cell of the near grid (joint runs, reaches and caps are in these)
+static var joint_caps: bool = true   # PICKLEBALL_CARD_DEBUG=nocaps: the old one-texel run at elbows and knees
+const MATERIAL_MATCH: = 0.12   # largest difference in any colour channel (0 .. 1) that is still one material
+const LIMB_NEXT: = {"upper_arm": "forearm", "thigh": "shin"}   # the limb whose own joint is this one's far joint
+const LIMB_CODE: = {"upper_arm": 1.0, "forearm": 2.0, "thigh": 3.0, "shin": 4.0}   # the shader's part numbers
+const HUB_CODE: = 5.0
+const CHEST_CODE: = 6.0   # the torso drawing at the match camera's height: a hub with the shoulder line
+## Shoulder line (user, 2026-11-27: "the shoulder blades make the characters look like
+## hunchbacks"): the chest drawing has a stub of each shoulder standing up beside the neck and the
+## arm drawing a rounded top above its joint. The shader stops the stubs at the shoulder joint's
+## own row (torso_shoulders: the two joints placed in the chest drawing, each build) and the arm
+## starts SHOULDER_RUN texels above its joint.
+const SHOULDER_RUN: = 0.0
+var _chest_card: int = -1
+var _shoulders_shown := Vector4(-100.0, -100.0, -100.0, -100.0)
+const HUB_PARTS: = ["torso", "shorts", "shoulder"]   # and their other view heights: what the limbs hang from (the waist card draws the torso's rows)
+## Bend rule (user, 2026-11-27: "blends better at 90 or less"): in a bend the two limbs lie over
+## each other for longer, so the stretch of outline that goes behind grows with the bend as the
+## camera sees it: FOLD_HALF (about half the limb's width, texels) x tan(half the bend), per elbow
+## and knee, in the shader's joint_fold. Read from the joints each build, set when it changes.
+const FOLD_HALF: = [2.5, 2.5, 3.0, 3.0]   # elbow right, left; knee right, left
+const FOLD_MAX: = 7.0
+var _fold_cards: Array[Vector2i] = []   # per joint: (upper limb's card, lower limb's card), -1 = none
+var _fold_shown := Vector4(-1.0, -1.0, -1.0, -1.0)
+static var joint_blend: bool = true   # PICKLEBALL_CARD_DEBUG=noblend: limbs as drawn (the look before the melt)
+
+## One cell's limb drawing, measured: [first row, last row, mean colour on each (r, g, b, texels)].
+## The rows are the first full-width row inside the end outline, from the top and from the bottom;
+## the colours are of their texels inside the side outline. `data` is the atlas as RGBA8 bytes,
+## `span` the cell columns read (limbs are drawn on the anchor's column). Empty cell: [].
+static func _measure_limb(data: PackedByteArray, stride: int, x0: int, y0: int, cell: Vector2i, span: Vector2i) -> PackedFloat32Array:
+	var widths := PackedInt32Array()
+	widths.resize(cell.y)
+	var top: int = -1
+	var bottom: int = -1
+	for y in cell.y:
+		var at: int = ((y0 + y) * stride + x0) * 4 + 3
+		var n: int = 0
+		for x in range(span.x, span.y):
+			if data[at + x * 4] >= 128: n += 1
+		widths[y] = n
+		if n > 0:
+			if top < 0: top = y
+			bottom = y
+	if top < 0 or bottom - top < 3: return PackedFloat32Array()
+	# Past the rounded end (rows still getting wider), then one row in if that is the end row itself.
+	var first: int = top
+	while first < top + 3 and first < bottom and widths[first + 1] > widths[first]: first += 1
+	if first == top: first += 1
+	var last: int = bottom
+	while last > bottom - 3 and last > top and widths[last - 1] > widths[last]: last -= 1
+	if last == bottom: last -= 1
+	var out := PackedFloat32Array([float(first), float(last), 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, float(widths[first]), float(widths[last])])   # ... and the drawing's width at each end
+	for end in 2:
+		var at: int = ((y0 + (first if end == 0 else last)) * stride + x0) * 4
+		for x in range(span.x + 1, span.y - 1):
+			var px: int = at + x * 4
+			if data[px + 3] < 128 or data[px - 1] < 128 or data[px + 7] < 128: continue   # empty, or the side outline
+			var slot: int = 2 + end * 4
+			out[slot] += data[px] / 255.0; out[slot + 1] += data[px + 1] / 255.0; out[slot + 2] += data[px + 2] / 255.0; out[slot + 3] += 1.0
+	return out
+
+## The shader's limb tables for one atlas set (`img` drawn on `grid`), per atlas row; zero for rows
+## that are not limbs. "rows": (joint, far joint) as shares of the cell height, the taper.
+## "blend": the art rows carried past the own / far joint (row centres, shares of the cell height)
+## and each end's run (JOINT_RUN, RUN_MELT or RUN_DRAWN). The rows are the ones every view cell of
+## the drawing can carry (the latest first row, the earliest last row). "runs": which joints got
+## the run; a far set is given its near set's (`runs`: its drawings are too thin to compare).
+static func limb_tables(grid: Dictionary, img: Image, runs: Dictionary = {}) -> Dictionary:
 	var rows := PackedVector4Array()
+	var blend := PackedVector4Array()
 	rows.resize(48)
-	var cell_h: float = float(grid.cell[1])
+	blend.resize(48)
+	blend.fill(Vector4(0.0, 1.0, RUN_DRAWN, RUN_DRAWN))
+	var cell := Vector2i(int(grid.cell[0]), int(grid.cell[1]))
+	var cell_h: float = float(cell.y)
+	var data: PackedByteArray = img.get_data() if img != null and img.get_format() == Image.FORMAT_RGBA8 else PackedByteArray()
+	var cols: int = int(grid.cols)
+	var ends: Dictionary = {}   # base limb -> [own end colour, far end colour] (Color, a = texels read)
+	var measured: Array = []    # [atlas row, base limb, is the side-on drawing]
+	var base_wide: Dictionary = {}   # base limb -> its side-on drawing's width at the own / far end (near texels)
 	for key in grid.parts:
 		var q: Dictionary = grid.parts[key]
 		var base: String = str(q.get("of", key))
-		if not LIMB_TAPER.has(base) or not q.has("end"): continue
 		var r: int = int(q.row)
 		if r < 0 or r >= 48: continue
-		rows[r] = Vector4(float(q.anchor[1]) / cell_h, float(q.end[1]) / cell_h, float(LIMB_TAPER[base]), float(LIMB_CAPS.get(base, 0)) + 10.0 * float(LIMB_DROP.get(base, 0)))
-	return rows
+		var hub_part: String = str(key).trim_suffix("_low").trim_suffix("_top")
+		if hub_part in HUB_PARTS and not (hub_part == "shorts" and bool(grid.get("bottom_over", false))): rows[r] = Vector4(0.0, 0.0, 0.0, CHEST_CODE if key == "torso" else HUB_CODE)
+		if hub_part == "torso" and bool(grid.get("bottom_over", false)): rows[r].y = (WAIST_END - HEM_OPEN + 0.5) / NEAR_CELL   # a bare hip: no sun band along the waist's hem
+		if not LIMB_TAPER.has(base) or not q.has("end"): continue
+		rows[r] = Vector4(float(q.anchor[1]) / cell_h, float(q.end[1]) / cell_h, float(LIMB_TAPER[base]), float(LIMB_CODE[base]))
+		if data.is_empty() or (r + 1) * cell.y > img.get_height() or cols * cell.x > img.get_width(): continue
+		var reach: int = ceili(cell_h * 0.25)   # a limb drawing is at most half a cell wide
+		var span := Vector2i(maxi(int(q.anchor[0]) - reach, 0), mini(int(q.anchor[0]) + reach, cell.x))
+		var first: float = -1.0
+		var last: float = 1e9
+		var own := Color(0, 0, 0, 0)
+		var far := Color(0, 0, 0, 0)
+		var wide := Vector2.ZERO   # the drawing's width at its own / far end, widest view (texels of this set)
+		for k in cols:
+			var m: PackedFloat32Array = _measure_limb(data, img.get_width(), k * cell.x, r * cell.y, cell, span)
+			if m.is_empty(): continue
+			first = maxf(first, m[0])
+			last = minf(last, m[1])
+			own += Color(m[2], m[3], m[4], m[5])
+			far += Color(m[6], m[7], m[8], m[9])
+			wide = Vector2(maxf(wide.x, m[10]), maxf(wide.y, m[11]))
+		if first < 0.0 or last - first < 2.0: continue   # too short to tell its ends apart
+		blend[r] = Vector4((first + 0.5) / cell_h, (last + 0.5) / cell_h, RUN_MELT, RUN_MELT)
+		measured.append([r, base, key == base])
+		if key == base: base_wide[base] = wide * (NEAR_CELL / cell_h)
+		if key == base: ends[base] = [own, far]
+	# The in-between run, where the two drawings of a joint are one material.
+	# `runs`: base limb -> Vector2(own run, far run). Compared here unless they were given.
+	for upper in ({} if not runs.is_empty() else LIMB_NEXT):
+		var lower: String = LIMB_NEXT[upper]
+		if not (ends.has(upper) and ends.has(lower)): continue
+		var a: Color = ends[upper][1]
+		var b: Color = ends[lower][0]
+		if a.a < 1.0 or b.a < 1.0: continue
+		var apart: float = maxf(absf(a.r / a.a - b.r / b.a), maxf(absf(a.g / a.a - b.g / b.a), absf(a.b / a.a - b.b / b.a)))
+		if apart > MATERIAL_MATCH: continue
+		runs[upper] = Vector2(RUN_MELT, JOINT_RUN)
+		runs[lower] = Vector2(JOINT_RUN, RUN_MELT)
+	# The upper limb of each joint narrows to the lower one's width (every drawing of it).
+	var tapers: Dictionary = {}
+	for upper in LIMB_NEXT:
+		var lower: String = LIMB_NEXT[upper]
+		if not (base_wide.has(upper) and base_wide.has(lower)) or base_wide[upper].y < 1.0 or base_wide[lower].x < 1.0: continue
+		var meets: float = base_wide[lower].x * (SHIN_KNEE if (lower == "shin" and calf_shape) else 1.0)   # the lower limb's width at the joint
+		tapers[upper] = clampf(meets / base_wide[upper].y, TAPER_RANGE.x, TAPER_RANGE.y)
+	for key in grid.parts:
+		var q: Dictionary = grid.parts[key]
+		var base: String = str(q.get("of", key))
+		var r: int = int(q.row)
+		if tapers.has(base) and r >= 0 and r < 48 and rows[r].z > 0.0: rows[r].z = float(tapers[base])
+	for entry in measured:
+		var run: Vector2 = runs.get(entry[1], Vector2(RUN_MELT, RUN_MELT))
+		if entry[1] == "upper_arm": run.x = SHOULDER_RUN
+		# Elbows and knees: a half disc on both limbs (the shader's joint cap), whatever the two
+		# materials; half as wide as the two limbs are there (they are the same width at the
+		# joint: `tapers`), so it never stands out as a ball. Side-on drawings only: a limb seen
+		# along its length shows its own end.
+		if joint_caps and entry[2]:
+			for upper in LIMB_NEXT:
+				var lower: String = LIMB_NEXT[upper]
+				if not (base_wide.has(upper) and base_wide.has(lower)) or (entry[1] != upper and entry[1] != lower): continue
+				var lower_at: float = base_wide[lower].x * (SHIN_KNEE if (lower == "shin" and calf_shape) else 1.0)
+				var radius: float = maxf(minf(base_wide[upper].y * float(tapers.get(upper, LIMB_TAPER[upper])), lower_at) * 0.5, 1.0)
+				if entry[1] == upper: run.y = radius
+				else: run.x = radius
+		blend[entry[0]].z = run.x
+		blend[entry[0]].w = run.y
+	# The round shoulder: the upper arm's top is cut to a half disc as wide as the arm is drawn
+	# there (the shader's shoulder_round). Only with a girdle drawing behind it (grid row "shoulder").
+	var shoulder_round: float = 0.0
+	if grid.parts.has("shoulder") and base_wide.has("upper_arm"): shoulder_round = maxf(base_wide["upper_arm"].x * 0.5, 0.0)
+	return {"rows": rows, "blend": blend, "runs": runs, "shoulder_round": shoulder_round}
 const BIAS_BLEND: = 0.04              # metres of side offset over which near/far bias eases
 const POP_AMOUNT: = 0.08
 const ANTICIPATION_AMOUNT: = 0.04
@@ -250,6 +507,14 @@ static func _read_env() -> void:
 	for tok in OS.get_environment("PICKLEBALL_CARD_DEBUG").to_lower().split(",", false):
 		match tok.strip_edges():
 			"nocards": show_cards = false
+			"noblend": joint_blend = false
+			"noweb": shoulder_web = false
+			"nogirdle": shoulder_girdle = false
+			"nocaps": joint_caps = false
+			"calf": calf_shape = true
+			"parts": debug_parts = true
+			"nobottom": hide_part = PART_IDS.shorts
+			"noskirt": skirts = false
 			"bones": show_bones = true
 			"axes": show_axes = true
 	var acc: = OS.get_environment("PICKLEBALL_CARD_ACCENTS")
@@ -319,6 +584,7 @@ func _update_shadow_rim() -> void:
 ## One value for both card passes (they run the same shader code).
 func _card_param(param: StringName, value: Variant) -> void:
 	_mat.set_shader_parameter(param, value)
+	if _skirt != null and param == &"debug_parts": _skirt.set_param(param, value)
 	if _soft_mat != null: _soft_mat.set_shader_parameter(param, value)
 var _shadow_mat: ShaderMaterial   # _mat.next_pass: this mesh again, flattened onto the court along the sun
 var _sun_seen: = Vector2i(-1, -1)   # (Sun.version, ShadowMask.version) applied to the materials
@@ -419,9 +685,9 @@ func _ready() -> void:
 	_add("torso", torso, null, false, meta, "torso")
 	_add_waist(torso, hips, meta)
 	_add_neck(head, torso, meta)
-	for side_name in ["right", "left"]:
-		_add_joint("shoulder", _player.get(side_name + "_arm_node"), meta)
-		_add_joint("knee", _player.get(side_name + "_leg_node"), meta)
+	for side_name in ["right", "left"]: _add_web(_player.get(side_name + "_arm_node"), meta)
+	_girdles.clear()
+	for side in [["right", false], ["left", true]]: _add_girdle(_player.get(side[0] + "_arm_node"), meta, side[1])
 	_add("shorts", hips if hips else _player.body_pivot, null, false, meta, "body")
 	for side in [["right", false], ["left", true]]:
 		var arm: Node3D = _player.get(side[0] + "_arm_node")
@@ -435,9 +701,31 @@ func _ready() -> void:
 			_add("thigh", leg.thigh_pivot, leg.shin_pivot, side[1], meta, "body", null, leg.thigh_pivot)
 			_add("shin", leg.shin_pivot, leg.foot_pivot, side[1], meta, "body", null, leg.thigh_pivot)
 			_add("shoe", leg.foot_pivot, null, side[1], meta, "body", null, leg.thigh_pivot)
+	_fold_cards.clear()
+	for pair in [["upper_arm", "forearm", false], ["upper_arm", "forearm", true], ["thigh", "shin", false], ["thigh", "shin", true]]:
+		var found := Vector2i(-1, -1)
+		for index in _cards.size():
+			if _cards[index].mirror != pair[2] or _cards[index].root == null: continue
+			if _cards[index].part == pair[0]: found.x = index
+			elif _cards[index].part == pair[1]: found.y = index
+		_fold_cards.append(found if found.x >= 0 and found.y >= 0 else Vector2i(-1, -1))
+	_chest_card = -1
+	for index in _cards.size():
+		if _cards[index].part == "torso": _chest_card = index
+	_fill_cards = PackedInt32Array()
+	if bool(_grid.get("bottom_over", false)):   # a bare hip: the waist card and the two thighs (the pelvis fill's depth)
+		var waist_card: int = -1
+		var thighs := PackedInt32Array()
+		for index in _cards.size():
+			if _cards[index].part == "waist": waist_card = index
+			elif _cards[index].part == "thigh": thighs.append(index)
+		if waist_card >= 0 and thighs.size() == 2: _fill_cards = PackedInt32Array([waist_card, thighs[0], thighs[1]])
 	_build_mesh(tex_path, other_path, meta)
-	if profile_id != "" and other_path != "" and meta.profiles[profile_id].has("far"):
-		_build_far(meta.profiles[profile_id].far, team, meta)
+	if (FAR_TIER or _far_force == 1) and profile_id != "" and other_path != "" and meta.profiles[profile_id].has("far"):
+		_build_far(meta.profiles[profile_id].far, team, meta, _near_set.blend_runs)
+	_hips_node = hips
+	_torso_node = torso
+	_add_skirt(_load_meta(), tex_path)
 	_hide_classic()
 	get_tree().node_added.connect(_on_node_added)
 	_accent_team = team
@@ -500,7 +788,7 @@ func _add_waist(torso: Node3D, hips: Node3D, meta: Dictionary) -> void:
 		"variants": [[0.0, int(info.row), WAIST_END - WAIST_SPLIT]], "hand_variants": {}, "axial": 0.0,
 		"grip_row": -1, "reach_row": -1, "cup_row": -1, "detail": 1.0, "root": null, "arm": null, "side": 0,
 		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), WAIST_SPLIT), "end": Vector2(float(info.anchor[0]), WAIST_END),
-		"limb": true, "facing": "torso", "crop_bottom": 0.0})
+		"limb": true, "facing": "torso", "crop_bottom": 0.0, "crop_top": WAIST_SPLIT - WAIST_UNDER})
 
 ## The neck card and its two points (see NECK_CHIN).
 func _add_neck(head: Node3D, torso: Node3D, meta: Dictionary) -> void:
@@ -522,49 +810,43 @@ func _add_neck(head: Node3D, torso: Node3D, meta: Dictionary) -> void:
 		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), NECK_ART.x), "end": Vector2(float(info.anchor[0]), NECK_ART.y),
 		"limb": true, "facing": "torso", "crop_bottom": NECK_ART.y})
 
-## A joint card for one arm ("shoulder") or leg ("knee").
-func _add_joint(kind: String, limb, meta: Dictionary) -> void:
-	if limb == null: return
-	var art_part: String = "upper_arm" if kind == "shoulder" else "shin"
-	var root: Node3D = limb.get("upper_pivot") if kind == "shoulder" else limb.get("thigh_pivot")
-	if root == null or not meta.parts.has(art_part): return
-	var info: Dictionary = meta.parts[art_part]
-	var art: Vector2 = JOINT_SHOULDER_ART if kind == "shoulder" else JOINT_KNEE_ART
-	var top := Node3D.new()
-	var bottom := Node3D.new()
-	top.name = "%sJointTop%d" % [kind.capitalize(), _joints.size()]
-	bottom.name = "%sJointBottom%d" % [kind.capitalize(), _joints.size()]
-	for n in [top, bottom]:
-		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		add_child(n)
-	var part: String = kind + "_joint"
-	_cards.append({"shoe": -1, "part": part, "a": top, "b": bottom, "prev": null, "mirror": false,
-		"row": int(info.row), "low_row": -1, "top_row": -1, "view": 0,
-		"variants": [[0.0, int(info.row), art.y - art.x]], "hand_variants": {}, "axial": 0.0,
-		"grip_row": -1, "reach_row": -1, "cup_row": -1, "detail": 1.0, "root": root, "arm": null, "side": 1,
-		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), art.x), "end": Vector2(float(info.anchor[0]), art.y),
-		"limb": true, "facing": "body", "crop_bottom": art.y, "joint_art": art})
-	_joints.append([part, top, bottom, kind, limb])
-
-## The joint cards' ends from the drawn joints (motion deltas included).
-func _place_joints(t: Transform3D, s: float) -> void:
-	var neck_base: Vector3 = t.origin + t.basis.y.normalized() * NECK_COLLAR * s
-	for j in _joints:
-		var limb = j[4]
-		if j[3] == "shoulder":
-			var sh: Vector3 = _xf(limb.upper_pivot).origin
-			var el: Vector3 = _xf(limb.forearm_pivot).origin
-			j[1].global_position = sh.lerp(neck_base, JOINT_SHOULDER_IN)
-			j[2].global_position = sh + (el - sh).normalized() * JOINT_SHOULDER_DOWN * s
-		else:
-			var hip: Vector3 = _xf(limb.thigh_pivot).origin
-			var knee: Vector3 = _xf(limb.shin_pivot).origin
-			var ankle: Vector3 = _xf(limb.foot_pivot).origin
-			j[1].global_position = knee + (hip - knee).normalized() * JOINT_KNEE_REACH * s
-			j[2].global_position = knee + (ankle - knee).normalized() * JOINT_KNEE_REACH * s
-
 ## The waist's two points from the drawn torso and hips (motion deltas included): top on the
 ## chest's split line, bottom at the hem as the hips carry it.
+## A shoulder web for one arm and its two points (see WEB_IN).
+func _add_web(arm, meta: Dictionary) -> void:
+	if not shoulder_web or arm == null or arm.get("upper_pivot") == null or _waist_torso == null or not meta.parts.has("upper_arm"): return
+	var info: Dictionary = meta.parts.upper_arm
+	var ends: Array[Node3D] = [Node3D.new(), Node3D.new()]
+	ends[0].name = "WebChest%d" % _webs.size()
+	ends[1].name = "WebArm%d" % _webs.size()
+	for n in ends:
+		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		add_child(n)
+	_cards.append({"shoe": -1, "part": "shoulder_web", "a": ends[0], "b": ends[1], "prev": null, "mirror": false,
+		"row": int(info.row), "low_row": -1, "top_row": -1, "view": 0,
+		"variants": [[0.0, int(info.row), 1.0]], "hand_variants": {}, "axial": 0.0,
+		"grip_row": -1, "reach_row": -1, "cup_row": -1, "detail": 1.0, "root": arm.upper_pivot, "arm": null, "side": 1,
+		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), WEB_ROW), "end": Vector2(float(info.anchor[0]), WEB_ROW + 1.0),
+		"limb": true, "facing": "body", "crop_bottom": WEB_ROW + 1.0, "crop_top": WEB_ROW})
+	_webs.append([ends[0], ends[1], arm])
+
+## A shoulder girdle for one arm (see _girdles).
+func _add_girdle(arm, meta: Dictionary, mirror: bool) -> void:
+	if not shoulder_girdle or arm == null or arm.get("upper_pivot") == null or _waist_torso == null or not meta.parts.has("shoulder"): return
+	var info: Dictionary = meta.parts.shoulder
+	var node := Node3D.new()
+	node.name = "Girdle%d" % _girdles.size()
+	node.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF   # placed every frame from drawn joints
+	add_child(node)
+	_cards.append({"shoe": -1, "part": "shoulder", "a": node, "b": null, "prev": null, "mirror": mirror,
+		"row": int(info.row), "low_row": int(meta.parts.shoulder_low.row) if meta.parts.has("shoulder_low") else -1,
+		"top_row": int(meta.parts.shoulder_top.row) if meta.parts.has("shoulder_top") else -1, "view": 0,
+		"variants": [], "hand_variants": {}, "axial": 0.0,
+		"grip_row": -1, "reach_row": -1, "cup_row": -1, "detail": 1.0, "root": arm.upper_pivot, "arm": null, "side": 1,
+		"hand_state": HAND_OPEN, "anchor": Vector2(float(info.anchor[0]), float(info.anchor[1])), "end": Vector2.ZERO,
+		"limb": false, "facing": "torso", "crop_bottom": 0.0})
+	_girdles.append([node, arm])
+
 func _place_waist() -> void:
 	if _waist_torso == null: return
 	var s: float = float(_grid.get("meters_per_texel", 0.028))
@@ -574,11 +856,31 @@ func _place_waist() -> void:
 		var h: Transform3D = _xf(_waist_hips)
 		_waist_top.global_position = t.origin - t.basis.y.normalized() * (WAIST_SPLIT - anchor_y) * s
 		_waist_bottom.global_position = h.origin + h.basis.y.normalized() * WAIST_HIP_LIFT
-	if not _joints.is_empty(): _place_joints(t, s)
 	if _neck_top != null:
 		var hd: Transform3D = _xf(_neck_head)
 		_neck_top.global_position = hd.origin - hd.basis.y.normalized() * NECK_CHIN * s
 		_neck_bottom.global_position = t.origin + t.basis.y.normalized() * NECK_COLLAR * s
+	if not _webs.is_empty():
+		var up: Vector3 = t.basis.y.normalized()
+		for web in _webs:
+			var shoulder: Vector3 = _xf(web[2].upper_pivot).origin
+			var down_arm: Vector3 = _xf(web[2].forearm_pivot).origin - shoulder
+			var inward: Vector3 = t.origin + up * (shoulder - t.origin).dot(up) - shoulder   # to the spine, level with the shoulder
+			web[0].global_position = shoulder + inward.normalized() * WEB_IN * s - up * WEB_DROP * s
+			web[1].global_position = shoulder + down_arm.normalized() * WEB_DOWN * s
+	for girdle in _girdles:      # at the shoulder joint, standing as the torso stands, turned a little with a raised arm
+		var basis: Basis = t.basis.orthonormalized()
+		var joint: Vector3 = _xf(girdle[1].upper_pivot).origin
+		var hang: Vector3 = -basis.y
+		var arm_dir: Vector3 = _xf(girdle[1].forearm_pivot).origin - joint
+		if arm_dir.length_squared() > 1e-6:
+			arm_dir = arm_dir.normalized()
+			var follow: float = smoothstep(GIRDLE_TILT_FROM, GIRDLE_TILT_FULL, rad_to_deg(hang.angle_to(arm_dir)))
+			var axis: Vector3 = hang.cross(arm_dir)
+			if follow > 0.0 and axis.length_squared() > 1e-6:
+				basis = Basis(axis.normalized(), deg_to_rad(GIRDLE_TILT) * follow) * basis
+				joint += t.basis.y.normalized() * GIRDLE_LIFT * follow
+		girdle[0].global_transform = Transform3D(basis, joint)
 
 func _add(part: String, a: Node3D, b: Node3D, mirror: bool, meta: Dictionary, facing: String, prev: Node3D = null, root: Node3D = null, arm = null) -> void:
 	if a == null or not meta.parts.has(part): return
@@ -686,8 +988,17 @@ func _build_mesh(tex_path: String, other_path: String, meta: Dictionary) -> void
 	_atlas_px = Vector2(own.img.get_width(), own.img.get_height())
 	_card_param("atlas_px", _atlas_px)
 	_card_param("cell_uv", Vector2(float(meta.cell[0]) / _atlas_px.x, float(meta.cell[1]) / _atlas_px.y))
-	_card_param("limb_rows", limb_rows(meta))   # joint smoothing (taper, rounded ends)
-	_card_param("near_cell_tx", float(meta.cell[1]))   # joint card rows are in near-grid texels
+	if not own.has("tables"): own["tables"] = limb_tables(meta, own.img)   # taper and joint melt; kept with the cached atlas
+	var tables: Dictionary = own.tables
+	_card_param("limb_rows", tables.rows)
+	_card_param("limb_blend", tables.blend)
+	_card_param("shoulder_round", float(tables.get("shoulder_round", 0.0)) if shoulder_girdle else 0.0)
+	_card_param("calf_shape", 1.0 if calf_shape else 0.0)
+	_card_param("row_part", row_parts(meta))
+	_card_param("debug_parts", 1.0 if debug_parts else 0.0)
+	_card_param("hide_part", hide_part)
+	_card_param("joint_blend", 1.0 if joint_blend else 0.0)
+	_card_param("near_cell_tx", float(meta.cell[1]))   # the melt's runs and reach are in near-grid texels
 	if meta.parts.has("shoe"):
 		var shoe_row: float = float(meta.parts.shoe.row)
 		_card_param("shoe_rows", Vector3(shoe_row, float(meta.parts.shoe_low.row) if meta.parts.has("shoe_low") else shoe_row, float(meta.parts.shoe_top.row) if meta.parts.has("shoe_top") else shoe_row))
@@ -710,7 +1021,7 @@ func _build_mesh(tex_path: String, other_path: String, meta: Dictionary) -> void
 		_card_param("team_ref_lum", _team_ref_lum)
 	else:
 		_card_param("atlas_other", own.tex)
-	_near_set = {"tex": own.tex, "other": _mat.get_shader_parameter("atlas_other"), "px": _atlas_px, "lum": _team_ref_lum}
+	_near_set = {"tex": own.tex, "other": _mat.get_shader_parameter("atlas_other"), "px": _atlas_px, "lum": _team_ref_lum, "blend": tables.blend, "blend_runs": tables.runs}
 	var n: int = _cards.size()
 	_verts.resize(n * 4)
 	_uvs.resize(n * 4)
@@ -804,6 +1115,7 @@ func apply_accent(display_color: Color) -> void:
 	if _mat == null or not _has_other: return
 	_card_param("accent_color", _display_to_atlas(display_color))
 	_card_param("accent_mix", 1.0)
+	if _skirt != null: _skirt.set_colours(_skirt_colours(_skirt_tex))
 
 ## Human keeps the authored art (rank 0). Among same-team actors the human, then the lower
 ## actor id, ranks first; each later one gets the team accent so partner and opponents read apart.
@@ -894,7 +1206,7 @@ func _squash(delta: float) -> float:
 ## The far set is used only when its grid is the near grid at exactly half size (same rows,
 ## half the cell, anchors and ends, twice the metres per texel): the card quads and UVs then
 ## stay as they are and only the textures change.
-func _build_far(far: Dictionary, team: int, near: Dictionary) -> void:
+func _build_far(far: Dictionary, team: int, near: Dictionary, near_runs: Dictionary) -> void:
 	var paths: Array = [str(far.textures.get(["blue", "red"][team], "")), str(far.textures.get(["blue", "red"][1 - team], ""))]
 	if not (ResourceLoader.exists(paths[0]) and ResourceLoader.exists(paths[1])): return
 	var grid: Dictionary = near.duplicate()
@@ -909,14 +1221,17 @@ func _build_far(far: Dictionary, team: int, near: Dictionary) -> void:
 		if a.has("end") and not Vector2(a.end[0], a.end[1]).is_equal_approx(2.0 * Vector2(b.end[0], b.end[1])): return
 	var own: Dictionary = _extended_atlas(paths[0], grid, false)
 	var other: Dictionary = _extended_atlas(paths[1], grid, false)
+	if not own.has("tables"): own["tables"] = limb_tables(grid, own.img, near_runs)
 	_far_set = {"tex": own.tex, "other": other.tex, "px": Vector2(own.img.get_width(), own.img.get_height()),
-		"lum": _team_reference_luminance(own.img, other.img, grid)}
+		"lum": _team_reference_luminance(own.img, other.img, grid),
+		"blend": own.tables.blend}   # the far drawings have their own end rows
 
 func _apply_set(card_set: Dictionary) -> void:
 	_card_param("atlas", card_set.tex)
 	_card_param("atlas_other", card_set.other)
 	_card_param("atlas_px", card_set.px)
 	_card_param("team_ref_lum", float(card_set.lum))
+	_card_param("limb_blend", card_set.blend)
 
 func _update_far(dist: float, net_dist: float) -> void:
 	if _far_set.is_empty(): return
@@ -1043,17 +1358,24 @@ static func layer_depth(code: int, rel: float, side_w: float) -> float:
 	var near: float = clampf(side_w * 0.5 + 0.5, 0.0, 1.0)
 	match code:
 		1: return maxf(rel, LAYER_HEAD)
-		2: return minf(rel, LAYER_SHORTS)
-		6: return minf(rel, LAYER_THIGH) + LAYER_THIGH_NUDGE * side_w   # still behind the shorts; the two thighs apart
+		2: return clampf(rel, LAYER_SHORTS_BACK, LAYER_SHORTS)   # behind the shirt and the waist, in front of both thighs, wherever the hips are
+		6: return minf(rel, LAYER_THIGH) + LAYER_THIGH_NUDGE * side_w   # behind the bottom card: legs come out from under it; the two thighs apart
+		14: return clampf(rel, LAYER_BRIEF.x, LAYER_BRIEF.y)   # a garment-only bottom card: over the waist and both thighs, under the chest
 		3: return lerpf(minf(rel, LAYER_ARM_FAR), clampf(rel, LAYER_ARM_NEAR, LAYER_ARM_NEAR_MAX), near)
 		4: return lerpf(rel, maxf(rel, LAYER_FORE_NEAR), near)
 		5: return lerpf(rel, maxf(rel, LAYER_HAND_NEAR), near)
 		7, 8: return rel + float(LAYER_SIDE_NUDGE[code]) * side_w
 		9: return clampf(rel, LAYER_WAIST.x, LAYER_WAIST.y)
 		10: return clampf(rel, LAYER_NECK.x, LAYER_NECK.y)
-		11: return lerpf(clampf(rel, -0.019, -0.005), clampf(rel, 0.046, 0.047), near)   # shoulder joint: over the upper arm and torso (near), behind the torso (far)
-		12: return rel + 0.02 * side_w + 0.01   # knee joint: just over its own leg
+		11: return lerpf(minf(rel, LAYER_ARM_FAR) + LAYER_WEB_FAR, clampf(rel, LAYER_WEB.x, LAYER_WEB.y), near)   # shoulder web: behind chest and arm
+		12:   # shoulder girdle: the near one over the chest and under its arm, the far one (and both, seen square on) just behind the chest
+			var t: float = clampf((side_w - LAYER_GIRDLE_FROM) / (LAYER_GIRDLE_TO - LAYER_GIRDLE_FROM), 0.0, 1.0)
+			return lerpf(clampf(rel, LAYER_WAIST.x, LAYER_WAIST.y), LAYER_GIRDLE_NEAR, t * t * (3.0 - 2.0 * t))
 	return rel
+
+func _layer_code(c: Dictionary) -> int:
+	if c.part == "shorts" and bool(_grid.get("bottom_over", false)) and not _wears_skirt(): return LAYER_BRIEF_CODE
+	return int(LAYER_CODE.get(c.part, 0))
 
 func _native_cards():
 	if NativeMath.lib() == null: return null
@@ -1075,7 +1397,7 @@ func _native_cards():
 		statics.append_array([1.0 if c.limb else 0.0, 1.0 if c.prev != null else 0.0, 1.0 if c.part == "hand" else 0.0,
 			1.0 if c.mirror else 0.0, (3.0 + float(c.shoe)) if int(c.shoe) >= 0 else (2.0 if c.facing == "head" else (1.0 if c.facing == "torso" else 0.0)), float(c.side),
 			c.anchor.x, c.anchor.y, c.end.y, float(c.detail), float(c.row), float(c.low_row), float(c.top_row),
-			float(LAYER_CODE.get(c.part, 0)), float(first), float(variants.size() / 3 - first), float(c.crop_bottom)])
+			float(_layer_code(c)), float(first), float(variants.size() / 3 - first), float(c.crop_bottom), float(c.get("crop_top", 0.0))])
 	_native_params.resize(25)
 	_native_hands.resize(_cards.size())
 	_native_hands.fill(-1)
@@ -1116,6 +1438,164 @@ func _fill_native_params(cam_pos: Vector3, torso_pos: Vector3, ball_pos: Vector3
 	var light: Vector3 = -Sun.to_sun()
 	_native_params[20] = light.x; _native_params[21] = light.y; _native_params[22] = light.z
 
+## What the shader's joint rules read from this build's joints (`sig`: the script's signature or
+## the native builder's): how far each elbow and knee is folded as the camera sees it (bend rule),
+## and where the two shoulder joints fall in the chest drawing (shoulder line). Set when they change.
+func _update_joint_rules(sig: PackedVector3Array, cam_pos: Vector3, s: float) -> void:
+	var folds := Vector4.ZERO
+	for j in _fold_cards.size():
+		var pair: Vector2i = _fold_cards[j]
+		if pair.x < 0: continue
+		var upper: int = SIG_HEAD + pair.x * SIG_PER_CARD
+		var lower: int = SIG_HEAD + pair.y * SIG_PER_CARD
+		if lower + 1 >= sig.size(): continue
+		var joint: Vector3 = sig[lower]
+		var z: Vector3 = (cam_pos - joint).normalized()
+		var down_upper: Vector3 = joint - sig[upper]
+		var down_lower: Vector3 = sig[lower + 1] - joint
+		down_upper -= z * down_upper.dot(z)
+		down_lower -= z * down_lower.dot(z)
+		var seen: float = down_upper.length() * down_lower.length()
+		if seen < 0.0004: continue   # a limb pointing at the camera: no bend to see
+		var straight: float = clampf(down_upper.dot(down_lower) / seen, -1.0, 1.0)   # 1 = in line
+		folds[j] = minf(snappedf(float(FOLD_HALF[j]) * sqrt((1.0 - straight) / maxf(1.0 + straight, 0.02)), 0.5), FOLD_MAX)
+	if folds != _fold_shown:
+		_fold_shown = folds
+		_card_param("joint_fold", folds)
+	if _chest_card < 0 or _fold_cards.size() < 2 or _fold_cards[0].x < 0 or _fold_cards[1].x < 0: return
+	# With shoulder girdles the chest drawing is a ribcage with no shoulder stubs: nothing to trim,
+	# and the trim's closing line was a flat dark shelf across the top of the chest.
+	if not _girdles.is_empty(): return
+	# The chest card's own axes (as the card build lays it out), then each shoulder in its texels.
+	var chest: int = SIG_HEAD + _chest_card * SIG_PER_CARD
+	if chest + 3 >= sig.size(): return
+	var origin: Vector3 = sig[chest]
+	var view: Vector3 = (cam_pos - origin).normalized()
+	var up: Vector3 = sig[chest + 3] - view * sig[chest + 3].dot(view)
+	if up.length_squared() < 1e-6: return
+	up = up.normalized()
+	var across: Vector3 = up.cross(view)
+	var anchor: Vector2 = _cards[_chest_card].anchor
+	var shoulders := Vector4.ZERO
+	for side in 2:
+		var offset: Vector3 = sig[SIG_HEAD + _fold_cards[side].x * SIG_PER_CARD] - origin
+		shoulders[side * 2] = snappedf(anchor.x + offset.dot(across) / s, 0.25)
+		shoulders[side * 2 + 1] = snappedf(anchor.y - offset.dot(up) / s, 0.25)
+	if shoulders != _shoulders_shown:
+		_shoulders_shown = shoulders
+		_card_param("torso_shoulders", shoulders)
+
+## The look's 3D miniskirt, when it has one (the profile's "skirt" in the meta). Its cloth is the
+## skirt's own "color" when that is a "#rrggbb" screen colour (Sunny's white), otherwise the
+## colour of the bottom card's own cloth, read from the atlas, so it matches the panty in both
+## team colours and under an accent.
+func _add_skirt(meta: Dictionary, tex_path: String) -> void:
+	if not skirts or profile_id == "" or _hips_node == null or not meta.profiles[profile_id].has("skirt"): return
+	_skirt = SkirtCloth.new()
+	_skirt.name = "SkirtCloth"
+	add_child(_skirt)
+	_skirt_tex = tex_path
+	_skirt.setup(self, _player, meta.profiles[profile_id].skirt, _skirt_colours(tex_path))
+	_skirt.set_param("debug_parts", 1.0 if debug_parts else 0.0)
+
+const SKIRT_HEM: = 0.9      # a ruffle tier's edge trim, as a share of the cloth's colour
+const SKIRT_TOP: = 0.424    # an own-colour skirt's brightest atlas channel: shows 213 of the 218 the cards reach (the sunny side tops out)
+func _skirt_colours(tex_path: String) -> Dictionary:
+	var gain: float = float(_grid.get("gain", 1.0))
+	var own: String = str(_load_meta().profiles[profile_id].skirt.get("color", "")) if profile_id != "" else ""
+	if own.begins_with("#"):   # a screen colour: into atlas space, as the cards' texels are (the accent's way)
+		var c: Color = Color.html(own)
+		var a: Color = _display_to_atlas(c)
+		# The cards' tone map tops out (card_tonemap_lut.json: atlas 114 shows 218 of 255, the
+		# brightest any card can be): a white past it is brought to SKIRT_TOP, keeping its tint.
+		# Its lit side then reaches the top white and the light shows in the shade of the folds.
+		if maxf(a.r, maxf(a.g, a.b)) > SKIRT_TOP: a = Color(c.r, c.g, c.b) * (SKIRT_TOP / maxf(c.r, maxf(c.g, c.b)))
+		return {"cloth": Color(a.r, a.g, a.b), "hem": Color(a.r * SKIRT_HEM, a.g * SKIRT_HEM, a.b * SKIRT_HEM), "gain": gain}
+	var cloth := Color(0.2, 0.4, 0.8)
+	var img: Image = _atlas_cache[tex_path].img if _atlas_cache.has(tex_path) else null
+	if img != null and _grid.parts.has("shorts"):
+		var cell := Vector2i(int(_grid.cell[0]), int(_grid.cell[1]))
+		var y0: int = int(_grid.parts.shorts.row) * cell.y
+		var found: bool = false
+		for y in cell.y:
+			for x in cell.x:
+				var px: Color = img.get_pixel(x, y0 + y)
+				if px.a >= 0.5 and not found:
+					cloth = px
+					found = true
+	var accented: Variant = _mat.get_shader_parameter("accent_mix") if _mat != null else null
+	if accented != null and float(accented) > 0.5:   # the cards' accent(), on the cloth's tone
+		var accent: Color = _mat.get_shader_parameter("accent_color")
+		var shade: float = clampf((0.2126 * cloth.r + 0.7152 * cloth.g + 0.0722 * cloth.b) / maxf(_team_ref_lum, 0.001), 0.25, 1.0)
+		cloth = Color(accent.r * shade, accent.g * shade, accent.b * shade)
+	return {"cloth": Color(cloth.r, cloth.g, cloth.b), "hem": Color(cloth.r * SKIRT_HEM, cloth.g * SKIRT_HEM, cloth.b * SKIRT_HEM), "gain": gain}
+
+## The bottom card's plane as this frame's joints put it: [a point of it, its unit normal toward
+## the camera]. The same steps as the card build (a card that is no limb stands at its joint).
+func brief_plane(cam_pos: Vector3) -> Array:
+	var at: Vector3 = _pos(_hips_node)
+	var z: Vector3 = (cam_pos - at).normalized()
+	var torso_pos: Vector3 = _xf(_torso_node if _torso_node != null else _player.body_pivot).origin
+	var rel: float = (at - torso_pos).dot(z)
+	var code: int = _layer_code({"part": "shorts"})
+	return [at + z * (layer_depth(code, rel, 0.0) - rel), z]
+
+## This look has a 3D skirt (the cards are built before the skirt node is added: ask the meta).
+func _wears_skirt() -> bool:
+	return skirts and profile_id != "" and _load_meta().get("profiles", {}).get(profile_id, {}).has("skirt")
+
+## The skirt's plane (LAYER_SKIRT), parallel to the bottom card's: [a point of it, its unit normal toward the camera].
+func skirt_plane(cam_pos: Vector3) -> Array:
+	var at: Vector3 = _pos(_hips_node)
+	var z: Vector3 = (cam_pos - at).normalized()
+	var torso_pos: Vector3 = _xf(_torso_node if _torso_node != null else _player.body_pivot).origin
+	return [at + z * (LAYER_SKIRT - (at - torso_pos).dot(z)), z]
+
+func _update_skirt(delta: float) -> void:
+	if _skirt == null: return
+	var cam: = get_viewport().get_camera_3d()
+	if cam == null or _mat == null: return
+	var hidden: bool = not visible or first_person or not show_cards or not skirts
+	var cam_pos: Vector3 = cam.global_position
+	if not hidden:
+		_skirt.set_param("to_sun", Sun.to_sun())
+		_skirt.set_param("shading", 1.0 if _shading_on else 0.0)
+		_skirt.set_param("flash", 0.85 if _flash_left > 0.0 else 0.0)
+	_skirt.update(delta, cam_pos, skirt_plane(cam_pos) if not hidden else [Vector3.ZERO, Vector3.BACK], hidden)   # in tick mode the skirt uses the planes of the card builds, blended
+
+## Photo mode replays (scripts/fx/photo_history.gd): the skirt's cloth steps on each replayed tick,
+## reading the joints as placed (not interpolated). See skirt_cloth.gd replay_tick.
+func skirt_replay_tick(restart: bool) -> void:
+	if _skirt == null: return
+	var was: bool = _tick_read
+	_tick_read = true
+	_skirt.replay_tick(restart)
+	_tick_read = was
+
+func skirt_state() -> Array:
+	return _skirt.save_state() if _skirt != null else []
+
+func skirt_restore(state: Array) -> void:
+	if _skirt != null: _skirt.load_saved(state)
+
+## The pelvis fill's depth (FILL_MARGIN): where the layering rules put the waist card and the two
+## thigh cards this build, from the same joints (`sig`).
+func _update_fill_depth(sig: PackedVector3Array, cam_pos: Vector3, torso_pos: Vector3) -> void:
+	if _fill_cards.is_empty(): return
+	var depth := PackedFloat32Array([0.0, 0.0, 0.0])
+	for n in 3:
+		var at: int = SIG_HEAD + _fill_cards[n] * SIG_PER_CARD
+		if at + 2 >= sig.size(): return
+		var mid: Vector3 = (sig[at] + sig[at + 1]) * 0.5
+		var z: Vector3 = (cam_pos - mid).normalized()
+		var rel: float = (mid - torso_pos).dot(z)
+		if n == 0: depth[n] = layer_depth(LAYER_CODE.waist, rel, 0.0)
+		else: depth[n] = layer_depth(LAYER_CODE.thigh, rel, clampf(sig[at + 2].dot(z) / BIAS_BLEND, -1.0, 1.0))
+	var behind: float = snappedf(clampf(depth[0] - minf(depth[1], depth[2]) + FILL_MARGIN, FILL_RANGE.x, FILL_RANGE.y), 0.005)
+	if behind != _fill_shown:
+		_fill_shown = behind
+		_card_param("fill_behind", behind)
+
 const SMEAR_KEY := "video.motion_smear"   # 0 off .. 1: trail length as a share of one tick's motion (pixel_card.gdshader)
 var _smear_setting: float = 1.0
 var _smear_shown: float = -1.0
@@ -1134,6 +1614,7 @@ func _process(delta: float) -> void:
 	var _rt: = Time.get_ticks_usec()
 	_draw_cards(delta)
 	var spent: int = Time.get_ticks_usec() - _rt
+	_update_skirt(delta)
 	PerfMonitor.record("card.rig", spent)   # the whole rig for this player, card.motion included
 	var tick_now: int = Engine.get_physics_frames()
 	if tick_now != _frame_tick:
@@ -1340,6 +1821,8 @@ func _draw_cards(delta: float) -> void:
 		else: _sig[si + 3] = Vector3.ZERO
 		_sig[si + 4] = ball_pos if (ball_held and c.part == "hand") else Vector3.ZERO   # a hand holding the ball reads it
 		si += SIG_PER_CARD
+	_update_joint_rules(native.signature() if native_read else _sig, cam_pos, s)
+	_update_fill_depth(native.signature() if native_read else _sig, cam_pos, torso_pos)
 	# Every input is a point (metres, unit vectors, small integers). A card whose inputs all
 	# moved less than SIG_TOL since it was last built keeps its quad; the camera (shared by
 	# every card) may drift CAM_TOL before all are rebuilt. Both are far under a screen pixel.
@@ -1365,6 +1848,7 @@ func _draw_cards(delta: float) -> void:
 			_spin_before = _spin_now
 			_paddle_now = _motion.paddle_delta(_paddle_arm)
 			_spin_now = _motion.paddle_spin()
+			if _skirt != null: _skirt.on_tick_build(skirt_plane(cam_pos))
 		if result & 256:
 			_amesh.surface_update_vertex_region(0, 0, native.vertex_bytes())
 			_amesh.surface_update_attribute_region(0, 0, native.attr_bytes())
@@ -1409,7 +1893,7 @@ func _draw_cards(delta: float) -> void:
 		built += 1
 		cards_drawn += 1
 		if record_drawn: drawn["%s%d" % [c.part, 1 if c.mirror else 0]] = a
-		if first_person and (c.part in FIRST_PERSON_HIDDEN or c.part in ["waist", "neck", "shoulder_joint", "knee_joint"]):
+		if first_person and (c.part in FIRST_PERSON_HIDDEN or c.part in ["waist", "neck", "shoulder_web", "shoulder"]):
 			# Collapsed to a point: nothing drawn, the vertex layout stays the same.
 			var hidden_v: int = i * 4
 			for corner in 4: _verts[hidden_v + corner] = a
@@ -1493,7 +1977,7 @@ func _draw_cards(delta: float) -> void:
 		# front of it, the far one behind (small metre bias along the view ray, eased).
 		var side_w: float = clampf((root_pos - torso_pos).dot(z) / BIAS_BLEND, -1.0, 1.0) if c.side != 0 else 0.0
 		var rel: float = (origin_a - torso_pos).dot(z)
-		origin_a += z * (layer_depth(int(LAYER_CODE.get(c.part, 0)), rel, side_w) - rel)
+		origin_a += z * (layer_depth(_layer_code(c), rel, side_w) - rel)
 		var lsc: float = 1.0
 		var wsc: float = 1.0
 		if c.limb: lsc = LIMB_OVERLAP   # joint seams: run past the joint into the next card
@@ -1538,7 +2022,7 @@ func _draw_cards(delta: float) -> void:
 			ys *= near
 		var x0: float = -anchor.x * xs
 		var x1: float = (cell.x - anchor.x) * xs
-		var top_texel: float = anchor.y + crop * limb_texels if crop > 0.0 else 0.0
+		var top_texel: float = anchor.y + crop * limb_texels if crop > 0.0 else float(c.get("crop_top", 0.0))   # the waist starts at the chest's split
 		var y0: float = (top_texel - anchor.y) * ys
 		var bottom_texel: float = cell.y if (first_person or float(c.crop_bottom) <= 0.0) else float(c.crop_bottom)   # the chest ends at the waist split
 		var y1: float = (bottom_texel - anchor.y) * ys
@@ -1549,10 +2033,6 @@ func _draw_cards(delta: float) -> void:
 		_verts[v + 3] = origin_a + x * x0 - up_dir * y1
 		var u0: float = float(k) * cell.x / tex_w
 		var u1: float = (float(k) + 1.0) * cell.x / tex_w
-		if c.has("joint_art"):   # joint card: marked in u for the shader (see JOINT_SHOULDER_IN)
-			var mark: float = 4.0 * (1.0 + float(c.joint_art.y) + 64.0 * float(c.joint_art.x))
-			u0 += mark
-			u1 += mark
 		var v0: float = (float(row) * cell.y + top_texel) / tex_h
 		var v1: float = (float(row) * cell.y + bottom_texel) / tex_h
 		_uvs[v] = Vector2(u0, v0)
@@ -1626,7 +2106,7 @@ func _draw_cards(delta: float) -> void:
 			var t1: float = 0.0
 			if card.limb:
 				var limb_len: float = maxf(card.end.y - card.anchor.y, 1.0)
-				t0 = clampf(-card.anchor.y / limb_len, -0.5, 1.5)
+				t0 = clampf((float(card.get("crop_top", 0.0)) - card.anchor.y) / limb_len, -0.5, 1.5)
 				t1 = clampf((cell.y - card.anchor.y) / limb_len, -0.5, 1.5)
 			var top: Vector3 = va + (vb - va) * t0
 			var bottom: Vector3 = va + (vb - va) * t1
@@ -1641,6 +2121,7 @@ func _draw_cards(delta: float) -> void:
 		_spin_before = _spin_now
 		_paddle_now = _motion.paddle_delta(_paddle_arm)
 		_spin_now = _motion.paddle_spin()
+		if _tick_mode and _skirt != null: _skirt.on_tick_build(skirt_plane(cam_pos))
 		if moved or _tick_moving or vel_changed:
 			for first in range(0, _verts.size(), 4):
 				# Blending corners is only right for a card that moved or turned a little. One that

@@ -95,6 +95,11 @@ var _play: Button
 var _status: Label
 var _sheet: PanelContainer
 var _sheet_buttons: Array[Button] = []
+## Peek (user, 2026-11-28: "hide the buttons to see better"): a tap on the court, off every
+## button, hides all the controls and the dark bands so only the court and the hero show; the
+## next tap anywhere brings them back.
+var _peek_catcher: Control
+var _peek_hidden: Array = []      # the controls peek hid (those that were showing)
 
 func _ready() -> void:
 	theme = UiTheme.create()
@@ -103,6 +108,12 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	court = HomeCourt.new()
 	add_child(court)
+	_peek_catcher = Control.new()   # under every control: a tap that reaches it missed them all
+	_peek_catcher.name = "PeekCatcher"
+	_peek_catcher.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_peek_catcher.mouse_filter = Control.MOUSE_FILTER_STOP
+	_peek_catcher.gui_input.connect(_on_peek_input)
+	add_child(_peek_catcher)
 	_scrim = Control.new()
 	_scrim.name = "Scrim"
 	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -170,6 +181,29 @@ func _ready() -> void:
 	resized.connect(_fit)
 	_fit()
 	_play.grab_focus()
+
+func is_peeking() -> bool:
+	return not _peek_hidden.is_empty()
+
+func set_peek(on: bool) -> void:
+	if on == is_peeking(): return
+	if on:
+		if is_practice_open() or (_play != null and _play.disabled): return   # a sheet is up, or a match is loading
+		for child in get_children():
+			if child == court or child == _peek_catcher or not (child is CanvasItem) or not child.visible: continue
+			child.visible = false
+			_peek_hidden.append(child)
+	else:
+		for child in _peek_hidden:
+			if is_instance_valid(child): child.visible = true
+		_peek_hidden.clear()
+		_fit()
+		if _play != null: _play.grab_focus()
+
+func _on_peek_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		set_peek(not is_peeking())
+		_peek_catcher.accept_event()
 
 ## The tappable buttons (the title disables them while a match loads).
 func buttons() -> Array[Button]:
@@ -380,6 +414,9 @@ func is_practice_open() -> bool:
 
 ## Back / swipe while the sheet is open closes the sheet (true = handled).
 func handle_back() -> bool:
+	if is_peeking():
+		set_peek(false)
+		return true
 	if not is_practice_open(): return false
 	_close_practice()
 	return true

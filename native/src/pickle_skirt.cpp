@@ -10,6 +10,8 @@ using namespace godot;
 void PickleSkirt::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("setup", "consts", "rest", "len", "ring", "ring_max", "rest_mid", "rows", "hw", "waves"), &PickleSkirt::setup);
 	ClassDB::bind_method(D_METHOD("set_tangents", "normal_block"), &PickleSkirt::set_tangents);
+	ClassDB::bind_method(D_METHOD("set_attributes", "attribute_block"), &PickleSkirt::set_attributes);
+	ClassDB::bind_method(D_METHOD("attributes"), &PickleSkirt::attributes);
 	ClassDB::bind_method(D_METHOD("reset", "hips"), &PickleSkirt::reset);
 	ClassDB::bind_method(D_METHOD("step", "hips", "thighs"), &PickleSkirt::step);
 	ClassDB::bind_method(D_METHOD("shape", "hips"), &PickleSkirt::shape);
@@ -19,6 +21,10 @@ void PickleSkirt::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("drawn_normals"), &PickleSkirt::drawn_normals);
 	ClassDB::bind_method(D_METHOD("touched_points"), &PickleSkirt::touched_points);
 	ClassDB::bind_method(D_METHOD("load_state", "pts", "prev", "last_fwd"), &PickleSkirt::load_state);
+	ClassDB::bind_method(D_METHOD("prev_points"), &PickleSkirt::prev_points);
+	ClassDB::bind_method(D_METHOD("shape_blended", "shown", "hips_a", "hips_b", "alpha"), &PickleSkirt::shape_blended);
+	ClassDB::bind_method(D_METHOD("last_facing"), &PickleSkirt::last_facing);
+	ClassDB::bind_method(D_METHOD("shadow_map", "centre", "x", "y", "z", "size", "half", "depth_half"), &PickleSkirt::shadow_map);
 }
 
 void PickleSkirt::setup(const PackedFloat64Array &p_consts, const PackedVector3Array &p_rest, const PackedFloat32Array &p_len,
@@ -56,6 +62,10 @@ void PickleSkirt::setup(const PackedFloat64Array &p_consts, const PackedVector3A
 	tier_out = k[28];
 	ruffle_amp = k[29];
 	ruffle_drop = k[30];
+	if (p_consts.size() > 32) {
+		ao_span = MAX((int)k[31], 1);
+		ao_depth = k[32];
+	}
 	const int n = cols * rows;
 	rest.assign(p_rest.ptr(), p_rest.ptr() + n);
 	rest_mid.assign(p_rest_mid.ptr(), p_rest_mid.ptr() + rows);
@@ -86,7 +96,6 @@ void PickleSkirt::setup(const PackedFloat64Array &p_consts, const PackedVector3A
 	}
 	hz.assign(rows * dc, Vector3());
 	verts.assign((dc + 1) * count_rows, Vector3());
-	bell.assign(verts.size(), Vector3());
 	norms.assign(verts.size(), Vector3());
 	last_fwd = Vector3();
 }
@@ -230,16 +239,40 @@ void PickleSkirt::step(const Transform3D &p_hips, const PackedVector3Array &p_th
 }
 
 void PickleSkirt::shape(const Transform3D &p_hips) {
+	shape_from(pts, p_hips);
+}
+
+// Twin of skirt_cloth.gd shape_blended: the cloth drawn part-way (`alpha`) from its step before
+// the last (prev, on the hips `p_a`) to its last step (pts, on `p_b`), each point taken in its
+// own step's hips frame and put on the hips as shown now (`p_shown`), so the waistband never
+// lags the hips while the cloth only steps every few frames (slow motion).
+void PickleSkirt::shape_blended(const Transform3D &p_shown, const Transform3D &p_a, const Transform3D &p_b, double p_alpha) {
+	const Transform3D inv_a = p_a.affine_inverse();
+	const Transform3D inv_b = p_b.affine_inverse();
+	shown_pts.resize(pts.size());
+	for (size_t n = 0; n < pts.size(); n++) {
+		if ((int)n < cols) {
+			shown_pts[n] = p_shown.xform(rest[n]);
+			continue;
+		}
+		const Vector3 la = inv_a.xform(prev[n]);
+		const Vector3 lb = inv_b.xform(pts[n]);
+		shown_pts[n] = p_shown.xform(la.lerp(lb, (real_t)p_alpha));
+	}
+	shape_from(shown_pts, p_shown);
+}
+
+void PickleSkirt::shape_from(const std::vector<Vector3> &src, const Transform3D &p_hips) {
 	const Vector3 up = p_hips.basis.get_column(1);
 	const Vector3 mid = p_hips.origin;
 	const int sub = dc / cols;
 	for (int r = 0; r < rows; r++) {
 		const int base = r * cols;
 		for (int i = 0; i < cols; i++) {
-			const Vector3 p0 = pts[base + (i + cols - 1) % cols];
-			const Vector3 p1 = pts[base + i];
-			const Vector3 p2 = pts[base + (i + 1) % cols];
-			const Vector3 p3 = pts[base + (i + 2) % cols];
+			const Vector3 p0 = src[base + (i + cols - 1) % cols];
+			const Vector3 p1 = src[base + i];
+			const Vector3 p2 = src[base + (i + 1) % cols];
+			const Vector3 p3 = src[base + (i + 2) % cols];
 			const int at = r * dc + i * sub;
 			hz[at] = p1;
 			for (int s = 1; s < sub; s++) {
@@ -260,19 +293,18 @@ void PickleSkirt::shape(const Transform3D &p_hips) {
 		const double out_m = row.out * tier_out;
 		const double amp_m = row.amp * ruffle_amp;
 		const float *wv = &waves[row.tier * dc];
+		const float *hm = &waves[waves.size() / 2 + row.tier * dc]; // the hem drops (metres) follow the folds
 		for (int c = 0; c < dc; c++) {
 			Vector3 p = hz[a0 + c] * row.w[0] + hz[a1 + c] * row.w[1] + hz[a2 + c] * row.w[2] + hz[a3 + c] * row.w[3];
 			Vector3 rad = p - mid;
 			rad -= up * rad.dot(up);
 			rad = rad.normalized();
 			p += rad * (real_t)out_m;
-			bell[d * stride + c] = p;
 			p += rad * (real_t)(amp_m * wv[c]);
-			if (row.edge) p -= up * (real_t)(ruffle_drop * row.amp * (0.5 + 0.5 * wv[c]));
+			if (row.edge) p -= up * (real_t)(row.amp * hm[c]);
 			verts[d * stride + c] = p;
 		}
 		verts[d * stride + dc] = verts[d * stride];
-		bell[d * stride + dc] = bell[d * stride];
 	}
 	const int last = count_rows - 1;
 	for (int d = 0; d < count_rows; d++) {
@@ -280,10 +312,39 @@ void PickleSkirt::shape(const Transform3D &p_hips) {
 		const int below = MIN(d + 1, last) * stride;
 		const int row_at = d * stride;
 		for (int c = 0; c < dc; c++) {
-			norms[row_at + c] = (bell[row_at + c + 1] - bell[row_at + (c + dc - 1) % dc]).cross(bell[below + c] - bell[above + c]);
+			norms[row_at + c] = (verts[row_at + c + 1] - verts[row_at + (c + dc - 1) % dc]).cross(verts[below + c] - verts[above + c]);
 		}
 		norms[row_at + dc] = norms[row_at];
 	}
+	// Twin of skirt_cloth.gd _occlude: how far each vertex lies inside its neighbours ao_span
+	// columns either side (radial distances from the hips' axis), full at ao_depth, in colour g.
+	const int64_t count = (int64_t)verts.size();
+	if (attr_bytes.size() > 0 && count > 0) {
+		const int64_t astride = attr_bytes.size() / count;
+		uint8_t *ab = attr_bytes.ptrw();
+		rad_work.resize(dc);
+		for (int d = 0; d < count_rows; d++) {
+			const int row_at = d * stride;
+			for (int c = 0; c < dc; c++) {
+				Vector3 v = verts[row_at + c] - mid;
+				v -= up * v.dot(up);
+				rad_work[c] = (double)v.length();
+			}
+			for (int c = 0; c < dc; c++) {
+				const double sunk = 0.5 * (rad_work[(c + dc - ao_span) % dc] + rad_work[(c + ao_span) % dc]) - rad_work[c];
+				ab[(row_at + c) * astride + 1] = (uint8_t)CLAMP((int)(sunk / ao_depth * 255.0 + 0.5), 0, 255);
+			}
+			ab[(row_at + dc) * astride + 1] = ab[row_at * astride + 1];
+		}
+	}
+}
+
+void PickleSkirt::set_attributes(const PackedByteArray &p_attribute_block) {
+	attr_bytes = p_attribute_block;
+}
+
+PackedByteArray PickleSkirt::attributes() const {
+	return attr_bytes;
 }
 
 PackedByteArray PickleSkirt::stream() {
@@ -324,6 +385,17 @@ PackedVector3Array PickleSkirt::points() const {
 	return out;
 }
 
+PackedVector3Array PickleSkirt::prev_points() const {
+	PackedVector3Array out;
+	out.resize(prev.size());
+	if (!prev.empty()) memcpy(out.ptrw(), prev.data(), prev.size() * sizeof(Vector3));
+	return out;
+}
+
+Vector3 PickleSkirt::last_facing() const {
+	return last_fwd;
+}
+
 PackedVector3Array PickleSkirt::drawn() const {
 	PackedVector3Array out;
 	out.resize(verts.size());
@@ -350,4 +422,77 @@ void PickleSkirt::load_state(const PackedVector3Array &p_pts, const PackedVector
 	memcpy(pts.data(), p_pts.ptr(), pts.size() * sizeof(Vector3));
 	memcpy(prev.data(), p_prev.ptr(), prev.size() * sizeof(Vector3));
 	last_fwd = p_last_fwd;
+}
+
+// Twin of skirt_cloth.gd _shadow_map: the drawn mesh seen from the sun (orthographic: x, y across
+// the light, z toward the sun, about `centre`), every triangle rasterised at texel centres, each
+// texel keeping the depth nearest the sun. Two bytes a texel (16 bits over -depth_half to
+// depth_half, high byte first); 0 = nothing there.
+PackedByteArray PickleSkirt::shadow_map(const Vector3 &p_centre, const Vector3 &p_x, const Vector3 &p_y, const Vector3 &p_z,
+		int p_size, double p_half, double p_depth_half) {
+	const int size = MAX(p_size, 1);
+	const int64_t count = (int64_t)verts.size();
+	sm_x.resize(count);
+	sm_y.resize(count);
+	sm_z.resize(count);
+	const double scale = (double)size / (2.0 * p_half);
+	for (int64_t n = 0; n < count; n++) {
+		const Vector3 q = verts[n] - p_centre;
+		sm_x[n] = (double)q.dot(p_x) * scale + 0.5 * size;
+		sm_y[n] = (double)q.dot(p_y) * scale + 0.5 * size;
+		sm_z[n] = (double)q.dot(p_z);
+	}
+	sm_depth.assign((size_t)size * size, -1e9);
+	const int stride = dc + 1;
+	const int count_rows = (int)drawn_rows.size();
+	// Edge functions and the depth plane stepped along each texel row (same coverage and depth
+	// as the script's per-texel barycentrics, to float rounding).
+	auto tri = [&](int a, int b, int c) {
+		const float ax = (float)sm_x[a], ay = (float)sm_y[a], bx = (float)sm_x[b], by = (float)sm_y[b], cx = (float)sm_x[c], cy = (float)sm_y[c];
+		const float area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+		if (std::abs(area) < 1e-12f) return;
+		const int x0 = MAX((int)std::floor(MIN(ax, MIN(bx, cx))), 0);
+		const int x1 = MIN((int)std::ceil(MAX(ax, MAX(bx, cx))), size - 1);
+		const int y0 = MAX((int)std::floor(MIN(ay, MIN(by, cy))), 0);
+		const int y1 = MIN((int)std::ceil(MAX(ay, MAX(by, cy))), size - 1);
+		if (x0 > x1 || y0 > y1) return;
+		const float inv = 1.0f / area;
+		// wa = ((bx - px)(cy - py) - (by - py)(cx - px)) / area, linear in px, py; likewise wb.
+		const float wa_x = (by - cy) * inv, wa_y = (cx - bx) * inv, wa_0 = (bx * cy - by * cx) * inv;
+		const float wb_x = (cy - ay) * inv, wb_y = (ax - cx) * inv, wb_0 = (cx * ay - cy * ax) * inv;
+		const float za = (float)sm_z[a], zb = (float)sm_z[b], zc = (float)sm_z[c];
+		for (int y = y0; y <= y1; y++) {
+			const float py = y + 0.5f;
+			const float px0 = x0 + 0.5f;
+			float wa = wa_x * px0 + wa_y * py + wa_0;
+			float wb = wb_x * px0 + wb_y * py + wb_0;
+			double *row = &sm_depth[(size_t)y * size];
+			for (int x = x0; x <= x1; x++, wa += wa_x, wb += wb_x) {
+				const float wc = 1.0f - wa - wb;
+				if (wa < 0.0f || wb < 0.0f || wc < 0.0f) continue;
+				const double z = (double)(wa * za + wb * zb + wc * zc);
+				if (z > row[x]) row[x] = z;
+			}
+		}
+	};
+	for (int d = 0; d < count_rows - 1; d++) {
+		for (int i = 0; i < dc; i++) {
+			const int a = d * stride + i;
+			const int b = a + 1;
+			const int c = a + stride;
+			const int e = c + 1;
+			tri(a, c, b);
+			tri(b, c, e);
+		}
+	}
+	if (sm_bytes.size() != (int64_t)size * size * 2) sm_bytes.resize((int64_t)size * size * 2);
+	uint8_t *w = sm_bytes.ptrw();
+	for (int64_t t = 0; t < (int64_t)size * size; t++) {
+		const double z = sm_depth[t];
+		int q = 0;
+		if (z > -1e8) q = (int)CLAMP((int64_t)((z + p_depth_half) / (2.0 * p_depth_half) * 65535.0), (int64_t)1, (int64_t)65535);
+		w[t * 2] = (uint8_t)(q >> 8);
+		w[t * 2 + 1] = (uint8_t)(q & 255);
+	}
+	return sm_bytes;
 }

@@ -180,7 +180,7 @@ func _run() -> void:
 	var nl = fl._name_look
 	_check(nl.get_script() == NameLook, "the step is name_look.gd")
 	var ids: Array = nl._tiles.keys()
-	_check(ids == (Locker.OPENS_AT.character as Dictionary).keys() and ids.size() == 6, "six looks in Locker order %s" % [ids])
+	_check(ids == (Locker.OPENS_AT.character as Dictionary).keys() and ids.size() == 7, "seven looks in Locker order %s" % [ids])
 	_check(nl._grid.columns == 2, "two columns")
 	_check(nl.picked == ids[0] and nl._tiles[ids[0]].find_child("Status", true, false).visible, "the first look picked (%s)" % nl.picked)
 	for id in ids:

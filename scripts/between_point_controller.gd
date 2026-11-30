@@ -1304,7 +1304,7 @@ func _all_support_ready(include_server: bool = true) -> bool:
 	return true
 
 func _ball_kids():
-	var kids = _game.get_meta("ball_kids", null) if _game != null else null
+	var kids = _game.get_meta("ball_kids") if _game != null and _game.has_meta("ball_kids") else null   # no ball kids indoors (Club Court)
 	if kids == null or not is_instance_valid(kids) or not kids.has_method("request_fetch") or not kids.available(): return null
 	return kids
 

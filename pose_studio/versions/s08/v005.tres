@@ -1,0 +1,175 @@
+[gd_resource type="Resource" script_class="PostureDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://dcwratt6mjxjp" path="res://scripts/stroke_body_keyframe.gd" id="1"]
+[ext_resource type="Script" uid="uid://c4e2paj0madt2" path="res://scripts/posture_definition.gd" id="2"]
+
+[sub_resource type="Resource" id="Resource_l3baf"]
+script = ExtResource("1")
+values = {
+"back_foot_back": -0.15,
+"body_pitch_deg": 0.034714279,
+"body_roll_deg": 0.02877316,
+"body_yaw_deg": -12.0,
+"crouch_amount": 0.0845,
+"front_foot_forward": 0.18,
+"head_pitch_deg": 1.243331457,
+"head_track_ball_weight": 0.8,
+"head_yaw_deg": 55.4245945,
+"hip_yaw_deg": -13.86697373,
+"lead_foot": 1,
+"left_elbow_pole": Vector3(0, 0, 0),
+"left_foot_offset": Vector3(0, 0, 0),
+"left_foot_yaw_deg": 5.0,
+"left_hand_mode": 4,
+"left_hand_offset": Vector3(-0.08, 0.02, -0.14),
+"left_knee_pole": Vector3(0, 0, 0),
+"left_shoulder_rotation_deg": Vector3(0, 0, 0),
+"paddle_pitch_sign_source": 1,
+"paddle_pitch_signed_deg": -12.0,
+"paddle_roll_sign_source": 1,
+"paddle_roll_signed_deg": 0.0,
+"paddle_yaw_sign_source": 1,
+"paddle_yaw_signed_deg": 35.0,
+"right_elbow_pole": Vector3(0.43666217, -0.99946296, -0.4589229),
+"right_foot_offset": Vector3(0, 0, 0),
+"right_foot_yaw_deg": 25.0,
+"right_hand_offset": Vector3(0, 0, 0),
+"right_knee_pole": Vector3(0, 0, 0),
+"right_shoulder_rotation_deg": Vector3(-0.77608854, -0.4248337, 0.29628983),
+"spine_curve_deg": 0.118069035,
+"stance_width": 0.5,
+"torso_pitch_deg": -8.81047188,
+"torso_roll_deg": 0.20299291,
+"torso_yaw_deg": -9.2916531,
+"weight_shift": 0.72,
+"elbow_swivel_weight": 1.0,
+"right_elbow_swivel_deg": -51.498979,
+"right_foot_pitch_deg": 0.0,
+"left_foot_pitch_deg": 0.0,
+"shoulder_protraction_m": 0.000252418,
+"body_position_offset": Vector3(-0.00054620556, 0.0, 0.00016561116),
+"main_grip_rotation_deg": 0.0,
+"paddle_in_hand_rotation_deg": 0.0,
+"support_grip_rotation_deg": 0.0,
+"support_grip_slide_m": 0.0,
+"support_index_closure": 1.0,
+"support_grip_style": 0.0,
+"left_elbow_swivel_deg": 0.0
+}
+
+[sub_resource type="Resource" id="Resource_7ou54"]
+script = ExtResource("1")
+values = {
+"back_foot_back": -0.15,
+"body_pitch_deg": -1.151783377,
+"body_roll_deg": -1.215593015,
+"body_yaw_deg": 18.0,
+"crouch_amount": 0.15759196,
+"front_foot_forward": 0.18,
+"head_pitch_deg": -30.0379228,
+"head_track_ball_weight": 0.8,
+"head_yaw_deg": -12.28530758,
+"hip_yaw_deg": 11.54012329,
+"lead_foot": 1,
+"left_elbow_pole": Vector3(0, 0, 0),
+"left_foot_offset": Vector3(0, 0, 0),
+"left_foot_yaw_deg": 5.0,
+"left_hand_mode": 4,
+"left_hand_offset": Vector3(-0.08, 0.02, -0.14),
+"left_knee_pole": Vector3(0, 0, 0),
+"left_shoulder_rotation_deg": Vector3(0, 0, 0),
+"paddle_pitch_sign_source": 1,
+"paddle_pitch_signed_deg": 0.0,
+"paddle_roll_sign_source": 1,
+"paddle_roll_signed_deg": 0.0,
+"paddle_yaw_sign_source": 1,
+"paddle_yaw_signed_deg": 0.0,
+"right_elbow_pole": Vector3(0.5020618, -0.9175156, -0.4580019),
+"right_foot_offset": Vector3(0, 0, 0),
+"right_foot_yaw_deg": 25.0,
+"right_hand_offset": Vector3(0, 0, 0),
+"right_knee_pole": Vector3(0, 0, 0),
+"right_shoulder_rotation_deg": Vector3(-0.16567689, -0.032027252, 0.2997781),
+"spine_curve_deg": -3.66019856,
+"stance_width": 0.5,
+"torso_pitch_deg": 4.70301304,
+"torso_roll_deg": -13.11890176,
+"torso_yaw_deg": 20.5297982,
+"weight_shift": -0.67951519,
+"elbow_swivel_weight": 1.0,
+"right_elbow_swivel_deg": -22.93624274,
+"right_foot_pitch_deg": 0.0,
+"left_foot_pitch_deg": 0.0,
+"shoulder_protraction_m": 0.002580714,
+"body_position_offset": Vector3(0.010091882, -0.0035313226, -0.0066857743),
+"main_grip_rotation_deg": 0.0,
+"paddle_in_hand_rotation_deg": 0.0,
+"support_grip_rotation_deg": 0.0,
+"support_grip_slide_m": 0.0,
+"support_index_closure": 1.0,
+"support_grip_style": 0.0,
+"left_elbow_swivel_deg": 0.0
+}
+
+[resource]
+script = ExtResource("2")
+posture_id = 8
+display_name = "Charge Forehand"
+family = 0
+paddle_forehand_mul = 0.4399999995529651
+paddle_forward_mul = -0.28000000953674314
+paddle_y_offset = 0.199999997317791
+paddle_pitch_signed_deg = -12.0
+paddle_pitch_sign_source = 1
+paddle_yaw_signed_deg = 35.0
+paddle_yaw_sign_source = 1
+paddle_roll_base_deg = 20.0
+paddle_roll_sign_source = 1
+zone_x_min = 0.22
+zone_x_max = 0.62
+zone_y_min = 0.855
+zone_y_max = 1.255
+zone_forward_offset = 0.46
+right_elbow_path = null
+left_elbow_path = null
+left_hand_mode = 4
+left_hand_offset = Vector3(-0.08, 0.02, -0.14)
+stance_width = 0.5
+front_foot_forward = 0.18
+back_foot_back = -0.15
+right_foot_yaw_deg = 25.0
+left_foot_yaw_deg = 5.0
+lead_foot = 1
+crouch_amount = 0.13
+weight_shift = -0.68
+hip_yaw_deg = 12.0
+torso_yaw_deg = 19.0
+torso_pitch_deg = 3.0
+body_yaw_deg = 18.0
+head_yaw_deg = -35.28
+head_pitch_deg = -28.0
+head_track_ball_weight = 0.8
+charge_back_foot_load = 0.65
+ft_front_foot_load = 0.8
+ft_duration_strike = 0.12
+ft_duration_sweep = 0.28
+ft_duration_settle = 0.18
+ft_duration_hold = 0.08
+ft_ease_curve = 2
+windup_body = SubResource("Resource_7ou54")
+follow_through_body = SubResource("Resource_l3baf")
+charge_duration = 0.32
+notes = "Right-dominant groundstroke; contact shaft below wrist, broad face through ball. Raised natural standing rig. Contact head coordinates unchanged."
+right_elbow_swivel_deg = -2.64199785
+elbow_swivel_weight = 1.0
+charge_paddle_offset = Vector3(0.3016404, 0.052222226, -0.21261545)
+charge_paddle_rotation_deg = Vector3(-130.90292, -54.385696, 136.3081)
+ft_paddle_offset = Vector3(-0.6988472, 0.2813064, 0.9949606)
+ft_paddle_rotation_deg = Vector3(-22.176983, 49.090767, -59.023754)
+speed_strike_start = 0.5
+speed_strike_end = 1.5
+speed_finish_start = 3.0
+speed_finish_end = 0.0
+paddle_path_times = PackedFloat32Array(0.7106481)
+paddle_path_offsets = PackedVector3Array(0.010842085, 0.028075933, -0.14053023)
+paddle_path_tangents = PackedVector3Array(0, 0, 0)

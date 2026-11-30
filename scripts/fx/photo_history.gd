@@ -22,6 +22,11 @@ var _records: Array = []    # the saved rally being viewed, oldest first: [per p
 var _present: Array = []    # per player: the joints' local transforms when photo mode opened
 var _present_ball: Array = []
 var _open := false
+var _skirts_present: Array = []   # per player: its skirt's live cloth when photo mode opened (pixel_card_rig.gd skirt_state)
+var _present_shadow: Array = []  # the ball shadow's last place and speed when photo mode opened (its blur)
+var _skirt_at := -1               # the replayed tick the skirts' cloth has stepped to (-1: none yet)
+## Ticks of the rally a skirt replays before a tick it jumped to, so its cloth arrives swinging.
+const SKIRT_LEAD := 30
 
 func setup(p_game: Node) -> void:
 	game = p_game
@@ -319,6 +324,7 @@ func view(path: String) -> bool:
 	if path == "":
 		show_present()
 		return true
+	_skirt_at = -1
 	if _native != null:
 		if _native.load(path) <= 0: return false
 		viewing_saved = true
@@ -340,6 +346,13 @@ func begin() -> void:
 		var row: Array[Transform3D] = []
 		for joint: Node3D in _joints[index]: row.append(joint.transform)
 		_present.append(row)
+	var gs: Node = game.get_node_or_null("GroundShadows")
+	_present_shadow = [gs.get("_shadow_was"), gs.get("_shadow_speed")] if gs != null else []   # [place, speed]
+	_skirts_present.clear()
+	_skirt_at = -1
+	for player in _players:
+		var rig: Node = _rig(player)
+		_skirts_present.append(rig.skirt_state() if rig != null and rig.has_method("skirt_state") else [])
 	var ball = game.ball
 	var materials: Array = ball.get("blur_materials") if ball.get("blur_materials") != null else []
 	_present_ball = [(materials[0] as ShaderMaterial).get_shader_parameter("motion") if not materials.is_empty() else null, (materials[0] as ShaderMaterial).get_shader_parameter("turn") if not materials.is_empty() else null]
@@ -354,6 +367,7 @@ func show_back(back: int) -> void:
 	for player in _players:
 		rigs.append(_rig(player))
 		skins.append(_skin(player))
+	_step_skirts(rigs, at, total)
 	# The two ticks before it are drawn first, as ticks, so the cards carry that moment's motion
 	# (their motion blur and its shadow trail) and the paddle has the place it came from.
 	var paddle_before: Array = []
@@ -383,6 +397,32 @@ func show_back(back: int) -> void:
 		var shown: Array = _records[at]
 		_show_ball(shown[1], shown[2], shown[3], true)
 
+## The skirts' cloth follows the replay (paused means stopped, so nothing else steps it): playing
+## on, it steps the ticks since the last shown one; after a jump (scrubbing, back, a new rally) it
+## starts at rest SKIRT_LEAD ticks before and steps up to `at`. Joints are placed tick by tick.
+func _step_skirts(rigs: Array, at: int, total: int) -> void:
+	var skirted: Array = []
+	for rig in rigs:
+		if rig != null and rig.get("_skirt") != null: skirted.append(rig)
+	if skirted.is_empty() or at == _skirt_at: return
+	var restart: bool = _skirt_at < 0 or at < _skirt_at or at - _skirt_at > SKIRT_LEAD
+	var from: int = maxi(at - SKIRT_LEAD, 0) if restart else _skirt_at + 1
+	for step in range(from, at + 1):
+		_place(step, total)
+		for rig in skirted: rig.skirt_replay_tick(restart and step == from)
+	_skirt_at = at
+
+## Every recorded joint of tick `step` placed (the C++ recorder or the script's records).
+func _place(step: int, total: int) -> void:
+	if _native != null:
+		_native.apply(clampi(step, 0, total - 1))
+		return
+	var record: Array = _records[clampi(step, 0, total - 1)]
+	for index in _players.size():
+		var joints: Array = _joints[index]
+		var row: Array = record[0][index]
+		for j in mini(joints.size(), row.size()): (joints[j] as Node3D).global_transform = row[j]
+
 func _show_ball(position: Vector3, motion, turn, moved: bool) -> void:
 	var ball = game.ball
 	if moved: ball.set_meta("photo_origin", position)
@@ -393,6 +433,13 @@ func _show_ball(position: Vector3, motion, turn, moved: bool) -> void:
 	for material: ShaderMaterial in materials:
 		if motion != null: material.set_shader_parameter("motion", motion)
 	if not materials.is_empty() and turn != null: (materials[0] as ShaderMaterial).set_shader_parameter("turn", turn)
+	# The ball's shadow follows the drawn ball (its node does not process while paused).
+	var shadows: Node = game.get_node_or_null("GroundShadows")
+	if shadows != null and shadows.has_method("update_shadows"):
+		if moved: shadows.update_shadows(1.0 / float(Engine.physics_ticks_per_second))
+		else:   # back to the paused moment: its own blur
+			if _present_shadow.size() == 2: shadows.set("_shadow_speed", _present_shadow[1])
+			shadows.update_shadows()
 
 ## Back to the moment photo mode opened at: every joint exactly as it was, the ball where it
 ## is. A rally that was shown left its own motion in the cards, so their blur is switched off
@@ -406,6 +453,11 @@ func show_present() -> void:
 		var joints: Array = _joints[index]
 		for j in mini(joints.size(), _present[index].size()): (joints[j] as Node3D).transform = _present[index][j]
 	if _present_ball.size() == 2: _show_ball(game.ball.global_position, _present_ball[0], _present_ball[1], false)
+	if _skirt_at >= 0:
+		for index in mini(_players.size(), _skirts_present.size()):
+			var rig: Node = _rig(_players[index])
+			if rig != null and rig.has_method("skirt_restore"): rig.skirt_restore(_skirts_present[index])
+	_skirt_at = -1
 	if not shown: return
 	for player in _players:
 		var rig: Node = _rig(player)

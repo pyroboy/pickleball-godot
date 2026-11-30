@@ -64,6 +64,7 @@ var _notes_box: VBoxContainer
 var _versions_box: VBoxContainer
 var _note_edit: LineEdit
 var _toast: Label
+var _hint_panel: Control
 var _toast_text := ""
 var _toast_time := 0.0
 var _chip_balance: Button
@@ -318,6 +319,7 @@ func _build_scene_overlay() -> void:
 	hp.mouse_filter = Control.MOUSE_FILTER_IGNORE; hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	hp.add_child(hint); _scene.add_child(hp)
 	hp.position = Vector2(GAP, GAP)
+	_hint_panel = hp   # hidden at the first touch on the scene: after that it is clutter
 	var views := HBoxContainer.new(); views.add_theme_constant_override("separation", 8)
 	views.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); views.position.x -= 0
 	var tb := _btn("Test", func(): studio.start_game_test(), 92, 64); tb.name = "TestButton"; views.add_child(tb)
@@ -438,7 +440,7 @@ func _build_lower(lower: VBoxContainer) -> void:
 	_stars_row.add_child(sr)
 	for i in 5:
 		var st := _label("☆", 30, Ui.GOLD); st.mouse_filter = Control.MOUSE_FILTER_IGNORE; _small_stars.append(st); sr.add_child(st)
-	_stars_label = _label("Tap to rate", SMALL, Ui.MUTED); _stars_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stars_label = _label("", SMALL, Ui.MUTED); _stars_label.mouse_filter = Control.MOUSE_FILTER_IGNORE   # the stars say it
 	sr.add_child(_stars_label)
 	lower.add_child(_stars_row)
 	var tabs := HBoxContainer.new(); tabs.add_theme_constant_override("separation", 0)
@@ -500,7 +502,7 @@ func _refresh_notes() -> void:
 	for c in _notes_box.get_children():
 		if c is Label or c is PanelContainer: c.queue_free()
 	var notes: Array = Queue.notes_for(studio.key)
-	if notes.is_empty(): _notes_box.add_child(_label("No notes on this pose yet", SMALL, Ui.MUTED)); return
+	if notes.is_empty(): return
 	for i in range(notes.size() - 1, -1, -1):
 		var n: Dictionary = notes[i]
 		var card := PanelContainer.new(); card.add_theme_stylebox_override("panel", _card())
@@ -877,7 +879,7 @@ func _rate(n: int) -> void:
 func _refresh_stars() -> void:
 	var n: int = Queue.stars_for(studio.key)
 	for i in 5: _small_stars[i].text = "★" if i < n else "☆"
-	_stars_label.text = ("%d of 5" % n) if n > 0 else "Tap to rate"
+	_stars_label.text = ""
 
 # ---------------------------------------------------------------- pose drawer (menu)
 
@@ -1000,9 +1002,7 @@ func _exit() -> void:
 func _refresh_pose() -> void:
 	if studio == null or studio.key == "": return
 	var d: Resource = PoseDiff.live_def(studio.key)
-	var groups := {"s": "Strokes", "b": "Body stances", "v": "Serves", "a": "Ball actions"}
-	var kind_name: String = "Shot style" if ShotPanel.is_style_key(studio.key) else str(groups.get(studio.key.substr(0, 1), ""))
-	_title_sub.text = "%s · %s" % [kind_name, studio.key]
+	_title_sub.text = studio.key   # the pose drawer groups the kinds; the id is what notes and Claude use
 	_title.text = (String(d.display_name) if d else studio.key) + ("  ●" if studio.key in studio.unsaved_keys() else "")
 	var names: Array = studio.stage_names()
 	for i in 3:
@@ -1015,7 +1015,7 @@ func _refresh_pose() -> void:
 
 ## What the timeline is on, in words (and what posing does there).
 func _timeline_info(st: Dictionary) -> String:
-	if studio.key == "" or not studio.engine._has_motion(): return "One pose: drag rings to pose it"
+	if studio.key == "" or not studio.engine._has_motion(): return "One pose"
 	var sk: float = studio._timeline.selected_path_key()
 	if studio.holding: return studio.hold_status()
 	if bool(st.get("playing", false)): return "Playing · " + studio.hold_status()
@@ -1023,7 +1023,7 @@ func _timeline_info(st: Dictionary) -> String:
 		var name: String = ["Wind-up", "Contact", "Finish"][studio.stage]
 		if studio.stage != 1 and studio.keys_play_state() == "off": return "%s key · game-built, not this key: Swing → Play my keys" % name
 		var rule: String = studio.swing_rule_text()
-		return "%s key · %s" % [name, rule if rule != "" else "drag rings to pose it"]
+		return "%s key" % name + ("" if rule == "" else " · " + rule)
 	if sk >= 0.0: return "Path key · drag its pink mark to move it in time"
 	return "Preview %.2f s · slide to W, C or F to pose" % float(st.get("seconds", 0.0))
 
@@ -1031,6 +1031,11 @@ func _show_toast(t: String) -> void:
 	if t == "": return
 	_toast_text = t; _toast_time = 3.0
 	if _toast: _toast.text = t; _toast.visible = true
+
+func _input(event: InputEvent) -> void:
+	if _hint_panel == null or not _hint_panel.visible or _scene == null: return
+	var touch_down: bool = (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed)
+	if touch_down and _scene.get_global_rect().has_point(event.position): _hint_panel.visible = false
 
 func _process(delta: float) -> void:
 	if studio == null or not studio.is_ready: return

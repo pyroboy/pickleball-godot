@@ -35,7 +35,7 @@ const SETTING_KEYS := {"character": "video.player_profile", "paddle": "video.pad
 ## has a choice; the rest spread up to Level 12. Order inside a slot = the order shown.
 ## Each Level-1 character's own paddle is open at Level 1 too (ace: raw_carbon, rookie: lilac_print).
 const OPENS_AT := {
-	"character": {"rookie": 1, "ace": 1, "speedster": 3, "veteran": 6, "power": 9, "bruiser": 12},
+	"character": {"rookie": 1, "ace": 1, "speedster": 3, "veteran": 6, "sunny": 7, "power": 9, "bruiser": 12},
 	"paddle": {"lilac_print": 1, "raw_carbon": 1, "walnut": 2, "sunset_fade": 5, "graphite_red": 8, "ember_edge": 11},
 	"colour": {"sky": 1, "violet": 1, "rose": 4, "sand": 7, "silver": 10, "indigo": 12},
 }

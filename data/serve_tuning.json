@@ -6,14 +6,14 @@
    "set": {
     "stance_width": 0.4,
     "charge_paddle_offset": [
-     0.17775115,
-     0.77905023,
-     -1.5045669
+     0.20578407,
+     0.20305638,
+     -1.4412633
     ],
     "charge_paddle_rotation_deg": [
-     -30.278408,
-     -56.664368,
-     -174.20183
+     -39.352264,
+     -52.63763,
+     -156.88957
     ],
     "right_knee_pole": [
      0.44463176,
@@ -26,31 +26,31 @@
      1.0
     ],
     "crouch_amount": 0.107720985,
-    "weight_shift": -0.432121855,
-    "hip_yaw_deg": 6.43404833,
-    "torso_yaw_deg": 82.5666779,
-    "torso_pitch_deg": -34.3584242,
-    "torso_roll_deg": -6.03996937,
-    "spine_curve_deg": 11.05807953,
+    "weight_shift": -0.414645432,
+    "hip_yaw_deg": 2.07978797,
+    "torso_yaw_deg": 76.5951079,
+    "torso_pitch_deg": -4.13057677,
+    "torso_roll_deg": -21.58638124,
+    "spine_curve_deg": 0.378203924,
     "shoulder_protraction_m": 0.023619475,
     "body_position_offset": [
-     0.011953439,
+     0.03227307,
      0.03168937,
-     -0.085161775
+     -0.08108489
     ],
-    "body_pitch_deg": -0.448793848,
-    "body_roll_deg": 2.313553224,
-    "head_yaw_deg": -79.141962,
-    "head_pitch_deg": -5.16153171,
+    "body_pitch_deg": 0.80614728,
+    "body_roll_deg": -6.70987748,
+    "head_yaw_deg": -84.1810024,
+    "head_pitch_deg": 11.82103788,
     "left_hand_offset": [
      -0.5,
      0.05271146,
      0.36177757
     ],
     "right_shoulder_rotation_deg": [
-     2.324204,
-     2.5487196,
-     -7.696994
+     2.288296,
+     2.548774,
+     -7.762476
     ],
     "left_shoulder_rotation_deg": [
      -3.7668936,
@@ -58,16 +58,17 @@
      6.984511
     ],
     "right_elbow_pole": [
-     0.33427316,
-     -0.08003283,
-     -0.026673153
+     0.33241403,
+     -0.07664279,
+     -0.025169091
     ],
     "left_elbow_pole": [
      0.18610066,
      -0.26209602,
      0.36429012
     ],
-    "right_elbow_swivel_deg": 0.397506755
+    "right_elbow_swivel_deg": 0.789771943,
+    "left_elbow_swivel_deg": 4.0232276
    },
    "add": {
     "front_foot_forward": 0.32,
@@ -120,27 +121,27 @@
     ]
    },
    "set": {
-    "body_pitch_deg": -0.762434359,
+    "body_pitch_deg": 5.07483433,
     "body_position_offset": [
-     -0.00717119,
+     -0.00921124,
      0.0,
-     0.14244972
+     0.11900274
     ],
-    "body_roll_deg": -2.047688844,
-    "head_pitch_deg": 8.06519528,
-    "head_yaw_deg": 35.12609196,
-    "hip_yaw_deg": -13.07767058,
+    "body_roll_deg": 6.2473748,
+    "head_pitch_deg": 8.66718918,
+    "head_yaw_deg": 54.4911023,
+    "hip_yaw_deg": -16.67593694,
     "left_hand_offset": [
      -0.40568444,
      -0.24979408,
      -0.28532156
     ],
     "shoulder_protraction_m": 0.001586218,
-    "spine_curve_deg": -6.47265056,
-    "torso_pitch_deg": -9.10364441,
-    "torso_roll_deg": -1.74678665,
-    "torso_yaw_deg": -0.829099108,
-    "weight_shift": -0.44858082
+    "spine_curve_deg": -5.38540931,
+    "torso_pitch_deg": -7.75795788,
+    "torso_roll_deg": -1.855411075,
+    "torso_yaw_deg": 0.239419487,
+    "weight_shift": -0.507539666
    }
   }
  },
@@ -177,17 +178,28 @@
   },
   "finish": {
    "add": {
-    "body_position_offset": [
-     -0.1,
-     0,
-     0.08
-    ],
-    "weight_shift": 0.3,
     "ft_paddle_offset": [
      0,
      0.3,
      0.45
     ]
+   },
+   "set": {
+    "weight_shift": 0.876972084,
+    "hip_yaw_deg": -11.73154743,
+    "torso_yaw_deg": -14.78453415,
+    "torso_pitch_deg": -6.21152175,
+    "torso_roll_deg": 8.40244272,
+    "spine_curve_deg": 2.67630284,
+    "body_position_offset": [
+     -0.091125906,
+     0.0,
+     0.076022
+    ],
+    "body_pitch_deg": 4.53389711,
+    "body_roll_deg": 6.50750239,
+    "head_yaw_deg": 66.8060939,
+    "head_pitch_deg": 15.0955889
    }
   }
  },
@@ -426,5 +438,5 @@
    }
   }
  },
-	"7": {}
+ "7": {}
 }

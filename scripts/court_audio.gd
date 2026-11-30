@@ -4,16 +4,23 @@ class_name CourtAudio extends Node
 
 
 const AIR = preload("res://assets/audio/court/outdoor_air.wav")
-const STEPS: Array[AudioStreamWAV] = [
-	preload("res://assets/audio/court/shoe_step_0.wav"), 
-	preload("res://assets/audio/court/shoe_step_1.wav"), 
-	preload("res://assets/audio/court/shoe_step_2.wav"), 
-	preload("res://assets/audio/court/shoe_step_3.wav"), 
-]
-const SQUEAKS: Array[AudioStreamWAV] = [
-	preload("res://assets/audio/court/shoe_squeak_0.wav"), 
-	preload("res://assets/audio/court/shoe_squeak_1.wav"), 
-]
+# Steps, scuffs, partner paddle taps and body hits are baked per court with its room on them by
+# tools/make_ball_sounds.py (assets/audio/ball/<outdoor|indoor>/).
+const COURT_FX_DIR: = "res://assets/audio/ball/"
+# Shoe squeaks are real: cut from a CC0 recording of court shoes in a hall
+# (tools/make_squeak_sounds.py; rough open-air versions for the barangay's cement).
+const SQUEAK_DIR: = "res://assets/audio/court_real/"
+const SQUEAK_TAKES: = 10
+# Indoors the feet are real too (same hall recording): REAL_STEP_TAKES light court-shoe contacts
+# and CHIRP_TAKES push-off chirps (a squeak's first bite) replace the baked steps and scuffs.
+const REAL_STEP_TAKES: = 12
+const CHIRP_TAKES: = 10
+var _squeaks_short: Array[AudioStreamWAV] = []   # indoor firm-stop squeaks (squeak_short_*)
+var _steps: Array[AudioStreamWAV] = []
+var _squeaks: Array[AudioStreamWAV] = []
+var _taps: Array[AudioStreamWAV] = []
+var _bodies: Array[AudioStreamWAV] = []
+var _fx_set: = ""
 const POINT_WON = preload("res://assets/audio/cues/point_won.wav")
 const POINT_LOST = preload("res://assets/audio/cues/point_lost.wav")
 const SIDE_OUT = preload("res://assets/audio/cues/side_out.wav")
@@ -23,16 +30,29 @@ const ParkSounds = preload("res://scripts/audio/park_sounds.gd")
 const SfxBank = preload("res://scripts/audio/sfx_bank.gd")
 const CLAP_AFTER_SHOTS: = 5       # rally length that earns a few claps
 const CHEER_AFTER_SHOTS: = 10     # rally length that earns full applause
-const ZIP_SPEED: = 11.0           # ball speed (m/s) where a hit starts to cut the air
 const SWELL_AFTER_SHOTS: = 8
-const STEP_COOLDOWN: = 0.075
-const SQUEAK_COOLDOWN: = 0.72
+const STEP_COOLDOWN: = 0.15       # a foot sound at most every 0.15 s per player
+const STEP_MIN_SPEED: = 0.6       # m/s: slower shuffles and weight shifts make no sound
+# Squeaks are earned by the move, and rare: a hard stop from a run or a sharp cut. The bigger the
+# move, the longer and louder the squeak (a chirp, a short squeak, a full one).
+const SQUEAK_COOLDOWN: = 4.0      # per player
+const COURT_SQUEAK_GAP: = 1.2     # s between any two squeaks on the court
+const BRAKE_FROM: = 2.8           # m/s: a stop from at least this speed ...
+const BRAKE_SHARE: = 0.4          # ... down to this share of it
+const CUT_SPEED: = 1.8            # m/s before and after a cut ...
+const CUT_DOT: = -0.2             # ... that turns the heading by more than ~100 degrees
+const PUSH_FROM: = 0.7            # m/s: an explosive start from (nearly) standing ...
+const PUSH_TO: = 2.6              # ... to over this within ~0.9 s bites (indoor push-off chirp)
+const PUSH_COOLDOWN: = 1.2        # per player
+const SHOE_PITCH: = [0.93, 1.05, 0.98, 1.1]   # every player's shoes squeak at their own pitch
 
 var ambience: AudioStreamPlayer
 var cue: AudioStreamPlayer
 var shoe_voices: Array[AudioStreamPlayer3D] = []
 var steps_played: = 0
 var squeaks_played: = 0
+var pushes_played: = 0
+var squeak_sizes: = [0, 0, 0]   # bites, short squeaks, full squeaks played (indoor tiers)
 var cues_played: = 0
 var _game: Node
 var _players: Array[Node3D] = []
@@ -46,6 +66,14 @@ var _initialized: Array[bool] = []
 var _step_remaining: Array[float] = []
 var _squeak_remaining: Array[float] = []
 var _turn_remaining: Array[float] = []
+var _push_remaining: Array[float] = []
+var _push_cooldown: Array[float] = []
+var _squeak_size: Array[float] = []     # how big the last stop / cut was, 0..1
+var _court_squeak_wait: = 0.0
+var _last_takes: Array[int] = [-1, -1]  # the court's last two squeak takes (never repeated)
+var _recent_max: Array[float] = []     # top speed of the last moments (falls 3 m/s per second)
+var _recent_min: Array[float] = []     # lowest speed of the last moments (rises 3 m/s per second)
+var _slow_velocity: Array[Vector3] = []   # velocity smoothed over ~0.2 s (the heading before a turn)
 var _next_step: Array[int] = []
 var _backgrounded: = false
 var _ambience_enabled: = true
@@ -66,15 +94,11 @@ var impact: AudioStreamPlayer
 var applause_played: = 0
 ## The venue is the indoor club hall (no audience, no park sounds); set at setup.
 var _indoor := false
-var zips_played: = 0
 var _claps_small: AudioStreamWAV
 var _claps_big: AudioStreamWAV
 var _claps_match: AudioStreamWAV
-var _zips: Array[AudioStreamWAV] = []
-var _thump: AudioStreamWAV
 var accent: AudioStreamPlayer
 var _perfect: AudioStreamWAV
-var _clack: AudioStreamWAV
 
 func _ready() -> void :
 
@@ -101,7 +125,7 @@ func _ready() -> void :
 	add_child(cue)
 	_park_rng.seed = 5150
 	for variant in 3: _chirps.append(ParkSounds.chirp(variant))
-	for variant in 3: _scuffs.append(ParkSounds.scuff(variant))
+	_load_court_fx()
 	birds = AudioStreamPlayer.new()
 	birds.process_mode = Node.PROCESS_MODE_PAUSABLE
 	birds.name = "ParkBirds"
@@ -118,8 +142,6 @@ func _ready() -> void :
 	_claps_small = SfxBank.applause(2.2, 5, 0.0, 811)
 	_claps_big = SfxBank.applause(3.4, 11, 0.5, 812)
 	_claps_match = SfxBank.applause(5.0, 14, 0.8, 813)
-	for variant in 3: _zips.append(SfxBank.zip(variant))
-	_thump = SfxBank.thump()
 	applause = AudioStreamPlayer.new()
 	applause.process_mode = Node.PROCESS_MODE_PAUSABLE
 	applause.name = "CrowdApplause"
@@ -132,7 +154,6 @@ func _ready() -> void :
 	impact.max_polyphony = 2
 	add_child(impact)
 	_perfect = SfxBank.chime([1318.5, 1975.5, 2637.0], 0.045, 0.34, 13.0)
-	_clack = SfxBank.clack()
 	accent = AudioStreamPlayer.new()
 	accent.process_mode = Node.PROCESS_MODE_PAUSABLE
 	accent.name = "AccentLayer"
@@ -149,6 +170,7 @@ func setup(game: Node) -> void :
 	if _game == game: return
 	_game = game
 	_indoor = preload("res://scripts/environment/courts.gd").current_id() == "club"
+	_load_court_fx()
 	_track_players([game.player_left, game.player_right])
 	_hook_match.call_deferred()   # partners and match helpers exist once the game finished _ready
 	var ball = game.get("ball")
@@ -165,7 +187,7 @@ func _track_players(everyone: Array) -> void :
 	for player in everyone:
 		if player is Node3D and not _players.has(player): _players.append(player)
 	var count: = _players.size()
-	for track in [_positions, _directions, _speeds, _right_locked, _left_locked, _initialized, _step_remaining, _squeak_remaining, _turn_remaining, _next_step]:
+	for track in [_positions, _directions, _speeds, _right_locked, _left_locked, _initialized, _step_remaining, _squeak_remaining, _turn_remaining, _next_step, _push_remaining, _recent_max, _recent_min, _slow_velocity, _push_cooldown, _squeak_size]:
 		track.resize(count)
 	for index in count:
 		_positions[index] = Vector3.ZERO
@@ -177,16 +199,22 @@ func _track_players(everyone: Array) -> void :
 		_step_remaining[index] = 0.0
 		_squeak_remaining[index] = 0.0
 		_turn_remaining[index] = 0.0
+		_push_remaining[index] = 0.0
+		_push_cooldown[index] = 0.0
+		_squeak_size[index] = 0.0
+		_recent_max[index] = 0.0
+		_recent_min[index] = 0.0
+		_slow_velocity[index] = Vector3.ZERO
 		_next_step[index] = index * 2
 	while shoe_voices.size() < count:
 		var voice: = AudioStreamPlayer3D.new()
 		voice.process_mode = Node.PROCESS_MODE_ALWAYS
 		voice.name = "ShoeAudio%d" % shoe_voices.size()
 		voice.bus = "Footsteps"
-		voice.max_polyphony = 1
+		voice.max_polyphony = 2   # a squeak's echo rings under the next step
 		voice.unit_size = 10.0
 		voice.max_distance = 45.0
-		voice.max_db = -12.0
+		voice.max_db = -4.0
 		voice.panning_strength = 0.65
 		voice.attenuation_filter_cutoff_hz = 14000.0
 		add_child(voice)
@@ -206,14 +234,39 @@ func _hook_match() -> void :
 func _on_grade(grade: String) -> void :
 	if grade != "PERFECT" or _backgrounded or not can_process(): return
 	accent.stream = _perfect
+	accent.pitch_scale = 1.0
 	accent.volume_db = -15.0
 	accent.play()
 
-## Partners tap paddles between points.
+## The court's own shoe, tap and body sounds (loaded again when the court changed).
+func _load_court_fx() -> void:
+	var want: = "indoor" if _indoor else "outdoor"
+	if want == _fx_set: return
+	_fx_set = want
+	var dir: = COURT_FX_DIR + want + "/"
+	_steps.clear()
+	_squeaks.clear()
+	_squeaks_short.clear()
+	_scuffs.clear()
+	_taps.clear()
+	_bodies.clear()
+	for v in SQUEAK_TAKES: _squeaks.append(load(SQUEAK_DIR + want + "/squeak_%d.wav" % v))
+	if _indoor:
+		for v in REAL_STEP_TAKES: _steps.append(load(SQUEAK_DIR + "indoor/step_%d.wav" % v))
+		for v in CHIRP_TAKES: _scuffs.append(load(SQUEAK_DIR + "indoor/chirp_%d.wav" % v))
+		for v in SQUEAK_TAKES: _squeaks_short.append(load(SQUEAK_DIR + "indoor/squeak_short_%d.wav" % v))
+	else:
+		for v in 4: _steps.append(load(dir + "step_%d.wav" % v))
+		for v in 3: _scuffs.append(load(dir + "scuff_%d.wav" % v))
+	for v in 3: _taps.append(load(dir + "tap_%d.wav" % v))
+	for v in 2: _bodies.append(load(dir + "body_%d.wav" % v))
+
+## Partners tap paddles between points: two faces meeting lightly, a double knock.
 func _on_partner_tap(_at: Vector3) -> void :
 	if _backgrounded or not can_process(): return
-	accent.stream = _clack
-	accent.volume_db = -11.0
+	accent.stream = _taps[_park_rng.randi() % _taps.size()]
+	accent.volume_db = -7.0
+	accent.pitch_scale = _park_rng.randf_range(0.98, 1.02)
 	accent.play()
 
 func reset_contacts() -> void :
@@ -223,6 +276,10 @@ func reset_contacts() -> void :
 		_step_remaining[index] = 0.0
 		_turn_remaining[index] = 0.0
 		_squeak_remaining[index] = 0.0
+		_push_remaining[index] = 0.0
+		_recent_max[index] = 0.0
+		_recent_min[index] = 0.0
+		_slow_velocity[index] = Vector3.ZERO
 		if index < shoe_voices.size(): _stop_voice(shoe_voices[index])
 	if cue: _stop_voice(cue)
 	_last_cue_msec = -1000
@@ -230,22 +287,13 @@ func reset_contacts() -> void :
 
 func _on_rally_shot(_player_num: int) -> void :
 	_rally_shots += 1
-	# A hard-hit ball adds a short rush of air on top of the paddle pop.
-	var ball = _game.get("ball") if is_instance_valid(_game) else null
-	if ball == null or _backgrounded or not can_process(): return
-	var speed: float = ball.linear_velocity.length()
-	if not is_finite(speed) or speed < ZIP_SPEED: return
-	var power: = clampf((speed - ZIP_SPEED) / 9.0, 0.0, 1.0)
-	impact.stream = _zips[_rally_shots % _zips.size()]
-	impact.volume_db = lerpf(-26.0, -17.0, power)
-	impact.pitch_scale = lerpf(0.94, 1.1, power)
-	impact.play()
-	zips_played += 1
+	# (No "rush of air" on hard hits any more: a real pickleball makes no audible whoosh; it
+	# read as a strange extra sound on every drive.)
 
 func _on_body_hit(_player_num: int) -> void :
 	if _backgrounded or not can_process(): return
-	impact.stream = _thump
-	impact.volume_db = -9.0
+	impact.stream = _bodies[_park_rng.randi() % _bodies.size()]
+	impact.volume_db = -6.0
 	impact.pitch_scale = 1.0
 	impact.play()
 
@@ -266,7 +314,7 @@ func _play_applause(rally_shots: int, player_won: bool, match_finished: bool) ->
 		return
 	applause.play()
 	applause_played += 1
-	PerfMonitor.note("crowd_applause", {"rally": rally_shots, "match": match_finished, "zips": zips_played})
+	PerfMonitor.note("crowd_applause", {"rally": rally_shots, "match": match_finished})
 
 func _update_park(delta: float) -> void :
 	if _backgrounded or not _ambience_enabled or not _ambience_started: return
@@ -307,6 +355,7 @@ func _perf_process(delta: float) -> void:
 	if _game.has_method("_tool_state_active") and _game._tool_state_active():
 		_initialized.fill(false)
 		return
+	_court_squeak_wait = maxf(0.0, _court_squeak_wait - delta)
 	for index in _players.size(): _update_player(index, delta)
 
 func _update_player(index: int, delta: float) -> void :
@@ -335,43 +384,108 @@ func _update_player(index: int, delta: float) -> void :
 	else:
 
 
-		var braking: = _speeds[index] > 2.0 and speed < _speeds[index] * 0.68
-		var reversing: = speed > 1.5 and _speeds[index] > 1.5 and velocity.normalized().dot(_directions[index]) < 0.25
-		if braking or reversing: _turn_remaining[index] = 0.24
+		# A squeak comes from a hard stop or a sharp cut: the speed against the top speed of the
+		# last moments (a stop spreads over several frames), the heading against the heading of
+		# ~0.2 s ago. An explosive start from (nearly) standing bites: a push-off chirp indoors.
+		_recent_max[index] = maxf(speed, _recent_max[index] - 3.0 * delta)
+		_recent_min[index] = minf(speed, _recent_min[index] + 2.0 * delta)
+		_push_cooldown[index] = maxf(0.0, _push_cooldown[index] - delta)
+		var slow: Vector3 = _slow_velocity[index]
+		var top: float = _recent_max[index]
+		var braking: = top > BRAKE_FROM and speed < top * BRAKE_SHARE
+		var turn_dot: = velocity.normalized().dot(slow.normalized()) if speed > 0.1 and slow.length() > 0.1 else 1.0
+		var cutting: = speed > CUT_SPEED and slow.length() > CUT_SPEED and turn_dot < CUT_DOT
+		if braking or cutting:
+			# how big the move was: the speed thrown away, or how fast and how sharp the cut
+			var size: = clampf((top - BRAKE_FROM) / 2.0, 0.0, 1.0) if braking else \
+				clampf((minf(speed, slow.length()) - CUT_SPEED) / 1.5, 0.0, 1.0) * 0.5 + clampf((CUT_DOT - turn_dot) / 0.8, 0.0, 1.0) * 0.5
+			_squeak_size[index] = maxf(_squeak_size[index], size)
+			_turn_remaining[index] = 0.24
+			_recent_max[index] = speed
+			_slow_velocity[index] = velocity
+		if _recent_min[index] < PUSH_FROM and speed > PUSH_TO and _push_cooldown[index] <= 0.0:
+			_push_remaining[index] = 0.24
+			_recent_min[index] = speed
+		_push_remaining[index] = maxf(0.0, _push_remaining[index] - delta)
 		var landed_right: bool = right and not _right_locked[index]
 		var landed_left: bool = left and not _left_locked[index]
-		var audible_motion: = maxf(speed, _speeds[index]) > 0.2
-		if (landed_right or landed_left) and audible_motion and _step_remaining[index] <= 0.0 and not player.is_jumping:
+		var audible_motion: = maxf(speed, _speeds[index]) > STEP_MIN_SPEED
+		var wants_squeak: bool = _turn_remaining[index] > 0.0
+		if (landed_right or landed_left) and (audible_motion or wants_squeak) and _step_remaining[index] <= 0.0 and not player.is_jumping:
 			var contact: Vector3 = legs.right_foot_lock_pos if landed_right else legs.left_foot_lock_pos
-			_play_shoe(index, contact, maxf(speed, _speeds[index]), _turn_remaining[index] > 0.0 and _squeak_remaining[index] <= 0.0)
+			var squeak: bool = wants_squeak and _squeak_remaining[index] <= 0.0 and _court_squeak_wait <= 0.0
+			_play_shoe(index, contact, maxf(speed, _speeds[index]), squeak, not squeak and _push_remaining[index] > 0.0)
 			_turn_remaining[index] = 0.0
+			_push_remaining[index] = 0.0
+			_squeak_size[index] = 0.0
+	_slow_velocity[index] = _slow_velocity[index].lerp(velocity, minf(1.0, delta * 5.0))
 	_positions[index] = position_now
 	_right_locked[index] = right
 	_left_locked[index] = left
 	_speeds[index] = speed
 	if speed > 0.1: _directions[index] = velocity / speed
 
-func _play_shoe(index: int, position_now: Vector3, speed: float, squeak: bool) -> void :
+func _play_shoe(index: int, position_now: Vector3, speed: float, squeak: bool, push: bool = false) -> void :
 	if _backgrounded or not can_process() or not _footsteps_enabled: return
 	var voice: AudioStreamPlayer3D = shoe_voices[index]
 	voice.global_position = position_now
+	var shoe: float = SHOE_PITCH[index % SHOE_PITCH.size()]
 	if squeak:
-		voice.stream = SQUEAKS[_next_step[index] %SQUEAKS.size()]
-		voice.volume_db = -20.0
+		var size: float = _squeak_size[index]
+		var take: = _fresh_take()
+		squeak_sizes[0 if size < 0.35 else (1 if size < 0.75 else 2)] += 1
+		if _indoor and size < 0.35:       # a light cut: the shoe just bites
+			voice.stream = _scuffs[take % _scuffs.size()]
+			voice.volume_db = lerpf(-16.0, -13.0, size / 0.35)
+		elif _indoor and size < 0.75:     # a firm stop: a short squeak
+			voice.stream = _squeaks_short[take % _squeaks_short.size()]
+			voice.volume_db = lerpf(-14.0, -11.0, (size - 0.35) / 0.4)
+		else:                             # a hard stop from a sprint or a sharp reversal
+			voice.stream = _squeaks[take % _squeaks.size()]
+			voice.volume_db = (-11.0 if _indoor else -15.0) + 2.0 * clampf(size - 0.75, 0.0, 0.25) / 0.25
 		_squeak_remaining[index] = SQUEAK_COOLDOWN
+		_court_squeak_wait = COURT_SQUEAK_GAP
 		squeaks_played += 1
+		_next_step[index] += 1
+		voice.pitch_scale = shoe * _park_rng.randf_range(0.97, 1.03)
+		voice.play()
+		_step_remaining[index] = STEP_COOLDOWN
+		return
+	elif _indoor:
+		if push:   # a real push-off chirp: the shoe bites the floor
+			voice.stream = _scuffs[_park_rng.randi() % _scuffs.size()]
+			voice.volume_db = lerpf(-20.0, -15.0, clampf((speed - PUSH_TO) / 1.5, 0.0, 1.0))
+			_push_cooldown[index] = PUSH_COOLDOWN
+			pushes_played += 1
+			_next_step[index] += 1
+			voice.pitch_scale = shoe * _park_rng.randf_range(0.97, 1.03)
+			voice.play()
+			_step_remaining[index] = STEP_COOLDOWN
+			return
+		else:      # a real court-shoe contact: light rubber, no thud
+			voice.stream = _steps[_park_rng.randi() % _steps.size()]
+			voice.volume_db = lerpf(-25.0, -16.0, clampf(speed / 5.0, 0.0, 1.0))
+		steps_played += 1
 	else:
 		if speed > 3.2 and _next_step[index] % 3 == 0:
 			voice.stream = _scuffs[(_next_step[index] / 3) % _scuffs.size()]   # hard push-off scuff
-			voice.volume_db = lerpf(-27.0, -20.0, clampf((speed - 3.2) / 2.0, 0.0, 1.0))
+			voice.volume_db = lerpf(-20.0, -13.0, clampf((speed - 3.2) / 2.0, 0.0, 1.0))
 		else:
-			voice.stream = STEPS[_next_step[index] %STEPS.size()]
-			voice.volume_db = lerpf(-25.0, -17.0, clampf(speed / 5.0, 0.0, 1.0))
+			voice.stream = _steps[_next_step[index] % _steps.size()]
+			voice.volume_db = lerpf(-21.0, -13.0, clampf(speed / 5.0, 0.0, 1.0))
 		steps_played += 1
 	_next_step[index] += 1
 	voice.pitch_scale = 0.985 if _next_step[index] %2 == 0 else 1.015
 	voice.play()
 	_step_remaining[index] = STEP_COOLDOWN
+
+## A squeak take the court did not play in its last two squeaks.
+func _fresh_take() -> int:
+	var take: = _park_rng.randi() % SQUEAK_TAKES
+	while _last_takes.has(take):
+		take = (take + 1) % SQUEAK_TAKES
+	_last_takes = [_last_takes[1], take]
+	return take
 
 func play_point_cue(winner: int, side_out: bool = false, match_finished: bool = false) -> void :
 	if winner not in [0, 1] or _backgrounded or not can_process(): return

@@ -22,8 +22,8 @@ extends Node3D
 ## loose"): the drawn mesh is finer than the cloth (SUB columns per cloth column, smooth curves
 ## through the cloth's points) and carries the look's "ruffles" tiers: a gathered yoke, then each
 ## tier stands out from the cloth toward its edge, waving in and out (WAVES round the skirt) with
-## a scalloped edge; the next tier starts tucked under it. The light is a smooth fall-off on the
-## mesh's own normals (no bands), with a little shadow under each tier.
+## a near-level edge; the next tier starts tucked under it. The light is a smooth fall-off on the
+## bent mesh's own normals (no bands), and the skirt casts its own shadows (shadow_map).
 
 const SHADER: = preload("res://shaders/skirt_cloth.gdshader")
 const GroundShadows: = preload("res://scripts/fx/ground_shadows.gd")
@@ -86,7 +86,7 @@ const HEM_BACK: = 0.02
 # The drawn mesh and its ruffles.
 const SUB: = 3                     # drawn columns per cloth column
 const DC: = COLS * SUB             # drawn columns round the skirt (the seam column is drawn twice)
-const WAVES: = 12                  # ruffle waves round the skirt (4 drawn columns each)
+const WAVES: = 10                  # folds round a tier on average (FOLD_COUNTS: each tier its own)
 const YOKE: = 0.36                 # share of the length above the first tier (gathered, close to the cloth)
 ## The yoke is drawn this share of TIER_OUT off the cloth (the waistband not): the hips
 ## (on the thigh cards) poked out beside the top of the skirt from behind and from the sides
@@ -94,20 +94,47 @@ const YOKE: = 0.36                 # share of the length above the first tier (g
 const YOKE_OUT: = 0.45
 const TIER_OUT: = 0.034            # metres a tier's edge stands off the cloth (puffy: user, 2026-11-28, fewer panty pixels beside it)
 const RUFFLE_AMP: = 0.016          # metres a tier's edge waves in and out
-const RUFFLE_DROP: = 0.010         # metres the edge hangs lower at a wave's crest (scallops)
+const RUFFLE_DROP: = 0.004         # metres the edge hangs lower at a wave's crest (a gathered hem stays near level: 10 mm read as round puffs)
 const LIFT_STEP: = 0.0015          # metres each tier is drawn in front of the one under it (it lies over it; 3 depth steps for a far player)
 const SQUASH: = 0.01               # the skirt's own depth kept, per metre (the shader's `squash`)
 const LIFT_BASE: = 0.0004          # ... and the whole skirt in front of `over`: the ruffles stand out past the cloth's own depth
 const BAND_TONE: = 0.94            # the waistband
-const UNDER_TONE: = 0.8            # cloth just under a tier's edge (in its shadow)
-const EDGE_TONE: = 0.96
-## Vertical shadows down the ruffles (user, 2026-11-28: "it dont see vertical shadows on the
-## ruffles"): each wave's trough is darker, the fold's own shade whatever the sun (a white cloth
-## in full sun is at the brightest white the cards show, so the sun alone could not mark them).
-## FOLD_DARK at a tier's edge, FOLD_TOP of it where the tier starts, so a shadow runs down it.
-const FOLD_DARK: = 0.34
-const CREASE_SHARP: = 1.6           # a crease narrower than the crest (the shader's pow)
-const FOLD_TOP: = 0.45
+## The skirt's own cast shadows (user, 2026-11-28: "have its own cast shadows"): each frame the
+## drawn mesh is rasterised as the sun sees it into a small depth map (_shadow_map; C++ twin
+## PickleSkirt.shadow_map), and the shader darkens what lies behind cloth nearer the sun: the band
+## under each tier's ruffled edge, a fold's far side when the sun is low. Nothing is painted on.
+const SHADOW_SIZE: = 64             # texels a side
+const SHADOW_HALF: = 0.36           # metres from the hips to the map's edge (the hem swings out to about 0.3)
+const SHADOW_DEPTH: = 0.5           # metres either way along the sun that the map holds
+const SHADOW_RANGE: = 14.0          # metres from the camera past which no map is made (a few pixels of skirt: the sun's angle alone)
+const SHADOW_BIAS: = 0.006          # metres (the shader's): cloth this close behind is not its own shadow
+const SHADOW_OFFSET: = 0.006        # metres the looked-up point moves off the cloth toward the sun
+## A map is made every SHADOW_EVERY frames (skirts take turns); it is kept about the hips, so in
+## between it moves with the player and only the cloth's own swing is a frame late (cost: 16 us a
+## map on the Mac at full clock, about 85 us in a match).
+const SHADOW_EVERY: = 2
+## Folds' own occlusion: a point sunk between the folds either side of it sees less sky (a white
+## cloth in full sun cannot get much brighter, so this is what still marks its folds). From the
+## bent mesh each frame: how far a vertex lies inside its neighbours AO_SPAN columns either side,
+## measured from the hips' axis (no curvature bias), full at AO_DEPTH. Per vertex in COLOR.g.
+const AO_SPAN: = 2
+const AO_DEPTH: = 0.02
+## Uneven folds (user, 2026-11-28: "make the ruffles realistic"; 2026-11-29: the hem "looks like a
+## flower and too uniform"): gathered cloth does not fall into equal scallops. Each tier has its own
+## list of folds (FOLD_COUNTS), laid round the skirt from its own start, each fold with its own
+## width, how far its crest stands out, how deep the crease after it sinks, where in the fold the
+## crest sits, and how much longer it hangs: all from a fixed hash (_rand), so the same every run.
+## A fold rises from its crease steeply (the pinched pleat) and rounds over at its crest. The hem
+## line also rises and falls slowly round the skirt on its own (HEM_SWAY), not with the folds, so
+## the edge is not a level star of petals. It bends the mesh (shape_mesh); light and shadows follow.
+const FOLD_COUNTS: = [10, 9, 11, 10]   # folds a tier
+const FOLD_WIDTH: = Vector2(0.55, 1.7) # a fold's width before the tier's folds are scaled to a whole round
+const FOLD_CREST: = Vector2(0.25, 1.2) # how far a crest stands out (of RUFFLE_AMP)
+const FOLD_CREASE: = Vector2(-1.0, -0.3) # ... and a crease sinks in
+const FOLD_SKEW: = Vector2(0.3, 0.7)   # where in its fold the crest sits (share of the width)
+const DEPTH_MAX: = 1.2                 # FOLD_CREST.y: the farthest out a fold reaches
+const HEM_SWAY: = 0.0035               # metres: the hem line hangs 0 to twice this lower, slowly round the skirt
+const HEM_FOLD: = 0.004                # metres: up to this much more length at a fold's crest (each fold its own)
 var spec: Dictionary = {}          # the look's "skirt" entry
 var steps_run: int = 0             # simulation steps since setup (tests)
 var frame_steps: int = 0           # steps run this frame (tools/skirt_bench.gd)
@@ -126,13 +153,16 @@ var _rest_mid := PackedVector3Array()   # per row: the middle of its rest shape 
 var _len := PackedFloat32Array()   # per point: rest distance to the point above
 var _ring := PackedFloat32Array()  # per row: rest distance between ring neighbours
 var _verts := PackedVector3Array() # (DC + 1) * drawn rows: the seam column is drawn twice
-var _norms := PackedVector3Array() # per drawn vertex, outward, not unit: the bell's, without its waves (the shader adds them)
-var _bell := PackedVector3Array()  # per drawn vertex: where it would be without its ruffle wave (its normal's surface)
+var _norms := PackedVector3Array() # per drawn vertex, outward, not unit: the drawn mesh's own (the ruffles bend it)
 var _nbytes := PackedByteArray()   # the mesh's normal and tangent stream (octahedral, 2 x 16 bits each)
+var _abytes := PackedByteArray()   # the mesh's attribute stream: per vertex colour (RGBA8: g = occlusion), UV, UV2
+var _astride: int = 20
 var _hz := PackedVector3Array()    # ROWS * DC: each cloth row round the skirt at the drawn columns
 var _hw := PackedFloat32Array()    # SUB * 4: Catmull-Rom weights round the ring
 var _rows: Array = []              # per drawn row: {r, w (4 weights), amp, out, tone, lift, edge, tier}
-var _wave: Array = []              # per tier: PackedFloat32Array(DC), -1 to 1
+var _wave: Array = []              # per tier: PackedFloat32Array(DC), how far out (of RUFFLE_AMP)
+var _hem: Array = []               # per tier: PackedFloat32Array(DC), metres the edge hangs lower
+static var _fold_tables: Dictionary = {}   # tier -> its folds (_folds)
 var _mesh: ArrayMesh
 var _mat: ShaderMaterial
 var _inst: MeshInstance3D
@@ -144,6 +174,15 @@ var _tick_now: Array = []          # ... and as the last
 ## The cloth and the drawn mesh in C++ (native/src/pickle_skirt.cpp, class PickleSkirt): about 25x
 ## cheaper than this script, which stays as its twin and the fallback (no library, or
 ## PerfToggles.native_math off). Change both together. Tests set `native_ok` false to run the script.
+var _to_sun := Vector3(-0.809, 0.469, -0.354)   # the shader's to_sun (the rig sets it)
+var _shading: bool = true
+var _shadow_img: Image
+var _shadow_tex: ImageTexture
+var _shadow_axes: Array = []        # the last map's [centre, x, y, z] (tests: shadow_at)
+var _shadow_bytes := PackedByteArray()
+var _shadow_frame: int = 0
+var _shadow_fresh: bool = false     # the map was made while in range and shown (else: make it now)
+var _sm_depth := PackedFloat32Array()
 var native_ok: bool = true
 var _nat = null
 
@@ -191,15 +230,17 @@ func _native_setup() -> void:
 		SPIN_EASE, HIPS_HOLD, RING_MIN, OVER_THIGH, PUSH_SHARE, MAX_PUSH, BAND_CLEAR, CONTACT_GRIP, SKIN_GAP,
 		SEAT_BACK, SEAT_DEPTH, SEAT_HEIGHT, float(body.get("hip", 0.17)), float(body.get("thigh_top", 0.09)),
 		float(body.get("knee", 0.06)), float(body.get("thigh_lean", 0.04)), STEP, ITERATIONS, SHAPE_PASSES,
-		TIER_OUT, RUFFLE_AMP, RUFFLE_DROP])
+		TIER_OUT, RUFFLE_AMP, RUFFLE_DROP, AO_SPAN, AO_DEPTH])
 	var row_data := PackedFloat64Array()
 	for row in _rows:
 		var w: PackedFloat32Array = row.w
 		row_data.append_array([row.r, w[0], w[1], w[2], w[3], row.amp, row.out, 1.0 if row.edge else 0.0, row.tier])
-	var waves := PackedFloat32Array()
+	var waves := PackedFloat32Array()   # the folds, then the hem drops (the C++ reads the second half)
 	for wv in _wave: waves.append_array(wv)
+	for hm in _hem: waves.append_array(hm)
 	_nat = ClassDB.instantiate(&"PickleSkirt")
 	_nat.setup(consts, _rest, _len, _ring, _ring_max, _rest_mid, row_data, _hw, waves)
+	_nat.set_attributes(_abytes)
 
 ## The drawn rows down the skirt: t (share of the length), how far out and how wavy, tone, lift.
 func _plan_rows(tiers: int) -> void:
@@ -207,13 +248,13 @@ func _plan_rows(tiers: int) -> void:
 	var yoke_end: float = YOKE if tiers > 0 else 1.0
 	plan.append([0.0, 0.0, 0.0, BAND_TONE, 0, false])   # the waistband stays on the cloth: pushed out too, it opened the top seen from above
 	plan.append([yoke_end * 0.5, 0.06, YOKE_OUT, 1.0, 0, false])
-	if tiers == 0: plan.append([1.0, 0.1, 0.0, EDGE_TONE, 0, true])
+	if tiers == 0: plan.append([1.0, 0.1, 0.0, 1.0, 0, true])
 	for k in tiers:
 		var a: float = lerpf(yoke_end, 1.0, float(k) / float(tiers))
 		var b: float = lerpf(yoke_end, 1.0, float(k + 1) / float(tiers))
-		plan.append([a, 0.15, YOKE_OUT if k == 0 else 0.0, 1.0 if k == 0 else UNDER_TONE, k, false])
+		plan.append([a, 0.15, YOKE_OUT if k == 0 else 0.0, 1.0, k, false])   # under the tier above: its cast shadow, not a tone
 		plan.append([(a + b) * 0.5, 0.55, 0.45, 1.0, k, false])
-		plan.append([b, 1.0, 1.0, EDGE_TONE, k, true])
+		plan.append([b, 1.0, 1.0, 1.0, k, true])
 	_rows.clear()
 	for row in plan:
 		var at: float = float(row[0]) * float(ROWS - 1)
@@ -228,15 +269,88 @@ func _plan_rows(tiers: int) -> void:
 		var w: PackedFloat32Array = _catmull(float(s_n) / float(SUB))
 		for j in 4: _hw[s_n * 4 + j] = w[j]
 	_wave.clear()
+	_hem.clear()
 	for k in maxi(tiers, 1):
 		var wv := PackedFloat32Array()
+		var hm := PackedFloat32Array()
 		wv.resize(DC)
-		for c in DC: wv[c] = sin(TAU * float(WAVES) * float(c) / float(DC) + PI * float(k))
+		hm.resize(DC)
+		for c in DC:
+			wv[c] = ruffle(float(c), k).x
+			hm[c] = hem_drop(float(c), k)
 		_wave.append(wv)
+		_hem.append(hm)
 	_hz.resize(ROWS * DC)
 	_verts.resize((DC + 1) * _rows.size())
-	_bell.resize(_verts.size())
+	_abytes = PackedByteArray()   # until setup builds the mesh (tests): the same layout, zeros
+	_abytes.resize(_verts.size() * _astride)
 	_norms.resize(_verts.size())
+
+## A fixed hash in 0..1 (no random numbers: the same folds every run, on every device).
+static func _rand(i: int, k: int, slot: int) -> float:
+	var h: float = sin(float(i) * 12.9898 + float(k) * 78.233 + float(slot) * 37.719) * 43758.5453
+	return h - floor(h)
+
+## Tier `k`'s folds: start angle of each fold (one more: the first plus a whole round), its crest,
+## the crease it starts from, where its crest sits, its extra length, and the hem line's phases.
+static func _folds(k: int) -> Dictionary:
+	if _fold_tables.has(k): return _fold_tables[k]
+	var n: int = FOLD_COUNTS[k % FOLD_COUNTS.size()]
+	var widths := PackedFloat32Array()
+	var total: float = 0.0
+	for i in n:
+		widths.append(lerpf(FOLD_WIDTH.x, FOLD_WIDTH.y, _rand(i, k, 0)))
+		total += widths[i]
+	var bounds := PackedFloat32Array([TAU * _rand(n, k, 7)])
+	var crest := PackedFloat32Array()
+	var crease := PackedFloat32Array()
+	var skew := PackedFloat32Array()
+	var drop := PackedFloat32Array()
+	for i in n:
+		bounds.append(bounds[i] + TAU * widths[i] / total)
+		crest.append(lerpf(FOLD_CREST.x, FOLD_CREST.y, _rand(i, k, 1)))
+		crease.append(lerpf(FOLD_CREASE.x, FOLD_CREASE.y, _rand(i, k, 2)))
+		skew.append(lerpf(FOLD_SKEW.x, FOLD_SKEW.y, _rand(i, k, 3)))
+		drop.append(HEM_FOLD * _rand(i, k, 4))
+	var t: Dictionary = {"n": n, "bounds": bounds, "crest": crest, "crease": crease, "skew": skew, "drop": drop,
+		"sway": Vector2(TAU * _rand(n, k, 8), TAU * _rand(n, k, 9))}
+	_fold_tables[k] = t
+	return t
+
+## At angle `th` round tier `k`: x how far out (of RUFFLE_AMP), y where in its fold (1 on the crest,
+## -1 in the crease), z the fold's crest, w the fold's own extra length here (metres).
+static func _fold_at(th: float, k: int) -> Vector4:
+	var f: Dictionary = _folds(k)
+	var b: PackedFloat32Array = f.bounds
+	var n: int = f.n
+	var a: float = b[0] + fposmod(th - b[0], TAU)
+	var i: int = 0
+	while i < n - 1 and a >= b[i + 1]: i += 1
+	var t: float = (a - b[i]) / (b[i + 1] - b[i])
+	var s: float = f.skew[i]
+	var q: float = sin(0.5 * PI * t / s) if t < s else sin(0.5 * PI * (1.0 - t) / (1.0 - s))
+	var base: float = lerpf(f.crease[i], f.crease[(i + 1) % n], t)
+	var crest: float = f.crest[i]
+	return Vector4(base + (crest - base) * q, 2.0 * q - 1.0, crest, float(f.drop[i]) * q)
+
+## Tier `tier`'s ruffle at drawn column `u` (0 to DC round the skirt): x how far out (of
+## RUFFLE_AMP, FOLD_CREASE.x to DEPTH_MAX), y its slope per radian round the skirt, z where in its
+## fold (1 on the crest, -1 in the crease), w the fold's crest.
+static func ruffle(u: float, tier: int) -> Vector4:
+	var th: float = TAU * u / float(DC)
+	var at: Vector4 = _fold_at(th, tier)
+	var e: float = 0.0005
+	var slope: float = (_fold_at(th + e, tier).x - _fold_at(th - e, tier).x) / (2.0 * e)
+	return Vector4(at.x, slope, at.y, at.z)
+
+## How far tier `tier`'s edge hangs lower at drawn column `u` (metres): a little more on the crests
+## (RUFFLE_DROP, each fold its own HEM_FOLD more) and the hem line's own slow rise and fall.
+static func hem_drop(u: float, tier: int) -> float:
+	var th: float = TAU * u / float(DC)
+	var at: Vector4 = _fold_at(th, tier)
+	var sw: Vector2 = _folds(tier).sway
+	var line: float = HEM_SWAY * (1.0 + 0.6 * sin(2.0 * th + sw.x) + 0.4 * sin(3.0 * th + sw.y))
+	return RUFFLE_DROP * (0.5 + 0.5 * at.y) + at.w + line
 
 ## Catmull-Rom weights at `f` (0 to 1) between the 2nd and 3rd of four points.
 static func _catmull(f: float) -> PackedFloat32Array:
@@ -248,10 +362,56 @@ static func _catmull(f: float) -> PackedFloat32Array:
 func drawn_rows() -> int:
 	return _rows.size()
 
+## Drawn between steps (user, 2026-11-29: "the skirt is not updating well during slow motion, it
+## lags behind frames"). The cloth steps every STEP of game time; in slow motion that is once every
+## few frames, while the hips (the cards' blend) move every frame: the cloth stood still and then
+## jumped, off the hips in between. Each frame it is drawn `_shown_alpha` of the way from its step
+## before the last (_prev, on the hips of that step) to its last step (_pts, on theirs), every point
+## taken in its own step's hips frame and put on the hips as they are shown now, so the waistband
+## sits on the hips every frame and the cloth moves smoothly between steps (one step behind, as
+## any interpolation: 17 ms of game time). The simulation itself is unchanged.
+var _step_hips_a := Transform3D()   # the hips the step before the last was taken on
+var _step_hips_b := Transform3D()   # ... and the last step
+var _shown_alpha: float = 1.0       # how far from the step before the last to the last one it is drawn
+
+## `delta` of game time on `hips` (slow motion makes it small): the steps it completes, and how far
+## toward the next one it is drawn (update, then shape_blended with _step_hips_a/_b, _shown_alpha).
+func advance(hips: Transform3D, thighs: Array, delta: float) -> void:
+	_left = minf(_left + delta, STEP * MAX_STEPS)
+	frame_steps = 0
+	while _left >= STEP:
+		_left -= STEP
+		_step_hips_a = _step_hips_b
+		sim_step(hips, thighs)
+		_step_hips_b = hips
+		frame_steps += 1
+	_shown_alpha = _left / STEP
+	_last_origin = hips.origin
+
+## The drawn mesh this frame on the hips as shown (`hips`), between the last two steps.
+func shape_shown(hips: Transform3D) -> void:
+	shape_blended(hips, _step_hips_a, _step_hips_b, _shown_alpha)
+
+## Twin: PickleSkirt.shape_blended (native/src/pickle_skirt.cpp).
+func shape_blended(shown: Transform3D, hips_a: Transform3D, hips_b: Transform3D, alpha: float) -> void:
+	if _nat != null:
+		_nat.shape_blended(shown, hips_a, hips_b, alpha)
+		return
+	var inv_a: Transform3D = hips_a.affine_inverse()
+	var inv_b: Transform3D = hips_b.affine_inverse()
+	var keep: PackedVector3Array = _pts
+	var blended := PackedVector3Array()
+	blended.resize(_pts.size())
+	for n in _pts.size():
+		if n < COLS: blended[n] = shown * _rest[n]
+		else: blended[n] = shown * (inv_a * _prev[n]).lerp(inv_b * _pts[n], alpha)
+	_pts = blended
+	shape_mesh(shown)
+	_pts = keep
+
 ## The drawn mesh from the cloth on `hips`: smooth curves through the cloth points, the ruffles,
-## and each vertex's outward normal. The normal is the bell's (each tier's flare, not its waves):
-## the shader tilts it per pixel by the wave's own slope, which 4 vertices a wave could not carry.
-## Pure: tests call it.
+## and each vertex's outward normal, the bent mesh's own (user, 2026-11-28: "dont bake textures or
+## normals it should bend by mesh"). Pure: tests call it.
 func shape_mesh(hips: Transform3D) -> void:
 	if _nat != null:
 		_nat.shape(hips)
@@ -283,36 +443,46 @@ func shape_mesh(hips: Transform3D) -> void:
 		var amp_m: float = float(row.amp) * RUFFLE_AMP
 		var edge: bool = row.edge
 		var wv: PackedFloat32Array = _wave[row.tier]
+		var hm: PackedFloat32Array = _hem[row.tier]
 		for c in DC:
 			var p: Vector3 = _hz[a0 + c] * w[0] + _hz[a1 + c] * w[1] + _hz[a2 + c] * w[2] + _hz[a3 + c] * w[3]
 			var rad: Vector3 = p - mid
 			rad -= up * rad.dot(up)
 			rad = rad.normalized()
 			p += rad * out_m
-			_bell[d * stride + c] = p
 			p += rad * (amp_m * wv[c])
-			if edge: p -= up * (RUFFLE_DROP * float(row.amp) * (0.5 + 0.5 * wv[c]))
+			if edge: p -= up * (float(row.amp) * hm[c])
 			_verts[d * stride + c] = p
 		_verts[d * stride + DC] = _verts[d * stride]
-		_bell[d * stride + DC] = _bell[d * stride]
 	var last: int = _rows.size() - 1
 	for d in _rows.size():
 		var above: int = maxi(d - 1, 0) * stride
 		var below: int = mini(d + 1, last) * stride
 		var row_at: int = d * stride
 		for c in DC:
-			var n: Vector3 = (_bell[row_at + c + 1] - _bell[row_at + (c + DC - 1) % DC]).cross(_bell[below + c] - _bell[above + c])
+			var n: Vector3 = (_verts[row_at + c + 1] - _verts[row_at + (c + DC - 1) % DC]).cross(_verts[below + c] - _verts[above + c])
 			_norms[row_at + c] = n
 		_norms[row_at + DC] = _norms[row_at]
+	_occlude(hips)
 
-## How much darker drawn vertex (row `d`, column `c`) is for the fold it lies in: 0 on a wave's
-## crest, the most in its trough; the gathered yoke barely, a tier more toward its edge. The
-## shader works it out per pixel (skirt_cloth.gdshader `crease`, its FOLD_DARK); this is its twin for tests.
-func fold_shade(d: int, c: int) -> float:
-	var row: Dictionary = _rows[d]
-	var amp: float = float(row.amp)
-	var strength: float = lerpf(FOLD_TOP, 1.0, amp) if amp >= 0.15 else amp * 2.0
-	return FOLD_DARK * strength * pow(0.5 - 0.5 * _wave[row.tier][c], CREASE_SHARP)
+## Each drawn vertex's occlusion (AO_SPAN, AO_DEPTH) into the attribute stream's colour g.
+## Twin: PickleSkirt shape (native/src/pickle_skirt.cpp).
+func _occlude(hips: Transform3D) -> void:
+	if _abytes.is_empty(): return
+	var up: Vector3 = hips.basis.y
+	var mid: Vector3 = hips.origin
+	var stride: int = DC + 1
+	var rad := PackedFloat32Array()
+	rad.resize(DC)
+	for d in _rows.size():
+		var row_at: int = d * stride
+		for c in DC:
+			var v: Vector3 = _verts[row_at + c] - mid
+			rad[c] = (v - up * v.dot(up)).length()
+		for c in DC:
+			var sunk: float = 0.5 * (rad[(c + DC - AO_SPAN) % DC] + rad[(c + AO_SPAN) % DC]) - rad[c]
+			_abytes[(row_at + c) * _astride + 1] = clampi(int(sunk / AO_DEPTH * 255.0 + 0.5), 0, 255)
+		_abytes[(row_at + DC) * _astride + 1] = _abytes[row_at * _astride + 1]
 
 func drawn() -> PackedVector3Array:
 	return _nat.drawn() if _nat != null else _verts
@@ -334,6 +504,9 @@ func reset(hips: Transform3D) -> void:
 	_touched.fill(0)
 	_left = 0.0
 	_settled = true
+	_step_hips_a = hips
+	_step_hips_b = hips
+	_shown_alpha = 1.0
 	if _nat != null: _nat.reset(hips)
 
 ## One fixed step. `thighs`: per leg [hip joint, knee joint] (world).
@@ -506,6 +679,13 @@ func sim_range() -> float:
 	return NATIVE_SIM_RANGE if _nat != null else SIM_RANGE
 
 ## Per point: 1 when it lay on a leg in the last step (tools/skirt_replay.gd --dump).
+## Per drawn vertex, its occlusion 0 to 1 (tests).
+func occlusion() -> PackedFloat32Array:
+	var bytes: PackedByteArray = _nat.attributes() if _nat != null else _abytes
+	var out := PackedFloat32Array()
+	for n in _verts.size(): out.append(float(bytes[n * _astride + 1]) / 255.0)
+	return out
+
 func touched() -> PackedByteArray:
 	return _nat.touched_points() if _nat != null else _touched
 
@@ -533,8 +713,7 @@ func setup(rig, player, skirt: Dictionary, colours: Dictionary) -> void:
 		for i in stride:
 			uvs.append(Vector2(float(i), float(d)))
 			uv2s.append(Vector2(float(row.lift), 1.0 if row.edge else 0.0))
-			# r: tone, g: how wavy (the shader's folds), b: the tier's wave phase (half a wave a tier)
-			tones.append(Color(float(row.tone), float(row.amp), 0.5 * float(int(row.tier) % 2)))
+			tones.append(Color(float(row.tone), 0.0, 0.0))   # r: tone (the waistband), g: occlusion (each frame: _occlude)
 	for d in _rows.size() - 1:
 		for i in DC:
 			var a: int = d * stride + i
@@ -560,6 +739,9 @@ func setup(rig, player, skirt: Dictionary, colours: Dictionary) -> void:
 	var stream: PackedByteArray = RenderingServer.mesh_get_surface(_mesh.get_rid(), 0).vertex_data
 	_nbytes = stream.slice(count * 12)
 	if _nat != null: _nat.set_tangents(_nbytes)
+	_abytes = RenderingServer.mesh_get_surface(_mesh.get_rid(), 0).attribute_data
+	_astride = _abytes.size() / count   # colour RGBA8 first (4), then UV and UV2 (8 each)
+	if _nat != null: _nat.set_attributes(_abytes)
 	_mesh.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 20, 120))   # vertices are world space and move every frame
 	_mat = ShaderMaterial.new()
 	_mat.shader = SHADER
@@ -582,6 +764,8 @@ func set_colours(colours: Dictionary) -> void:
 		if colours.has(key): _mat.set_shader_parameter(key, colours[key])
 
 func set_param(param: StringName, value: Variant) -> void:
+	if param == &"to_sun": _to_sun = value
+	elif param == &"shading": _shading = float(value) > 0.5
 	if _mat != null: _mat.set_shader_parameter(param, value)
 
 ## The hips as the rig draws them, with unit axes: x side, y up, z the way the body faces.
@@ -631,6 +815,64 @@ func _body_shown(plane: Array = []) -> Array:
 	var shown_plane: Array = [(_tick_before[2][0] as Vector3).lerp(_tick_now[2][0], t), (_tick_before[2][1] as Vector3).lerp(_tick_now[2][1], t).normalized()]
 	return [hips, thighs, shown_plane]
 
+# ---------------------------------------------------------------- photo mode replays
+## Photo mode pauses the game, and paused means stopped: the cloth takes no steps of its own. A
+## rally replay (scripts/fx/photo_history.gd show_back) places the players' joints tick by tick
+## and calls this once per placed tick (through the rig's skirt_replay_tick): the cloth then takes
+## that tick's steps on the replayed hips and thighs, so it swings with the rally as it did in
+## play (user, 2026-11-29: "make the skirt work in photo mode, or rally replay"). `restart`: a
+## jump in the rally (scrubbing, the first tick): back to the rest shape on these hips; the
+## replay runs a second of ticks before the shown one so the cloth arrives in motion.
+var _replay_body: Array = []       # [hips, thighs] of the last replayed tick
+var _replay_moved: bool = false    # a replayed tick moved the cloth: the next update makes a new shadow map
+
+func replay_tick(restart: bool) -> void:
+	if _hips == null or not is_instance_valid(_hips): return
+	var hips: Transform3D = _hips_frame()
+	var thighs: Array = []
+	for leg in _legs: thighs.append([_rig._pos(leg[0]), _rig._pos(leg[1])])
+	if restart or not _settled or _replay_body.is_empty() or hips.origin.distance_to((_replay_body[0] as Transform3D).origin) > RESET_M:
+		reset(hips)
+		_last_fwd = Vector3.ZERO
+	else:
+		var steps: int = maxi(int(round(1.0 / (float(Engine.physics_ticks_per_second) * STEP))), 1)
+		var was_hips: Transform3D = _replay_body[0]
+		var was_thighs: Array = _replay_body[1]
+		for n in steps:
+			var t: float = float(n + 1) / float(steps)
+			var mid: Array = []
+			for k in mini(thighs.size(), was_thighs.size()):
+				mid.append([(was_thighs[k][0] as Vector3).lerp(thighs[k][0], t), (was_thighs[k][1] as Vector3).lerp(thighs[k][1], t)])
+			_step_hips_a = _step_hips_b
+			_step_hips_b = was_hips.interpolate_with(hips, t)
+			sim_step(_step_hips_b, mid)
+	_shown_alpha = 1.0   # paused: drawn at the replayed tick itself
+	_replay_body = [hips, thighs]
+	_last_origin = hips.origin
+	_left = 0.0
+	_replay_moved = true
+
+## The live cloth when photo mode opened, to put back when it closes or shows the paused moment.
+func save_state() -> Array:
+	var steps: Array = [_step_hips_a, _step_hips_b, _shown_alpha]
+	if _nat != null: return [_nat.points(), _nat.prev_points(), _nat.last_facing(), _last_origin, _settled] + steps
+	return [_pts.duplicate(), _prev.duplicate(), _last_fwd, _last_origin, _settled] + steps
+
+func load_saved(state: Array) -> void:
+	if state.size() != 8: return
+	if _nat != null: _nat.load_state(state[0], state[1], state[2])
+	else:
+		_pts = (state[0] as PackedVector3Array).duplicate()
+		_prev = (state[1] as PackedVector3Array).duplicate()
+		_last_fwd = state[2]
+	_last_origin = state[3]
+	_settled = state[4]
+	_step_hips_a = state[5]
+	_step_hips_b = state[6]
+	_shown_alpha = state[7]
+	_replay_body = []
+	_replay_moved = true
+
 func update(delta: float, cam_pos: Vector3, plane: Array, hidden: bool) -> void:
 	_inst.visible = not hidden
 	if hidden or _hips == null or not is_instance_valid(_hips):
@@ -644,25 +886,144 @@ func update(delta: float, cam_pos: Vector3, plane: Array, hidden: bool) -> void:
 	if not _settled or not near or hips.origin.distance_to(_last_origin) > RESET_M:
 		reset(hips)
 	elif not get_tree().paused:   # paused means stopped
-		var thighs: Array = body[1]
-		_left = minf(_left + delta, STEP * MAX_STEPS)
-		frame_steps = 0
-		while _left >= STEP:
-			_left -= STEP
-			sim_step(hips, thighs)
-			frame_steps += 1
-		_last_origin = hips.origin
+		advance(hips, body[1], delta)
 	frame_hips = hips
-	shape_mesh(hips)
+	shape_shown(hips)
 	if _nat != null:
 		_mesh.surface_update_vertex_region(0, 0, _nat.stream())   # positions and normals, one upload
+		_mesh.surface_update_attribute_region(0, 0, _nat.attributes())   # the folds' occlusion
 	else:
 		_mesh.surface_update_vertex_region(0, 0, _verts.to_byte_array())
 		_mesh.surface_update_vertex_region(0, _verts.size() * 12, _encode_normals())
+		_mesh.surface_update_attribute_region(0, 0, _abytes)
 	_mat.set_shader_parameter("plane_point", plane[0])
 	_mat.set_shader_parameter("plane_z", plane[1])
 	_mat.set_shader_parameter("hips_mid", hips.origin)
+	var shadows: bool = _shading and cam_pos.distance_to(hips.origin) < SHADOW_RANGE
+	if not shadows: _shadow_fresh = false
+	elif not get_tree().paused or _replay_moved:   # paused means stopped: the last map still fits (unless a replay moved the cloth)
+		_shadow_frame += 1
+		if not _shadow_fresh or _replay_moved or (_shadow_frame + get_instance_id()) % SHADOW_EVERY == 0:
+			_replay_moved = false
+			var shadow_started: int = Time.get_ticks_usec()
+			var axes: Array = shadow_axes(hips.origin, _to_sun)
+			var bytes: PackedByteArray = shadow_map(axes)
+			var rastered: int = Time.get_ticks_usec()
+			_upload_shadow(bytes)
+			_shadow_fresh = true
+			PerfMonitor.record("card.skirt_shadow_map", rastered - shadow_started)
+			PerfMonitor.record("card.skirt_shadow_upload", Time.get_ticks_usec() - rastered)
+			_mat.set_shader_parameter("shadow_x", axes[1])
+			_mat.set_shader_parameter("shadow_y", axes[2])
+			_mat.set_shader_parameter("shadow_z", axes[3])
+		_mat.set_shader_parameter("shadow_centre", hips.origin)   # the map about the hips as they are now
+	_mat.set_shader_parameter("shadow_on", 1.0 if shadows and _shadow_fresh else 0.0)
 	PerfMonitor.record("card.skirt", Time.get_ticks_usec() - started)
+
+## The shadow map's frame for the sun `to_sun` about `centre`: [centre, x, y, z (toward the sun)].
+static func shadow_axes(centre: Vector3, to_sun: Vector3) -> Array:
+	var z: Vector3 = to_sun.normalized()
+	var x: Vector3 = Vector3.UP.cross(z)
+	x = Vector3.RIGHT if x.length() < 1e-3 else x.normalized()
+	return [centre, x, z.cross(x), z]
+
+## The drawn mesh seen from the sun: each triangle rasterised at texel centres, each texel keeping
+## the depth nearest the sun, two bytes a texel (16 bits over +-SHADOW_DEPTH, high byte first;
+## 0 = nothing there). Twin: PickleSkirt.shadow_map (native/src/pickle_skirt.cpp).
+func shadow_map(axes: Array) -> PackedByteArray:
+	_shadow_axes = axes
+	if _nat != null:
+		_shadow_bytes = _nat.shadow_map(axes[0], axes[1], axes[2], axes[3], SHADOW_SIZE, SHADOW_HALF, SHADOW_DEPTH)
+		return _shadow_bytes
+	var size: int = SHADOW_SIZE
+	var scale: float = float(size) / (2.0 * SHADOW_HALF)
+	var count: int = _verts.size()
+	var sx := PackedFloat64Array()
+	var sy := PackedFloat64Array()
+	var sz := PackedFloat64Array()
+	sx.resize(count)
+	sy.resize(count)
+	sz.resize(count)
+	for n in count:
+		var q: Vector3 = _verts[n] - axes[0]
+		sx[n] = q.dot(axes[1]) * scale + 0.5 * size
+		sy[n] = q.dot(axes[2]) * scale + 0.5 * size
+		sz[n] = q.dot(axes[3])
+	_sm_depth.resize(size * size)
+	_sm_depth.fill(-1e9)
+	var stride: int = DC + 1
+	for d in _rows.size() - 1:
+		for i in DC:
+			var a: int = d * stride + i
+			var c: int = a + stride
+			for t in [[a, c, a + 1], [a + 1, c, c + 1]]:
+				var ia: int = t[0]
+				var ib: int = t[1]
+				var ic: int = t[2]
+				var ax: float = sx[ia]
+				var ay: float = sy[ia]
+				var bx: float = sx[ib]
+				var by: float = sy[ib]
+				var cx: float = sx[ic]
+				var cy: float = sy[ic]
+				var area: float = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+				if absf(area) < 1e-12: continue
+				var x0: int = maxi(int(floor(minf(ax, minf(bx, cx)))), 0)
+				var x1: int = mini(int(ceil(maxf(ax, maxf(bx, cx)))), size - 1)
+				var y0: int = maxi(int(floor(minf(ay, minf(by, cy)))), 0)
+				var y1: int = mini(int(ceil(maxf(ay, maxf(by, cy)))), size - 1)
+				for y in range(y0, y1 + 1):
+					var py: float = float(y) + 0.5
+					for x in range(x0, x1 + 1):
+						var px: float = float(x) + 0.5
+						var wa: float = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area
+						var wb: float = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area
+						var wc: float = 1.0 - wa - wb
+						if wa < 0.0 or wb < 0.0 or wc < 0.0: continue
+						var z: float = wa * sz[ia] + wb * sz[ib] + wc * sz[ic]
+						if z > _sm_depth[y * size + x]: _sm_depth[y * size + x] = z
+	_shadow_bytes.resize(size * size * 2)
+	for t in size * size:
+		var z: float = _sm_depth[t]
+		var q: int = 0
+		if z > -1e8: q = clampi(int((z + SHADOW_DEPTH) / (2.0 * SHADOW_DEPTH) * 65535.0), 1, 65535)
+		_shadow_bytes[t * 2] = q >> 8
+		_shadow_bytes[t * 2 + 1] = q & 255
+	return _shadow_bytes
+
+## How much of world point `p` (cloth normal `n`) lies in the skirt's own shadow, 0 to 1, from the
+## last shadow_map. Twin of the shader's sun_shadow (tests).
+func shadow_at(p: Vector3, n: Vector3) -> float:
+	if _shadow_axes.is_empty(): return 0.0
+	var z: Vector3 = _shadow_axes[3]
+	var ns: Vector3 = n.normalized() * (1.0 if n.dot(z) >= 0.0 else -1.0)
+	var q: Vector3 = p + ns * SHADOW_OFFSET - _shadow_axes[0]
+	var size: int = SHADOW_SIZE
+	var u: float = (q.dot(_shadow_axes[1]) / (2.0 * SHADOW_HALF) + 0.5) * size - 0.5
+	var v: float = (q.dot(_shadow_axes[2]) / (2.0 * SHADOW_HALF) + 0.5) * size - 0.5
+	var depth: float = q.dot(z)
+	var i0: int = int(floor(u))
+	var j0: int = int(floor(v))
+	var fu: float = u - float(i0)
+	var fv: float = v - float(j0)
+	var lit: Array = []
+	for k in 4:
+		var i: int = clampi(i0 + k % 2, 0, size - 1)
+		var j: int = clampi(j0 + k / 2, 0, size - 1)
+		var t: int = j * size + i
+		var qv: int = (_shadow_bytes[t * 2] << 8) | _shadow_bytes[t * 2 + 1]
+		var occ: float = float(qv) / 65535.0 * 2.0 * SHADOW_DEPTH - SHADOW_DEPTH
+		lit.append(1.0 if qv == 0 or depth >= occ - SHADOW_BIAS else 0.0)
+	return 1.0 - lerpf(lerpf(lit[0], lit[1], fu), lerpf(lit[2], lit[3], fu), fv)
+
+func _upload_shadow(bytes: PackedByteArray) -> void:
+	if _shadow_img == null:
+		_shadow_img = Image.create_from_data(SHADOW_SIZE, SHADOW_SIZE, false, Image.FORMAT_RG8, bytes)
+		_shadow_tex = ImageTexture.create_from_image(_shadow_img)
+		_mat.set_shader_parameter("shadow_map", _shadow_tex)
+	else:
+		_shadow_img.set_data(SHADOW_SIZE, SHADOW_SIZE, false, Image.FORMAT_RG8, bytes)
+		_shadow_tex.update(_shadow_img)
 
 ## The normals as the vertex stream keeps them: octahedral, two 16-bit numbers (Godot's
 ## Vector3.octahedron_encode), each followed by its tangent as built.

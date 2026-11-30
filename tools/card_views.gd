@@ -4,7 +4,9 @@ extends SceneTree
 ## match-like height (front, 3/4 left, left, back, right, 3/4 right) plus the match camera.
 ## Writes logs/card_views/<name>/<at>_<view>.png; tools/card_views.py makes the contact sheet.
 ## Needs a window (Godot cannot render headless).
-## Run: godot --path . --resolution 720x1280 -s tools/card_views.gd -- --mobile-runtime --autoplay --doubles --seed=1 --name=base [--who=0] [--at=6,9.5] [--dist=5.5]
+## --ab also saves every close view with the joint blend off (the limbs as drawn) to
+## logs/card_views/<name>_off/: the same frozen pose, for before / after sheets.
+## Run: godot --path . --resolution 720x1280 -s tools/card_views.gd -- --mobile-runtime --autoplay --doubles --seed=1 --name=base [--who=0] [--at=6,9.5] [--dist=5.5] [--ab]
 var _game
 var _t := 0.0
 var _who := 0
@@ -13,6 +15,7 @@ var _next := 0
 var _name := "base"
 var _dist := 5.5
 var _busy := false
+var _ab := false
 
 class D extends Node:
 	var b
@@ -23,6 +26,7 @@ func _initialize() -> void:
 		if a.begins_with("--who="): _who = int(a.substr(6))
 		if a.begins_with("--name="): _name = a.substr(7)
 		if a.begins_with("--dist="): _dist = float(a.substr(7))
+		if a == "--ab": _ab = true
 		if a.begins_with("--set="):   # --set=video.card_pixel_grid=0,video.motion_smear=0 (session only)
 			for kv in a.substr(6).split(","):
 				var parts := kv.split("=")
@@ -33,6 +37,7 @@ func _initialize() -> void:
 			_ats.clear()
 			for v in a.substr(5).split(","): _ats.append(float(v))
 	DirAccess.make_dir_recursive_absolute("res://logs/card_views/" + _name)
+	if _ab: DirAccess.make_dir_recursive_absolute("res://logs/card_views/" + _name + "_off")
 	_game = load("res://scenes/game.tscn").instantiate()
 	_game.ready.connect(_pin_looks)   # every run draws the same looks (the rigs attach after this)
 	root.add_child.call_deferred(_game)
@@ -94,6 +99,12 @@ func _shots(at: float) -> void:
 		for i in 3: await process_frame   # the rigs rebuild their cards for this camera
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://logs/card_views/%s/%04.1f_%s.png" % [_name, at, v[0]])
+		if _ab:
+			_joint_blend(false)
+			for i in 2: await process_frame
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_png("res://logs/card_views/%s_off/%04.1f_%s.png" % [_name, at, v[0]])
+			_joint_blend(true)
 	cam.queue_free()
 	for n in hidden: n.visible = true
 	if game_cam != null: game_cam.current = true
@@ -101,3 +112,8 @@ func _shots(at: float) -> void:
 		for n in q.get_parent().get_children():
 			if str(n.name).begins_with("PixelCards_") or str(n.name).begins_with("PaddleSkin_"): n.process_mode = Node.PROCESS_MODE_INHERIT
 	paused = false
+
+func _joint_blend(on: bool) -> void:
+	for q in _game.get_players():
+		for n in q.get_parent().get_children():
+			if str(n.name).begins_with("PixelCards_"): n._card_param("joint_blend", 1.0 if on else 0.0)

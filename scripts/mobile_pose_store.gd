@@ -82,9 +82,15 @@ const INTEGER_MAX := {"left_hand_mode": 4, "play_authored_keys": 1, "game_built_
 	"style_trigger": 1, "style_kind": 8, "style_air": 2, "style_zone": 5, "style_side": 3, "style_contact_body": 1, "style_favoured_by": 7, "style_only_favoured": 1, "style_spin": 3, "style_priority": 100}
 const POSITIVE_FIELDS := ["stance_width", "crouch_amount", "paddle_floor_clearance", "split_step_hop_height", "lunge_distance"]
 
+## Stroke fields an older save may lack: _apply_fields gives each its legacy value.
+const STROKE_ADDITIVE := ["paddle_in_hand_rotation_deg", "contact_curve", "body_position_offset", "elbow_preset_bake", "paddle_path_times", "paddle_path_offsets", "ready_curve_auto", "ready_curve_bow", "ready_curve_round", "ready_curve_dir_deg", "ready_curve_peak", "ready_path_times", "ready_path_offsets", "speed_lead_start", "speed_lead_end", "speed_strike_start", "speed_strike_end", "speed_finish_start", "speed_finish_end", "speed_lead_points", "speed_strike_points", "speed_finish_points", "paddle_path_tangents", "ready_path_tangents", "play_authored_keys", "game_built_keys"]
+const MAX_POSTURE_ID := 89   # 0-20 contact poses, 30-89 shot styles (matches _identity)
+
 static var last_error: String = ""
+static var last_error_code: Error = OK
 static var _test_path: String = ""
 static var _packaged: Dictionary = {"postures": {}, "base_poses": {}}
+static var _disk_defaults: Dictionary = {}   # group -> {id: packaged pose read from disk}
 static var skip_overrides := false  # Pose Studio (--pose-studio): show the repo pose files only
 
 
@@ -285,16 +291,21 @@ static func _export_packaged_default(id: int, is_base: bool) -> Resource:
 		return registered.duplicate(true)
 	# Cold export must not load private overrides or replace cached live poses.
 	# The paths come only from these trusted packaged directories, never user data.
-	var directory := "res://data/base_poses/" if is_base else "res://data/postures/"
-	var files := ResourceLoader.list_directory(directory)
-	files.sort()
-	for file_name in files:
-		if not (file_name.ends_with(".tres") or file_name.ends_with(".res")):
-			continue
-		var resource := ResourceLoader.load(directory + file_name, "", ResourceLoader.CACHE_MODE_IGNORE)
-		if _identity(resource) == {"group": group, "id": str(id)}:
-			return resource.duplicate(true)
-	return null
+	# One scan per group, kept (an upgrade asks for many poses in a row).
+	if not _disk_defaults.has(group):
+		_disk_defaults[group] = {}
+		var directory := "res://data/base_poses/" if is_base else "res://data/postures/"
+		var files := ResourceLoader.list_directory(directory)
+		files.sort()
+		for file_name in files:
+			if not (file_name.ends_with(".tres") or file_name.ends_with(".res")):
+				continue
+			var resource := ResourceLoader.load(directory + file_name, "", ResourceLoader.CACHE_MODE_IGNORE)
+			var identity := _identity(resource)
+			if identity.get("group") == group and not _disk_defaults[group].has(identity.id):
+				_disk_defaults[group][identity.id] = resource
+	var found: Resource = _disk_defaults[group].get(str(id))
+	return found.duplicate(true) if found != null else null
 
 
 ## JSON has one number type. Normalize integral floats without changing values,
@@ -390,7 +401,7 @@ static func _valid_fields(fields, is_base: bool, nested: bool = false) -> bool:
 		for additive in ["right_foot_pitch_deg", "left_foot_pitch_deg"]:
 			if not fields.has(additive): required.erase(additive)
 		if not is_base:
-			for additive in ["paddle_in_hand_rotation_deg", "contact_curve", "body_position_offset", "elbow_preset_bake", "paddle_path_times", "paddle_path_offsets", "ready_curve_auto", "ready_curve_bow", "ready_curve_round", "ready_curve_dir_deg", "ready_curve_peak", "ready_path_times", "ready_path_offsets", "speed_lead_start", "speed_lead_end", "speed_strike_start", "speed_strike_end", "speed_finish_start", "speed_finish_end", "speed_lead_points", "speed_strike_points", "speed_finish_points", "paddle_path_tangents", "ready_path_tangents", "play_authored_keys", "game_built_keys"]:
+			for additive in STROKE_ADDITIVE:
 				if not fields.has(additive): required.erase(additive)
 		if fields.size() != required.size() or not fields.has_all(required): return false
 	var template: Resource = BasePose.new() if is_base else Posture.new()
@@ -592,9 +603,109 @@ static func _read_document() -> Dictionary:
 	var json := JSON.new()
 	var parse_error := json.parse(file.get_as_text())
 	file.close()
-	if parse_error != OK or not _valid_document(json.data):
+	if parse_error == OK and _valid_document(json.data):
+		return {"error": OK, "document": json.data}
+	# A save from an older build (fields added or removed since) or a damaged file must not
+	# block every later save or drop every pose: keep a copy of the file, upgrade what can be
+	# read, and write the upgraded file so the phone keeps saving its own poses.
+	var upgraded := upgrade_document(json.data if parse_error == OK else null)
+	if not _valid_document(upgraded.document):
 		return {"error": _fail(ERR_FILE_CORRUPT, "Saved poses are invalid; existing file was preserved")}
-	return {"error": OK, "document": json.data}
+	var backup := _backup_file(path)
+	if backup == "":
+		return {"error": _fail(ERR_FILE_CANT_WRITE, "Cannot back up the old saved poses")}
+	if _write_document(upgraded.document) != OK:
+		return {"error": last_error_code}
+	push_warning("MobilePoseStore: saved poses upgraded (%s); old file kept as %s" % [upgraded.report, backup.get_file()])
+	return {"error": OK, "document": upgraded.document}
+
+
+## Old or damaged save -> a document this build accepts. Unknown fields and poses are dropped,
+## fields added since the save come from the packaged pose (a whole-pose snapshot stays whole),
+## and a pose that still fails is dropped (its data stays in the backup file).
+static func upgrade_document(data) -> Dictionary:
+	var out := _empty_document()
+	var notes: Array = []
+	if not data is Dictionary:
+		return {"document": out, "report": "unreadable file, started empty"}
+	for group in ["postures", "base_poses"]:
+		var poses = data.get(group, {})
+		if not poses is Dictionary: continue
+		var max_id: int = 21 if group == "base_poses" else MAX_POSTURE_ID
+		for key in poses:
+			if not key is String or not key.is_valid_int() or str(key.to_int()) != key or key.to_int() < 0 or key.to_int() > max_id:
+				notes.append("dropped %s %s" % [group, key]); continue
+			var is_base: bool = group == "base_poses"
+			var fields = upgrade_fields(poses[key], is_base, _export_packaged_default(key.to_int(), is_base))
+			if _valid_fields(fields, is_base): out[group][key] = fields
+			else: notes.append("dropped %s %s (invalid values)" % [group, key])
+	var gens = data.get("grip_generations", {})
+	if gens is Dictionary:
+		for id in gens:
+			if id is String and out.postures.has(id) and GripStore.valid_generation(gens[id]):
+				if not out.has("grip_generations"): out.grip_generations = {}
+				out.grip_generations[id] = gens[id]
+	# Receipts only say "this release import already ran": keep every known one so the import
+	# never runs again over the user's own edits. A recovery copy that no longer reads is cleared.
+	var receipts = data.get("approved_imports", {})
+	if receipts is Dictionary:
+		for approved in APPROVED_IMPORT_HISTORY:
+			if not receipts.has(approved.ID): continue
+			var old = receipts[approved.ID]
+			var pose_id := ""
+			for id in APPROVED_POSE_IMPORTS:
+				if APPROVED_POSE_IMPORTS[id].ID == approved.ID: pose_id = id
+			var previous = old.get("previous_pose") if old is Dictionary else null
+			if previous != null:
+				previous = upgrade_fields(previous, false, _export_packaged_default(pose_id.to_int(), false)) if pose_id != "" else null
+				if previous != null and not _valid_fields(previous, false): previous = null
+			var generation = old.get("previous_grip_generation") if old is Dictionary else null
+			if previous == null or not GripStore.valid_generation(generation): generation = null
+			if not out.has("approved_imports"): out.approved_imports = {}
+			out.approved_imports[approved.ID] = {"baseline_sha256": approved.BASELINE_SHA256, "source_sha256": approved.SOURCE_SHA256,
+				"previous_pose": previous, "previous_grip_generation": generation}
+	return {"document": out, "report": "; ".join(notes) if not notes.is_empty() else "fields updated to this build"}
+
+
+## Drop fields this build does not know (top level and inside Wind-up / Finish keys) and fill
+## the whole-pose fields added since the save from the packaged pose.
+static func upgrade_fields(fields, is_base: bool, packaged: Resource):
+	if not fields is Dictionary: return fields
+	var allowed: Array = _fields(is_base)
+	var out: Dictionary = {}
+	for field in fields:
+		if field is String and field in allowed: out[field] = fields[field]
+	for stage in ["windup_body", "follow_through_body"]:
+		if out.get(stage) is Dictionary:
+			var body: Dictionary = {}
+			for k in out[stage]:
+				if k is String and k in BodyKeyframe.FIELDS: body[k] = out[stage][k]
+			out[stage] = body
+	if packaged == null: return out
+	for field in allowed:
+		if out.has(field) or field in ["right_foot_pitch_deg", "left_foot_pitch_deg"]: continue
+		if not is_base and field in STROKE_ADDITIVE: continue
+		var value = packaged.get(field)
+		if field in ["windup_body", "follow_through_body"]:
+			if value == null: out[field] = null
+			elif value is Resource:
+				var body: Dictionary = {}
+				for k in value.values: body[k] = _encode_value(PaddleRotation.field_value(k, value.values[k]))
+				out[field] = body
+		else:
+			out[field] = _encode_value(PaddleRotation.field_value(field, value))
+	return out
+
+
+## Copy the file beside itself before it is replaced; returns the copy's path ("" on failure).
+static func _backup_file(path: String) -> String:
+	var stamp := int(Time.get_unix_time_from_system())
+	var backup := "%s.old-%d.json" % [path.get_basename(), stamp]
+	var n := 1
+	while FileAccess.file_exists(backup):
+		n += 1; backup = "%s.old-%d-%d.json" % [path.get_basename(), stamp, n]
+	if DirAccess.copy_absolute(path, backup) != OK: return ""
+	return backup
 
 
 static func _valid_document(document) -> bool:
@@ -610,7 +721,7 @@ static func _valid_document(document) -> bool:
 	for group in ["postures", "base_poses"]:
 		if not document[group] is Dictionary:
 			return false
-		var max_id: int = 21 if group == "base_poses" else 20
+		var max_id: int = 21 if group == "base_poses" else MAX_POSTURE_ID
 		for key in document[group]:
 			if not key is String or not key.is_valid_int() or str(key.to_int()) != key or key.to_int() < 0 or key.to_int() > max_id:
 				return false
@@ -652,4 +763,5 @@ static func _write_document(document: Dictionary) -> Error:
 
 static func _fail(error: Error, message: String) -> Error:
 	last_error = message
+	last_error_code = error
 	return error

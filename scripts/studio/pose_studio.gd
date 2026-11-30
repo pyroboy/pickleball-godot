@@ -1078,7 +1078,10 @@ func _save_on_phone(changes: Array, msg: String) -> Dictionary:
 		ok = PoseDiff.BallActions.save_override(int(key.substr(1)), engine._copies[ck])
 	else:
 		ok = engine._save_key(ck)
-	if not ok: return {"ok": false, "error": "queued for the Mac, but the on-device save failed", "queued": id}
+	if not ok:
+		var why: String = "" if PoseDiff.is_action_key(key) else (PoseDiff.ServeStore.last_error if PoseDiff.is_serve_key(key) else load("res://scripts/mobile_pose_store.gd").last_error)
+		_set_status("Queued for the Mac, but not saved on the phone: " + (why if why != "" else "unknown error"))
+		return {"ok": false, "error": "queued for the Mac, but the on-device save failed: " + why, "queued": id}
 	var k := key
 	# Work on the pose exactly as stored on the device (the store rounds values when it encodes
 	# them), so the saved pose and its baseline match and the pose reads as saved.

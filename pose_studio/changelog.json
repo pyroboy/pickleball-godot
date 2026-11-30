@@ -1,6 +1,4882 @@
 {
  "versions": [
   {
+   "pose": "s01",
+   "n": 16,
+   "time": "2026-11-28T09:00:32",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, ft_duration_strike, ft_duration_sweep, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "ft_duration_strike",
+     "a": "0.1",
+     "b": "0.09"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_duration_sweep",
+     "a": "0.2",
+     "b": "0.14"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 15,
+   "time": "2026-11-28T09:00:32",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(0.017307786, 0.01325165, 0.4056757)",
+     "b": "Vector3(-0.0216643, -0.04554836, 0.37800828)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(9.167892, 3.412998, -28.902607)",
+     "b": "Vector3(7.9020386, -1.0641683, -28.902607)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "19.77419938",
+     "b": "20.991876"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "-11.98205012",
+     "b": "-12.49680254"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-21.16274316",
+     "b": "-21.52110336"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "-5.93425242",
+     "b": "-5.28566956"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-10.398773",
+     "b": "-9.3666579"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "6.36927003",
+     "b": "6.58586234"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.61985108",
+     "b": "0.602044357"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0.026329538, 0.0, -0.03802856)",
+     "b": "Vector3(0.023824185, 0.0, -0.04514598)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.007166339",
+     "b": "0.007333126"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 14,
+   "time": "2026-11-28T09:00:32",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(-0.0149212135, 0.05930336, 0.30439916)",
+     "b": "Vector3(0.017307786, 0.01325165, 0.4056757)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(-13.708847, 19.525179, -25.360464)",
+     "b": "Vector3(9.167892, 3.412998, -28.902607)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "19.39275015",
+     "b": "19.77419938"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "-13.93293003",
+     "b": "-11.98205012"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-19.78167246",
+     "b": "-21.16274316"
+    },
+    {
+     "stage": "finish",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.4683184, -0.3051666, -0.21623014)",
+     "b": "Vector3(-0.4792751, -0.34928474, -0.21917173)"
+    },
+    {
+     "stage": "finish",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.14999926, -0.34272137, -0.43678132)",
+     "b": "Vector3(-0.24747609, -0.4779064, -0.6509075)"
+    },
+    {
+     "stage": "finish",
+     "field": "left_shoulder_rotation_deg",
+     "a": "Vector3(-0.4390145, 7.5401635, 0.24493554)",
+     "b": "Vector3(0.036861934, 8.032365, 0.036865074)"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "-6.50422984",
+     "b": "-5.93425242"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-13.68721409",
+     "b": "-10.398773"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "-5.00108754",
+     "b": "6.36927003"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-13.9844859",
+     "b": "-13.92946313"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.600205163",
+     "b": "0.61985108"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0.013444982, 0.0, -0.04084065)",
+     "b": "Vector3(0.026329538, 0.0, -0.03802856)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.005416846",
+     "b": "0.007166339"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 13,
+   "time": "2026-11-28T09:00:32",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_hand_offset, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "-0.639230393",
+     "b": "-1.108813144"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "1.151754587",
+     "b": "1.55534833"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.092039931",
+     "b": "0.093292015"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "6.20359785",
+     "b": "6.39243006"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "0.091300221",
+     "b": "-0.17771242"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "-2.30120808",
+     "b": "-3.578566746"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "2.093767558",
+     "b": "2.488386156"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "17.09119984",
+     "b": "18.03082755"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.23501316",
+     "b": "-0.226825243"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.001012724, -0.0020368658, -0.11399365)",
+     "b": "Vector3(0.0012411439, -0.0032905734, -0.11072575)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_forehand_mul",
+     "a": "0.055783422",
+     "b": "0.067580618"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_forward_mul",
+     "a": "0.42224515",
+     "b": "0.413185479"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_y_offset",
+     "a": "0.123474042",
+     "b": "0.141013336"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.109493619",
+     "b": "0.10896784"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.098650874",
+     "b": "0.094973312"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-1.396444877",
+     "b": "-1.494257202"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(-0.1731205, -0.20227186, -0.14966393)",
+     "b": "Vector3(-0.15851262, -0.15402095, -0.16388279)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(-0.03338838, 0.21075532, 0.25472048)",
+     "b": "Vector3(-0.0149212135, 0.05930336, 0.30439916)"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": "3.34305141",
+     "b": "2.89451649"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-15.0693074",
+     "b": "-14.65036322"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": "4.99885983",
+     "b": "4.88410103"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": "4.491713094",
+     "b": "4.66230346"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "0.0000948",
+     "b": "0.000765313"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.012515157, -0.049012348, -0.038746558)",
+     "b": "Vector3(0.012515157, -0.048486978, -0.04005592)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "8.70143518",
+     "b": "8.9034636"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "5.10779686",
+     "b": "5.05149527"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_pitch_base_deg",
+     "a": "-2.93643474",
+     "b": "3.141887236"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_yaw_base_deg",
+     "a": "-2.59761005",
+     "b": "7.33620542"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_roll_base_deg",
+     "a": "-58.9918895",
+     "b": "-63.3692083"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": "Vector3(-36.58243, -8.087513, -50.912636)",
+     "b": "Vector3(-40.640766, -25.955702, -46.535316)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(-2.58387, 21.11056, -29.737783)",
+     "b": "Vector3(-13.708847, 19.525179, -25.360464)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "8.43643622",
+     "b": "19.39275015"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "-2.97383743",
+     "b": "-13.93293003"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-28.0",
+     "b": "-31.9834317"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "0.0",
+     "b": "35.0574024"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-8.4464591",
+     "b": "-19.78167246"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "-15.8790353",
+     "b": "-6.50422984"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-14.50156498",
+     "b": "-13.68721409"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "8.40985165",
+     "b": "-5.00108754"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-19.2755878",
+     "b": "-13.9844859"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.68144257",
+     "b": "0.600205163"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.013534113, 0.0, -0.007945136)",
+     "b": "Vector3(0.013444982, 0.0, -0.04084065)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.00465253",
+     "b": "0.005416846"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 12,
+   "time": "2026-11-28T09:00:32",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, hip_yaw_deg, left_hand_offset, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "-5.86563824",
+     "b": "-0.639230393"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "12.9393222",
+     "b": "1.151754587"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.085856104",
+     "b": "0.092039931"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "1.848924123",
+     "b": "6.20359785"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.59340644, -0.46211722, -0.38270855)",
+     "b": "Vector3(0.4800933, -0.3513286, -0.21960904)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(-1.1654215, -18.318497, -1.2876651)",
+     "b": "Vector3(0.0, -8.079079, 0.0)"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "-6.81351389",
+     "b": "0.091300221"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "-4.33082631",
+     "b": "-2.30120808"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "7.1974321",
+     "b": "2.093767558"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "1.825485397",
+     "b": "17.09119984"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.261380573",
+     "b": "-0.23501316"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0.10434156, 0.005838633, -0.124932304)",
+     "b": "Vector3(-0.001012724, -0.0020368658, -0.11399365)"
+    },
+    {
+     "stage": "windup",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": "0.0",
+     "b": "-28.35866996"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_forehand_mul",
+     "a": "0.115992174",
+     "b": "0.055783422"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_forward_mul",
+     "a": "0.436599164",
+     "b": "0.42224515"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_y_offset",
+     "a": "0.142824988",
+     "b": "0.123474042"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.109648098",
+     "b": "0.109493619"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.087311908",
+     "b": "0.098650874"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-1.763859104",
+     "b": "-1.396444877"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(-0.19110027, -0.1740787, -0.29280114)",
+     "b": "Vector3(-0.1731205, -0.20227186, -0.14966393)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(0.37757596, 0.21407552, 0.4978074)",
+     "b": "Vector3(-0.03338838, 0.21075532, 0.25472048)"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": "1.21005524",
+     "b": "3.34305141"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-15.41809265",
+     "b": "-15.0693074"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": "4.94345468",
+     "b": "4.99885983"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": "3.56052974",
+     "b": "4.491713094"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "0.00078527",
+     "b": "0.0000948"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.020064522, -0.049208354, -0.042945176)",
+     "b": "Vector3(0.012515157, -0.049012348, -0.038746558)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "9.04540974",
+     "b": "8.70143518"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "5.594632",
+     "b": "5.10779686"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_pitch_base_deg",
+     "a": "-14.5079928",
+     "b": "-2.93643474"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_yaw_base_deg",
+     "a": "6.9368374",
+     "b": "-2.59761005"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_roll_base_deg",
+     "a": "-39.2592998",
+     "b": "-58.9918895"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": "-24.4638845",
+     "b": "-16.65781257"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": "Vector3(52.599194, 4.718326, -40.2324)",
+     "b": "Vector3(-36.58243, -8.087513, -50.912636)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(-18.09144, 0.46444184, 49.534813)",
+     "b": "Vector3(-2.58387, 21.11056, -29.737783)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "0.0",
+     "b": "8.43643622"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "0.0",
+     "b": "-2.97383743"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-5",
+     "b": "-8.4464591"
+    },
+    {
+     "stage": "finish",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.24242449, -0.14621833, -0.22027212)",
+     "b": "Vector3(-0.14999926, -0.34272137, -0.43678132)"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "0.0",
+     "b": "-15.8790353"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-0.021566663",
+     "b": "-14.50156498"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "-0.032602734",
+     "b": "8.40985165"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-8.04716527",
+     "b": "-19.2755878"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.8",
+     "b": "0.68144257"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0, 0, 0.04)",
+     "b": "Vector3(-0.013534113, 0.0, -0.007945136)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.00002811",
+     "b": "0.00465253"
+    },
+    {
+     "stage": "finish",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": "-58.7056201",
+     "b": "-6.39311283"
+    },
+    {
+     "stage": "finish",
+     "field": "left_elbow_swivel_deg",
+     "a": "0.697988315",
+     "b": "8.69221493"
+    }
+   ]
+  },
+  {
+   "pose": "s68",
+   "n": 9,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "phone: studio edit: left_elbow_swivel_deg, left_hand_offset, right_foot_yaw_deg, right_foot_offset, left_foot_offset, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "7.45238074",
+     "b": "6.82620139"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "6.22744026",
+     "b": "6.5105061"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.445300367",
+     "b": "0.43293101"
+    },
+    {
+     "stage": "windup",
+     "field": "head_pitch_deg",
+     "a": "-60.6178037",
+     "b": "-58.4121334"
+    },
+    {
+     "stage": "windup",
+     "field": "head_yaw_deg",
+     "a": "-72.2376721",
+     "b": "-65.3662559"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "4.03028852",
+     "b": "8.76741016"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "32.6816545",
+     "b": "18.20832394"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "4.62495361",
+     "b": "3.90247352"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "12.94731807",
+     "b": "15.47013455"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.269954907",
+     "b": "-0.264580072"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0.016769137, -0.0087689515, -0.12684469)",
+     "b": "Vector3(0.016607169, 0.003600414, -0.12527148)"
+    },
+    {
+     "stage": "windup",
+     "field": "shoulder_protraction_m",
+     "a": "0.005945017",
+     "b": "0.00719622"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(-0.06820313, -0.7529962, 0.775724)",
+     "b": "Vector3(0.05386031, -0.39969185, 0.6698432)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(-85.011505, -15.516269, -6.240245)",
+     "b": "Vector3(-55.89728, -14.418892, 14.500001)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "34.0517479",
+     "b": "32.8627725"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "-11.7643169",
+     "b": "-11.24610976"
+    },
+    {
+     "stage": "finish",
+     "field": "crouch_amount",
+     "a": "0.401513346",
+     "b": "0.392455865"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-70.0",
+     "b": "-45.8929438"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "65.8193775",
+     "b": "39.8520091"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-3.75160096",
+     "b": "-3.0373141"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "54.8519443",
+     "b": "43.5971958"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-47.6377446",
+     "b": "-56.7074244"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "13.50211593",
+     "b": "18.33910467"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-27.22231713",
+     "b": "-22.5678646"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.761892828",
+     "b": "0.75579069"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.0019705468, -0.08254667, 0.02318769)",
+     "b": "Vector3(0.0001547606, -0.07348938, 0.020747786)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.017628624",
+     "b": "0.015945391"
+    }
+   ]
+  },
+  {
+   "pose": "s67",
+   "n": 5,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, right_elbow_swivel_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, right_elbow_pole, right_foot_offset, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_hand_offset, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, paddle_in_hand_rotation_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "-4.16441341",
+     "b": "-7.7455117"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "2.611772174",
+     "b": "3.31663579"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.092492405",
+     "b": "0.097153018"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "6.64172949",
+     "b": "6.60251759"
+    },
+    {
+     "stage": "windup",
+     "field": "left_foot_offset",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(-0.032870673, -0.0022388382, -0.015438333)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_foot_offset",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(0.089048676, 0.0, 0.03029179)"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.24142584",
+     "b": "-0.167652347"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0.0019647202, -0.0011796234, -0.117966555)",
+     "b": "Vector3(0.014311969, -0.005900894, -0.088496685)"
+    }
+   ]
+  },
+  {
+   "pose": "s67",
+   "n": 4,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, right_elbow_swivel_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_hand_offset, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, paddle_in_hand_rotation_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.09201473",
+     "b": "0.0563668"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.09901223",
+     "b": "0.108927288"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-0.137532275",
+     "b": "2.50369191"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": "9.50693175",
+     "b": "8.2296593"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-30.67347525",
+     "b": "-26.4510788"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": "6.89487104",
+     "b": "4.94546694"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": "-12.32522823",
+     "b": "-7.83656168"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.021365661, -0.032872085, -0.038274284)",
+     "b": "Vector3(0.008416983, 0.0027553746, -0.0354033)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "5.23700035",
+     "b": "6.73342234"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "6.80283859",
+     "b": "3.42339214"
+    }
+   ]
+  },
+  {
+   "pose": "s67",
+   "n": 3,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, right_elbow_swivel_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_hand_offset, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, paddle_in_hand_rotation_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "1.016517422",
+     "b": "7.51132337"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "-2.150954058",
+     "b": "-6.71440855"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-7.3412733",
+     "b": "-4.54554082"
+    },
+    {
+     "stage": "finish",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.15, 0, -0.22)",
+     "b": "Vector3(-0.17475125, -0.07177536, -0.15778606)"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "-11.93276364",
+     "b": "1.964092463"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-21.88401246",
+     "b": "-11.70044874"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "10.41923417",
+     "b": "6.35704027"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-23.84021905",
+     "b": "-19.6703543"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.757492666",
+     "b": "0.757844237"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.003275653, 0.0, 0.02210592)",
+     "b": "Vector3(-0.0060519134, 0.0, 0.025480876)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.0",
+     "b": "0.000639047"
+    }
+   ]
+  },
+  {
+   "pose": "s67",
+   "n": 2,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, right_elbow_swivel_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, paddle_in_hand_rotation_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "0.0",
+     "b": "-4.16441341"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "0.0",
+     "b": "2.611772174"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.09",
+     "b": "0.092492405"
+    },
+    {
+     "stage": "windup",
+     "field": "head_pitch_deg",
+     "a": "-12.53883967",
+     "b": "-2.35044532"
+    },
+    {
+     "stage": "windup",
+     "field": "head_yaw_deg",
+     "a": "-23.4940271",
+     "b": "-27.0300536"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "5",
+     "b": "6.64172949"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.48, -0.35, -0.22)",
+     "b": "Vector3(0.11080975, -0.07912777, 0.3842152)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, -8, 0)",
+     "b": "Vector3(-14.39475, -3.29785, -11.914136)"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "0.0",
+     "b": "-0.925387049"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "-4",
+     "b": "-5.09013955"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "0.0",
+     "b": "0.532265102"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "10",
+     "b": "12.92241723"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.25",
+     "b": "-0.24142584"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0, 0, -0.12)",
+     "b": "Vector3(0.0019647202, -0.0011796234, -0.117966555)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_swivel_deg",
+     "a": "-50.5137432",
+     "b": "-92.6614394"
+    },
+    {
+     "stage": "windup",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": null,
+     "b": "0.0"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_forehand_mul",
+     "a": "0.14101577",
+     "b": "-0.057556852"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_forward_mul",
+     "a": "0.41968775",
+     "b": "0.164135202"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_y_offset",
+     "a": "0.15065265",
+     "b": "0.225480513"
+    },
+    {
+     "stage": "contact",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.47497535, -0.35219204, -0.21559067)",
+     "b": "Vector3(0.4789928, -0.35268036, -0.21565536)"
+    },
+    {
+     "stage": "contact",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(-0.4101728, -7.7747808, -0.115409404)",
+     "b": "Vector3(-0.28002912, -7.72703, -0.115409404)"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.108733906",
+     "b": "0.09201473"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.094946523",
+     "b": "0.09901223"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-1.819338942",
+     "b": "-0.137532275"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": "23.07283835",
+     "b": "-9.5337138"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": "28.3700777",
+     "b": "54.1438824"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(0, 0.006, -0.03)",
+     "b": "Vector3(0.21235643, 0.0030155834, 0.02850692)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(0.05, 0.072, 0.036)",
+     "b": "Vector3(0.12141162, 0.10333419, 0.24623)"
+    },
+    {
+     "stage": "contact",
+     "field": "right_elbow_swivel_deg",
+     "a": "-56.5173448",
+     "b": "-83.3949574"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": "1.288843362",
+     "b": "9.50693175"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-14.62444636",
+     "b": "-30.67347525"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": "5.07612372",
+     "b": "6.89487104"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": "4.75756465",
+     "b": "-12.32522823"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "0.000253989",
+     "b": "0.000366581"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.0144611625, -0.048250925, -0.04004935)",
+     "b": "Vector3(0.021365661, -0.032872085, -0.038274284)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "8.99590583",
+     "b": "5.23700035"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "5.07023873",
+     "b": "6.80283859"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_pitch_base_deg",
+     "a": null,
+     "b": "-18.82404596"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_yaw_base_deg",
+     "a": null,
+     "b": "-5.177517"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_roll_base_deg",
+     "a": null,
+     "b": "-56.4243336"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": null,
+     "b": "-34.2556308"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": null,
+     "b": "Vector3(16.285675, 5.0692577, 55.059006)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": null,
+     "b": "Vector3(22.627678, -5.477272, -5.438123)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "0.0",
+     "b": "1.016517422"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "0.0",
+     "b": "-2.150954058"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-28.0",
+     "b": "12.10853534"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "0.0",
+     "b": "44.7174363"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-5",
+     "b": "-7.3412733"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.48, -0.35, -0.22)",
+     "b": "Vector3(0.6874747, -0.25755665, -0.18594584)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, -8, 0)",
+     "b": "Vector3(12.582739, 7.9289165, 30.238487)"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "0.0",
+     "b": "-11.93276364"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-4",
+     "b": "-21.88401246"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "0.0",
+     "b": "10.41923417"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-8",
+     "b": "-23.84021905"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.8",
+     "b": "0.757492666"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0, 0, 0.04)",
+     "b": "Vector3(-0.003275653, 0.0, 0.02210592)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_swivel_deg",
+     "a": "-28.31304144",
+     "b": "-74.9840212"
+    },
+    {
+     "stage": "finish",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": null,
+     "b": "0.0"
+    }
+   ]
+  },
+  {
+   "pose": "s67",
+   "n": 1,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "working copy at first studio start",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s67",
+   "n": 0,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "HEAD",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s52",
+   "n": 4,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "phone: studio edit: charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, paddle_in_hand_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_hand_offset, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "-9.05342777",
+     "b": "-8.43770066"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "9.4309018",
+     "b": "7.97352508"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.345158",
+     "b": "0.35149321"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "-2.07532471",
+     "b": "-2.066215837"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "11.34775645",
+     "b": "18.20644277"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "-31.745665",
+     "b": "-27.6669618"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "-8.16025025",
+     "b": "-16.49983254"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "-12.45726465",
+     "b": "-13.83655406"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "0.025607752",
+     "b": "0.042268897"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.0464537, -0.012754114, -0.0080817435)",
+     "b": "Vector3(-0.04613093, -0.019089889, -0.0014307438)"
+    },
+    {
+     "stage": "windup",
+     "field": "shoulder_protraction_m",
+     "a": "0.000967547",
+     "b": "0.001017498"
+    },
+    {
+     "stage": "windup",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": "-166.3289544",
+     "b": "-180.0"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(-0.259864, -0.0283354, -0.35964)",
+     "b": "Vector3(-0.3221356, -0.15093336, -0.31419337)"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": "Vector3(64.25696, -35.95091, 0.0)",
+     "b": "Vector3(58.476685, -19.619503, -9.123106)"
+    }
+   ]
+  },
+  {
+   "pose": "s52",
+   "n": 3,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "phone: studio edit: ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_hand_offset, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(0.0202942, 0.10797, 0.124666)",
+     "b": "Vector3(0.06181414, 0.12003178, 0.15562397)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(-15.221251, 11.670705, 0.0)",
+     "b": "Vector3(-14.151621, 11.529996, 0.0)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "-1.082000334",
+     "b": "-1.24402853"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "4.95394459",
+     "b": "0.452214741"
+    },
+    {
+     "stage": "finish",
+     "field": "crouch_amount",
+     "a": "0.192789504",
+     "b": "0.195259562"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-13.3927591",
+     "b": "-46.7224323"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "9.74087855",
+     "b": "38.8655845"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-1.049375355",
+     "b": "-1.96509464"
+    },
+    {
+     "stage": "finish",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.4417308, -0.39279583, -0.23631229)",
+     "b": "Vector3(-0.5135227, -0.31464085, -0.37177554)"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "-1.84552658",
+     "b": "-1.686752678"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "5.34592471",
+     "b": "3.485037384"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "5.9993172",
+     "b": "-3.02055744"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-1.549731667",
+     "b": "-7.54481198"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.202390885",
+     "b": "0.20649169"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0.025780663, -0.025398824, 0.04943288)",
+     "b": "Vector3(0.008144925, -0.028133973, 0.05030852)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.001020248",
+     "b": "0.001284184"
+    },
+    {
+     "stage": "finish",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": "121.816614",
+     "b": "92.24049"
+    },
+    {
+     "stage": "finish",
+     "field": "left_elbow_swivel_deg",
+     "a": "0.0",
+     "b": "-6.67961454"
+    }
+   ]
+  },
+  {
+   "pose": "s52",
+   "n": 2,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "phone: studio edit: paddle_in_hand_rotation_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": "116.5738892",
+     "b": "86.5833807"
+    }
+   ]
+  },
+  {
+   "pose": "s52",
+   "n": 1,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "working copy at first studio start",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s52",
+   "n": 0,
+   "time": "2026-11-28T09:00:31",
+   "author": "user",
+   "message": "HEAD",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s68",
+   "n": 8,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "phone: studio edit: left_elbow_swivel_deg, left_hand_offset, right_foot_yaw_deg, right_foot_offset, left_foot_offset, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "-7.57117232",
+     "b": "7.45238074"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "2.17931547",
+     "b": "6.22744026"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.436137314",
+     "b": "0.445300367"
+    },
+    {
+     "stage": "windup",
+     "field": "head_pitch_deg",
+     "a": "-45.6050148",
+     "b": "-60.6178037"
+    },
+    {
+     "stage": "windup",
+     "field": "head_yaw_deg",
+     "a": "-28.2688723",
+     "b": "-72.2376721"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "8.73261848",
+     "b": "9.93104649"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "-0.921602788",
+     "b": "4.03028852"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "29.068782",
+     "b": "32.6816545"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "8.58671441",
+     "b": "4.62495361"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "7.99170943",
+     "b": "12.94731807"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.132949",
+     "b": "-0.269954907"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0.00767258, 0.0003946673, -0.07315322)",
+     "b": "Vector3(0.016769137, -0.0087689515, -0.12684469)"
+    },
+    {
+     "stage": "windup",
+     "field": "shoulder_protraction_m",
+     "a": "0.004828663",
+     "b": "0.005945017"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.42067516",
+     "b": "0.45554121"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.148332877",
+     "b": "0.079683843"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-10.04437647",
+     "b": "-11.1493517"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": "71.2993475",
+     "b": "82.4641182"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": "-24.6656264",
+     "b": "-41.70840455"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(-0.14099544, -0.4917513, 0.7163063)",
+     "b": "Vector3(-0.06820313, -0.7529962, 0.775724)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.0052324086, -0.017697472, 0.014500418)",
+     "b": "Vector3(-0.008778652, -0.04813529, -0.012040667)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "22.0445576",
+     "b": "25.56168674"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "3.44190975",
+     "b": "-1.401728488"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(-73.4547, -13.2344, -10.645492)",
+     "b": "Vector3(-85.011505, -15.516269, -6.240245)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "32.326933",
+     "b": "34.0517479"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "-9.92787345",
+     "b": "-11.7643169"
+    },
+    {
+     "stage": "finish",
+     "field": "crouch_amount",
+     "a": "0.39301771",
+     "b": "0.401513346"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-46.315238",
+     "b": "-70.0"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "51.1780098",
+     "b": "65.8193775"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-3.96427748",
+     "b": "-3.75160096"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "45.3477449",
+     "b": "54.8519443"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-53.2782232",
+     "b": "-47.6377446"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "21.8436679",
+     "b": "13.50211593"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-23.34383884",
+     "b": "-27.22231713"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.763845505",
+     "b": "0.761892828"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0.00022397695, -0.0740506, 0.023962025)",
+     "b": "Vector3(-0.0019705468, -0.08254667, 0.02318769)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.016731466",
+     "b": "0.017628624"
+    }
+   ]
+  },
+  {
+   "pose": "s68",
+   "n": 7,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "phone: studio edit: left_elbow_swivel_deg, left_hand_offset, right_foot_yaw_deg, right_foot_offset, left_foot_offset, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "head_pitch_deg",
+     "a": "-35.72516455",
+     "b": "-45.6050148"
+    },
+    {
+     "stage": "windup",
+     "field": "head_yaw_deg",
+     "a": "-21.1122479",
+     "b": "-28.2688723"
+    },
+    {
+     "stage": "windup",
+     "field": "left_foot_offset",
+     "a": "Vector3(0.054499697, -0.010152483, 0.08167801)",
+     "b": "Vector3(-0.02255973, -0.010152483, 0.20350339)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_foot_offset",
+     "a": "Vector3(0.0041518514, 0.0, -0.13497585)",
+     "b": "Vector3(0.08491839, 0.0, -0.33847734)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_foot_yaw_deg",
+     "a": "20.0",
+     "b": "64.6616334"
+    },
+    {
+     "stage": "windup",
+     "field": "right_foot_pitch_deg",
+     "a": null,
+     "b": "0.0"
+    },
+    {
+     "stage": "windup",
+     "field": "left_foot_pitch_deg",
+     "a": null,
+     "b": "0.0"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_yaw_deg",
+     "a": "20.0",
+     "b": "90.7962927"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_offset",
+     "a": "Vector3(-0.014139686, 0.01285653, -0.31536955)",
+     "b": "Vector3(0.08491839, 0.0, -0.33847734)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_foot_offset",
+     "a": "Vector3(0.054499697, -0.010152483, 0.08167801)",
+     "b": "Vector3(-0.02255973, -0.010152483, 0.20350339)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_foot_offset",
+     "a": "Vector3(0.08491839, 0.0, -0.33847734)",
+     "b": "Vector3(0.031038124, 0.061832704, -0.40961462)"
+    }
+   ]
+  },
+  {
+   "pose": "s68",
+   "n": 6,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "phone: studio edit: left_elbow_swivel_deg, left_hand_offset, right_foot_yaw_deg, right_foot_offset, left_foot_offset, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, left_elbow_swivel_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.44293875",
+     "b": "0.42067516"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.021224206",
+     "b": "0.148332877"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-9.56114936",
+     "b": "-10.04437647"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": "46.6403552",
+     "b": "71.2993475"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": "-36.34284066",
+     "b": "-24.6656264"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.020671846, -0.039960902, -0.036365595)",
+     "b": "Vector3(0.0052324086, -0.017697472, 0.014500418)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "31.40709087",
+     "b": "22.0445576"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "3.94627572",
+     "b": "3.44190975"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_offset",
+     "a": "Vector3(0.001459634, 0.0, -0.1903989)",
+     "b": "Vector3(-0.014139686, 0.01285653, -0.31536955)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_foot_offset",
+     "a": "Vector3(0.0041518514, 0.0, -0.13497585)",
+     "b": "Vector3(0.08491839, 0.0, -0.33847734)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_foot_yaw_deg",
+     "a": "20.0",
+     "b": "90.7962927"
+    }
+   ]
+  },
+  {
+   "pose": "s68",
+   "n": 5,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "phone: studio edit: left_elbow_swivel_deg, left_hand_offset, right_foot_yaw_deg, right_foot_offset, left_foot_offset, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, left_elbow_swivel_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.446384624",
+     "b": "0.44293875"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.06384382",
+     "b": "0.021224206"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-7.65760001",
+     "b": "-9.56114936"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": "23.07283835",
+     "b": "46.6403552"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": "28.3700777",
+     "b": "-36.34284066"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(0, 0.046, 0.288)",
+     "b": "Vector3(-0.14099544, -0.4917513, 0.7163063)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.018933313, -0.042531986, -0.040460613)",
+     "b": "Vector3(0.020671846, -0.039960902, -0.036365595)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "25.9573093",
+     "b": "31.40709087"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "4.005714365",
+     "b": "3.94627572"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_offset",
+     "a": "Vector3(0.0041518514, 0.0, -0.13497585)",
+     "b": "Vector3(0.001459634, 0.0, -0.1903989)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": null,
+     "b": "Vector3(-73.4547, -13.2344, -10.645492)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "0.0",
+     "b": "32.326933"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "0.0",
+     "b": "-9.92787345"
+    },
+    {
+     "stage": "finish",
+     "field": "crouch_amount",
+     "a": "0.32",
+     "b": "0.39301771"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-28.0",
+     "b": "-46.315238"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "0.0",
+     "b": "51.1780098"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-5",
+     "b": "-3.96427748"
+    },
+    {
+     "stage": "finish",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.48, -0.35, -0.22)",
+     "b": "Vector3(-0.48061526, -0.3502657, -0.2208466)"
+    },
+    {
+     "stage": "finish",
+     "field": "left_foot_offset",
+     "a": "Vector3(0.054499697, -0.010152483, 0.08167801)",
+     "b": "Vector3(-0.02255973, -0.010152483, 0.20350339)"
+    },
+    {
+     "stage": "finish",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.15, 0, -0.22)",
+     "b": "Vector3(-0.38447258, -0.51305044, 0.06425201)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.48, -0.35, -0.22)",
+     "b": "Vector3(0.41109997, -0.43323737, -0.3049622)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, -8, 0)",
+     "b": "Vector3(-6.5666575, -11.052156, -3.5186164)"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "0.0",
+     "b": "45.3477449"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "0.0",
+     "b": "-53.2782232"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "0.0",
+     "b": "21.8436679"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-8",
+     "b": "-23.34383884"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.8",
+     "b": "0.763845505"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0, 0, 0.04)",
+     "b": "Vector3(0.00022397695, -0.0740506, 0.023962025)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_swivel_deg",
+     "a": "-28.31304144",
+     "b": "-38.8688941"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.0",
+     "b": "0.016731466"
+    },
+    {
+     "stage": "finish",
+     "field": "left_elbow_swivel_deg",
+     "a": "0.0",
+     "b": "3.21621697"
+    }
+   ]
+  },
+  {
+   "pose": "s68",
+   "n": 4,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "phone: studio edit: left_elbow_swivel_deg, left_hand_offset, right_foot_yaw_deg, right_foot_offset, left_foot_offset, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, left_elbow_swivel_deg, left_foot_offset, right_foot_offset, right_foot_yaw_deg, left_elbow_swivel_deg, right_foot_pitch_deg, left_foot_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "-9.42560955",
+     "b": "-7.57117232"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "3.4692206",
+     "b": "2.17931547"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.438701083",
+     "b": "0.436137314"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "9.04362862",
+     "b": "8.73261848"
+    },
+    {
+     "stage": "windup",
+     "field": "left_foot_offset",
+     "a": "Vector3(0.14779891, -0.010152483, 0.09461752)",
+     "b": "Vector3(0.054499697, -0.010152483, 0.08167801)"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0.006366751, -0.0020635668, -0.073004656)",
+     "b": "Vector3(0.00767258, 0.0003946673, -0.07315322)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.415873, -0.222966, -0.28506568)",
+     "b": "Vector3(-0.49047127, -0.6665324, -0.40276065)"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_yaw_deg",
+     "a": "5.0",
+     "b": "20.0"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.458734",
+     "b": "0.446384624"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.094946523",
+     "b": "0.06384382"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-1.819338942",
+     "b": "-7.65760001"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": "1.288843362",
+     "b": "1.149300287"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-14.62444636",
+     "b": "-14.65638716"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": "5.07612372",
+     "b": "4.86453406"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": "4.75756465",
+     "b": "4.49315476"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "0.000253989",
+     "b": "0.00108795"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.0144611625, -0.048250925, -0.04004935)",
+     "b": "Vector3(0.018933313, -0.042531986, -0.040460613)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "8.99590583",
+     "b": "25.9573093"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "5.07023873",
+     "b": "4.005714365"
+    },
+    {
+     "stage": "contact",
+     "field": "left_elbow_swivel_deg",
+     "a": null,
+     "b": "43.5626681"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_offset",
+     "a": null,
+     "b": "Vector3(0.0041518514, 0.0, -0.13497585)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_foot_offset",
+     "a": null,
+     "b": "Vector3(0.054499697, -0.010152483, 0.08167801)"
+    },
+    {
+     "stage": "finish",
+     "field": "left_foot_offset",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(0.054499697, -0.010152483, 0.08167801)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_foot_offset",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(0.0041518514, 0.0, -0.13497585)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_foot_yaw_deg",
+     "a": "-10.0",
+     "b": "20.0"
+    },
+    {
+     "stage": "finish",
+     "field": "left_elbow_swivel_deg",
+     "a": null,
+     "b": "0.0"
+    },
+    {
+     "stage": "finish",
+     "field": "right_foot_pitch_deg",
+     "a": null,
+     "b": "0.0"
+    },
+    {
+     "stage": "finish",
+     "field": "left_foot_pitch_deg",
+     "a": null,
+     "b": "0.0"
+    }
+   ]
+  },
+  {
+   "pose": "s68",
+   "n": 3,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "phone: studio edit: charge_paddle_offset, charge_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "left_hand_offset",
+     "a": "Vector3(0.3413861, -0.41795254, 0.13523927)",
+     "b": "Vector3(0.3700607, -0.3235058, 0.25170976)"
+    }
+   ]
+  },
+  {
+   "pose": "s68",
+   "n": 2,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "phone: studio edit: charge_paddle_offset, charge_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_foot_offset, left_hand_offset, right_elbow_pole, right_foot_offset, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, shoulder_protraction_m, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "0.0",
+     "b": "-9.42560955"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "0.0",
+     "b": "3.4692206"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.44",
+     "b": "0.438701083"
+    },
+    {
+     "stage": "windup",
+     "field": "head_pitch_deg",
+     "a": "-12.53883967",
+     "b": "-35.72516455"
+    },
+    {
+     "stage": "windup",
+     "field": "head_yaw_deg",
+     "a": "-23.4940271",
+     "b": "-21.1122479"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "5",
+     "b": "9.04362862"
+    },
+    {
+     "stage": "windup",
+     "field": "left_foot_offset",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(0.14779891, -0.010152483, 0.09461752)"
+    },
+    {
+     "stage": "windup",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.101704374, -0.22244667, -0.21258208)",
+     "b": "Vector3(0.3413861, -0.41795254, 0.13523927)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.48, -0.35, -0.22)",
+     "b": "Vector3(0.48, -0.34947723, -0.21977076)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_foot_offset",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(0.0041518514, 0.0, -0.13497585)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, -8, 0)",
+     "b": "Vector3(0.029465232, -8.0, 0.0)"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "0.0",
+     "b": "-0.921602788"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "0.0",
+     "b": "29.068782"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "0.0",
+     "b": "8.58671441"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "10",
+     "b": "7.99170943"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.25",
+     "b": "-0.132949"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0, 0, -0.12)",
+     "b": "Vector3(0.006366751, -0.0020635668, -0.073004656)"
+    },
+    {
+     "stage": "windup",
+     "field": "shoulder_protraction_m",
+     "a": "0.0",
+     "b": "0.004828663"
+    },
+    {
+     "stage": "windup",
+     "field": "left_elbow_swivel_deg",
+     "a": null,
+     "b": "-34.6158819"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(0, 0.112, -0.06)",
+     "b": "Vector3(0.17505515, 0.3498541, -0.84147847)"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": null,
+     "b": "Vector3(56.430973, -3.9898276, 3.5271332)"
+    }
+   ]
+  },
+  {
+   "pose": "s68",
+   "n": 1,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "working copy at first studio start",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s68",
+   "n": 0,
+   "time": "2026-11-28T09:00:30",
+   "author": "user",
+   "message": "HEAD",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s70",
+   "n": 2,
+   "time": "2026-11-28T09:00:29",
+   "author": "user",
+   "message": "phone: studio edit: right_foot_yaw_deg, right_foot_offset, left_foot_offset, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg, charge_paddle_offset, charge_paddle_rotation_deg, paddle_path_times, paddle_path_offsets, paddle_path_tangents, ready_path_offsets, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, right_elbow_pole, right_foot_offset, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_foot_offset, right_foot_yaw_deg, weight_shift, body_position_offset",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "1.886719864",
+     "b": "13.05519336"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "-5.43733043",
+     "b": "10.88698888"
+    },
+    {
+     "stage": "windup",
+     "field": "head_pitch_deg",
+     "a": "-12.3111035",
+     "b": "-10.34752615"
+    },
+    {
+     "stage": "windup",
+     "field": "head_yaw_deg",
+     "a": "-65.0511315",
+     "b": "49.5972923"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "13.21603682",
+     "b": "5.53919802"
+    },
+    {
+     "stage": "windup",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.48057792, -0.35, -0.22032574)",
+     "b": "Vector3(-0.45661864, -0.3214779, -0.20379876)"
+    },
+    {
+     "stage": "windup",
+     "field": "left_hand_offset",
+     "a": "Vector3(0.001673631, 0.8282529, 0.028309073)",
+     "b": "Vector3(-0.3828487, -0.26010555, -0.37370452)"
+    },
+    {
+     "stage": "windup",
+     "field": "left_shoulder_rotation_deg",
+     "a": "Vector3(-0.02715097, 7.964158, 0.0)",
+     "b": "Vector3(0.7704838, 9.026589, 0.8891063)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.35, 0.9, 0.2)",
+     "b": "Vector3(0.21333498, 0.9148707, 0.17207679)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_foot_offset",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(-0.08501665, 0.0, -0.28097966)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_foot_yaw_deg",
+     "a": "5.0",
+     "b": "63.1546378"
+    },
+    {
+     "stage": "windup",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, -8, 0)",
+     "b": "Vector3(2.3786492, -5.2419457, -3.4751706)"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "5.54639416",
+     "b": "-18.8271773"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "-25.54379",
+     "b": "-40.7176999"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "-17.8166149",
+     "b": "6.95009887"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "13.3744959",
+     "b": "-78.7994587"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.46115598",
+     "b": "-0.645967716"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0.02308483, 0.09351945, 0.09534069)",
+     "b": "Vector3(-0.06335497, 0.09351945, 0.021312222)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_swivel_deg",
+     "a": "-36.00428695",
+     "b": "-42.3480919"
+    },
+    {
+     "stage": "windup",
+     "field": "shoulder_protraction_m",
+     "a": "0.001520472",
+     "b": "0.005749946"
+    },
+    {
+     "stage": "windup",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": "0.0",
+     "b": "-56.2686959"
+    },
+    {
+     "stage": "windup",
+     "field": "left_elbow_swivel_deg",
+     "a": "0.0",
+     "b": "-0.99571723"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_yaw_deg",
+     "a": "5.0",
+     "b": "24.979441"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.4",
+     "b": "0.084876015"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-10",
+     "b": "-19.38727764"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-10.0",
+     "b": "-11.0787349"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": "2.0",
+     "b": "30.64924447"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": "25.0",
+     "b": "-62.7771317"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(-0.308461, -0.478851, -0.751767)",
+     "b": "Vector3(-0.07958135, -0.7306015, -0.8729882)"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": "Vector3(-179.16882, -69.10627, -162.376)",
+     "b": "Vector3(-146.01181, -95.27647, -139.86438)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0, 0.05, 0.08)",
+     "b": "Vector3(0.10695257, 0.055666834, 0.03300502)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_times",
+     "a": "PackedFloat32Array(0.75)",
+     "b": "PackedFloat32Array(0.25, 0.75)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_offsets",
+     "a": "PackedVector3Array(-0.15257354, -0.12448859, 0.45528674)",
+     "b": "PackedVector3Array(0.09261638, 0.008210778, 0.24623257, -0.15257354, -0.12448859, 0.45528674)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_tangents",
+     "a": "PackedVector3Array(0, 0, 0)",
+     "b": "PackedVector3Array(0, 0, 0, 0, 0, 0)"
+    },
+    {
+     "stage": "contact",
+     "field": "ready_path_offsets",
+     "a": "PackedVector3Array(0.2727018, -0.007274747, 0.33985978)",
+     "b": "PackedVector3Array(-0.34707606, -0.06899822, 0.5739128)"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_offset",
+     "a": null,
+     "b": "Vector3(-0.0025977674, 0.19198413, -0.021377986)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_foot_offset",
+     "a": null,
+     "b": "Vector3(-0.04152001, 0.19292834, 0.008593421)"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": null,
+     "b": "-2.57969594"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": null,
+     "b": "7.55650147"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": null,
+     "b": "-0.37290658"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": null,
+     "b": "-12.12442186"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": null,
+     "b": "-4.079097905"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "7.71566826",
+     "b": "8.31332623"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "-3.34861125",
+     "b": "-4.13368773"
+    },
+    {
+     "stage": "finish",
+     "field": "crouch_amount",
+     "a": "0.13878881",
+     "b": "0.137826428"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-47.194075",
+     "b": "-53.9380784"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "85.0",
+     "b": "82.8884642"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-14.4165531",
+     "b": "-14.74269204"
+    },
+    {
+     "stage": "finish",
+     "field": "right_foot_offset",
+     "a": "Vector3(0.027287712, 0.104194656, -0.064778656)",
+     "b": "Vector3(0.03917995, 0.2823401, -0.10581912)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_foot_yaw_deg",
+     "a": "14.36235228",
+     "b": "45.02983725"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.85187921",
+     "b": "0.836164774"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.00077729806, 0.050831586, 0.07633748)",
+     "b": "Vector3(-0.0054297387, 0.051803302, 0.070073396)"
+    }
+   ]
+  },
+  {
+   "pose": "s70",
+   "n": 1,
+   "time": "2026-11-28T09:00:29",
+   "author": "user",
+   "message": "working copy at first studio start",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s70",
+   "n": 0,
+   "time": "2026-11-28T09:00:29",
+   "author": "user",
+   "message": "HEAD",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s03",
+   "n": 11,
+   "time": "2026-11-28T09:00:29",
+   "author": "user",
+   "message": "phone: studio edit: charge_paddle_offset, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, right_elbow_pole, right_foot_yaw_deg, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, shoulder_protraction_m, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "-12.6915134",
+     "b": "-6.59079941"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "-4.12031066",
+     "b": "13.8012973"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.113400525",
+     "b": "0.10137926"
+    },
+    {
+     "stage": "windup",
+     "field": "head_pitch_deg",
+     "a": "-10.3889502",
+     "b": "-0.009262163"
+    },
+    {
+     "stage": "windup",
+     "field": "head_yaw_deg",
+     "a": "-68.122811",
+     "b": "-71.5525153"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "18.19943703",
+     "b": "6.85719129"
+    },
+    {
+     "stage": "windup",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.4798853, -0.35134974, -0.21849394)",
+     "b": "Vector3(-0.47968745, -0.35485905, -0.21616516)"
+    },
+    {
+     "stage": "windup",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.06438925, 0.75, -0.08655377)",
+     "b": "Vector3(-0.2294293, 0.7562326, -0.07120114)"
+    },
+    {
+     "stage": "windup",
+     "field": "left_shoulder_rotation_deg",
+     "a": "Vector3(0.060630836, 7.9421234, -0.056788266)",
+     "b": "Vector3(0.060630836, 7.669291, 0.009440978)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.5573255, 0.60686934, -0.14252517)",
+     "b": "Vector3(0.5624931, 0.61203694, -0.13735753)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_foot_yaw_deg",
+     "a": "5.0",
+     "b": "13.06481928"
+    },
+    {
+     "stage": "windup",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0.2899394, -7.7066994, 0.27575096)",
+     "b": "Vector3(0.59451216, -7.4999943, 0.4824562)"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "8.83632742",
+     "b": "5.99788613"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "-25.69465193",
+     "b": "-17.88897634"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "15.7712623",
+     "b": "-6.07742008"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "28.27581886",
+     "b": "55.4115984"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.37266925",
+     "b": "-0.283547337"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.016823577, 0.048073858, -0.053367596)",
+     "b": "Vector3(-0.0571205, 0.053928662, -0.018903477)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_swivel_deg",
+     "a": "-19.34904427",
+     "b": "-14.25870725"
+    },
+    {
+     "stage": "windup",
+     "field": "shoulder_protraction_m",
+     "a": "0.000516762",
+     "b": "0.0"
+    },
+    {
+     "stage": "windup",
+     "field": "left_elbow_swivel_deg",
+     "a": "0.0",
+     "b": "-50.1721655"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(-0.0130233, 0.018386526, -1.4942008)",
+     "b": "Vector3(0.11410208, 0.04765481, -1.5145031)"
+    }
+   ]
+  },
+  {
+   "pose": "s11",
+   "n": 12,
+   "time": "2026-11-27T20:27:33",
+   "author": "user",
+   "message": "phone: studio edit: right_elbow_pole, right_shoulder_rotation_deg, right_elbow_swivel_deg, left_elbow_swivel_deg, left_hand_offset, left_elbow_pole, left_shoulder_rotation_deg, left_foot_yaw_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "18.76208304",
+     "b": "18.40504433"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.053916242, 0.04876747, 0.015396722)",
+     "b": "Vector3(-0.043201182, 0.060295664, 0.016453164)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "-0.616440232",
+     "b": "-3.1989277"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.366123924",
+     "b": "0.353968556"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-5.45143687",
+     "b": "-6.14711014"
+    },
+    {
+     "stage": "contact",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.5906116, -0.3517555, -0.15339974)",
+     "b": "Vector3(-0.55448055, -0.36438015, -0.121082105)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.015565978, -0.54066366, -0.49218997)",
+     "b": "Vector3(0.15584326, -0.36468956, -0.342386)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_shoulder_rotation_deg",
+     "a": "Vector3(-1.1774476, -7.205107, -4.412354)",
+     "b": "Vector3(0.8147922, -5.259887, -1.8360908)"
+    },
+    {
+     "stage": "contact",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.15, -0.55, 0.3)",
+     "b": "Vector3(0.14997298, -0.5500272, 0.2986912)"
+    },
+    {
+     "stage": "contact",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(-0.025681302, -0.026953623, -0.02603449)"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "0.022982895",
+     "b": "0.025468603"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": "-20.37398142",
+     "b": "-20.5851297"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-0.647245962",
+     "b": "-0.544174719"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": "-1.447641154",
+     "b": "-4.85586678"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.12680842",
+     "b": "0.130832933"
+    },
+    {
+     "stage": "contact",
+     "field": "right_elbow_swivel_deg",
+     "a": "-11.69306785",
+     "b": "-45.0950648"
+    },
+    {
+     "stage": "contact",
+     "field": "left_elbow_swivel_deg",
+     "a": "-1.89521802",
+     "b": "14.68317113"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 11,
+   "time": "2026-11-27T20:27:33",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, paddle_in_hand_rotation_deg, left_elbow_swivel_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, shoulder_protraction_m, paddle_in_hand_rotation_deg, left_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "finish",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.48, -0.35, -0.22)",
+     "b": "Vector3(-0.4683184, -0.3051666, -0.21623014)"
+    },
+    {
+     "stage": "finish",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.15, 0, -0.22)",
+     "b": "Vector3(-0.24242449, -0.14621833, -0.22027212)"
+    },
+    {
+     "stage": "finish",
+     "field": "left_shoulder_rotation_deg",
+     "a": "Vector3(0, 8, 0)",
+     "b": "Vector3(-0.4390145, 7.5401635, 0.24493554)"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-8.07018698",
+     "b": "-8.04716527"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.0",
+     "b": "0.00002811"
+    },
+    {
+     "stage": "finish",
+     "field": "left_elbow_swivel_deg",
+     "a": null,
+     "b": "0.697988315"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 10,
+   "time": "2026-11-27T20:27:33",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, paddle_in_hand_rotation_deg, left_elbow_swivel_deg, right_elbow_pole, right_shoulder_rotation_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, paddle_in_hand_rotation_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(0.025023593, 0.14782767, 0.10308859)",
+     "b": "Vector3(0.37757596, 0.21407552, 0.4978074)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(14.507993, -6.9368377, 39.2593)",
+     "b": "Vector3(-18.09144, 0.46444184, 49.534813)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.48, -0.35, -0.22)",
+     "b": "Vector3(0.47970116, -0.34803337, -0.22019278)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, -8, 0)",
+     "b": "Vector3(-0.12004473, -8.0, 0.0744231)"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "0.0",
+     "b": "-0.021566663"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "0.0",
+     "b": "-0.032602734"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-8",
+     "b": "-8.07018698"
+    },
+    {
+     "stage": "finish",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": "0.0",
+     "b": "-58.7056201"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 9,
+   "time": "2026-11-27T20:27:33",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, left_elbow_pole, left_hand_offset, left_shoulder_rotation_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg, paddle_in_hand_rotation_deg, left_elbow_swivel_deg, paddle_in_hand_rotation_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "0.0",
+     "b": "-5.86563824"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "0.0",
+     "b": "12.9393222"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.09",
+     "b": "0.085856104"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "5",
+     "b": "1.848924123"
+    },
+    {
+     "stage": "windup",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.48, -0.35, -0.22)",
+     "b": "Vector3(-0.44943142, -0.38136002, -0.24327753)"
+    },
+    {
+     "stage": "windup",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.101704374, -0.22244667, -0.21258208)",
+     "b": "Vector3(-0.22466789, -0.35308528, -0.29728237)"
+    },
+    {
+     "stage": "windup",
+     "field": "left_shoulder_rotation_deg",
+     "a": "Vector3(0, 8, 0)",
+     "b": "Vector3(0.09632776, 9.560861, 1.3368822)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.48, -0.35, -0.22)",
+     "b": "Vector3(0.59340644, -0.46211722, -0.38270855)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, -8, 0)",
+     "b": "Vector3(-1.1654215, -18.318497, -1.2876651)"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "0.0",
+     "b": "-6.81351389"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "0.0",
+     "b": "-4.33082631"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "0.0",
+     "b": "7.1974321"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "10",
+     "b": "1.825485397"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.25",
+     "b": "-0.261380573"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0, 0, -0.12)",
+     "b": "Vector3(0.10434156, 0.005838633, -0.124932304)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_swivel_deg",
+     "a": "-50.5137432",
+     "b": "-74.4841831"
+    },
+    {
+     "stage": "windup",
+     "field": "left_elbow_swivel_deg",
+     "a": null,
+     "b": "-48.0953002"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(0.025023593, 0.027827661, -0.11691141)",
+     "b": "Vector3(-0.19110027, -0.1740787, -0.29280114)"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": "Vector3(14.507993, -6.9368377, 39.2593)",
+     "b": "Vector3(52.599194, 4.718326, -40.2324)"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 8,
+   "time": "2026-11-27T20:27:33",
+   "author": "user",
+   "message": "phone: studio edit: paddle_forehand_mul, paddle_forward_mul, paddle_y_offset, paddle_pitch_base_deg, paddle_yaw_base_deg, paddle_roll_base_deg, paddle_in_hand_rotation_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, paddle_in_hand_rotation_deg, paddle_in_hand_rotation_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": null,
+     "b": "0.0"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_forehand_mul",
+     "a": "0.14101577",
+     "b": "0.115992174"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_forward_mul",
+     "a": "0.41968775",
+     "b": "0.436599164"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_y_offset",
+     "a": "0.15065265",
+     "b": "0.142824988"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.108733906",
+     "b": "0.109648098"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.094946523",
+     "b": "0.087311908"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-1.819338942",
+     "b": "-1.763859104"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(0, 0.02, -0.1)",
+     "b": "Vector3(0.025023593, 0.027827661, -0.11691141)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(0, 0.14, 0.12)",
+     "b": "Vector3(0.025023593, 0.14782767, 0.10308859)"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": "1.288843362",
+     "b": "1.21005524"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-14.62444636",
+     "b": "-15.41809265"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": "5.07612372",
+     "b": "4.94345468"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": "4.75756465",
+     "b": "3.56052974"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "0.000253989",
+     "b": "0.00078527"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(0.0144611625, -0.048250925, -0.04004935)",
+     "b": "Vector3(0.020064522, -0.049208354, -0.042945176)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "8.99590583",
+     "b": "9.04540974"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "5.07023873",
+     "b": "5.594632"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_pitch_base_deg",
+     "a": null,
+     "b": "-14.5079928"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_yaw_base_deg",
+     "a": null,
+     "b": "6.9368374"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_roll_base_deg",
+     "a": null,
+     "b": "-39.2592998"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": null,
+     "b": "-24.4638845"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": null,
+     "b": "Vector3(14.507993, -6.9368377, 39.2593)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": null,
+     "b": "Vector3(14.507993, -6.9368377, 39.2593)"
+    },
+    {
+     "stage": "finish",
+     "field": "paddle_in_hand_rotation_deg",
+     "a": null,
+     "b": "0.0"
+    }
+   ]
+  },
+  {
+   "pose": "s72",
+   "n": 3,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "phone: studio edit: left_elbow_swivel_deg, left_hand_offset, left_elbow_pole, left_shoulder_rotation_deg, right_foot_offset, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, ft_paddle_offset, ft_paddle_rotation_deg, paddle_path_times, paddle_path_offsets, paddle_path_tangents, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, shoulder_protraction_m, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "left_hand_offset",
+     "a": "Vector3(-0.15, 0, -0.22)",
+     "b": "Vector3(-0.11886272, 0.058332976, -0.019393338)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.35792205, 0.051168732, 0.08444444)",
+     "b": "Vector3(-0.3484064, 0.060681853, 0.093967505)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_shoulder_rotation_deg",
+     "a": "Vector3(0, 0.00044046895, 0)",
+     "b": "Vector3(0.3786284, 0.38201284, 0.38206452)"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.105532689207339",
+     "b": "0.141376577"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-2.0",
+     "b": "0.6654442"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "-0.00044046862829116",
+     "b": "2.206623"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "2.75292892681977e-06",
+     "b": "0.000618258"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_offset",
+     "a": "Vector3(0.059986938, -0.0019518242, -0.24951945)",
+     "b": "Vector3(-0.15741111, -0.0019518242, -0.2351869)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_elbow_swivel_deg",
+     "a": null,
+     "b": "0.570794044"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": null,
+     "b": "9.40697317"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": null,
+     "b": "2.570512695"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": null,
+     "b": "3.94569792"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": null,
+     "b": "Vector3(-0.026319524, 0.0, 0.0078498805)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": null,
+     "b": "-4.17744832"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": null,
+     "b": "-7.50137311"
+    }
+   ]
+  },
+  {
+   "pose": "s72",
+   "n": 2,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "phone: studio edit: ft_paddle_offset, ft_paddle_rotation_deg, paddle_path_times, paddle_path_offsets, paddle_path_tangents, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, shoulder_protraction_m, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset, right_elbow_swivel_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(-0.48254976, 0.5036163, 0.16457702)",
+     "b": "Vector3(-0.16038032, 0.41045237, 1.1854068)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(45.814545, -106.171524, 0.0)",
+     "b": "Vector3(34.633335, -100.308975, 29.470661)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_times",
+     "a": "PackedFloat32Array(0.25)",
+     "b": "PackedFloat32Array(0.25, 0.75)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_offsets",
+     "a": "PackedVector3Array(0.46524727, 0.054199487, 0.11149718)",
+     "b": "PackedVector3Array(0.46524727, 0.054199487, 0.11149718, 0.3733689, 0.065062225, 0.3321616)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_tangents",
+     "a": "PackedVector3Array(0, 0, 0)",
+     "b": "PackedVector3Array(0.38195613, -1.3280122, 2.195547, -2.2928972, 2.999201, 1.3218993)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "0.219624559",
+     "b": "2.701155076"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "19.08015547",
+     "b": "15.5305643"
+    },
+    {
+     "stage": "finish",
+     "field": "crouch_amount",
+     "a": "0.076583068",
+     "b": "0.07418588"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-10.58535228",
+     "b": "-14.1334068"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "-3.36161335",
+     "b": "5.06473767"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-8.69299848",
+     "b": "-22.2989826"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.5059301, -0.44716743, -0.19926947)",
+     "b": "Vector3(0.37244955, -0.66828793, -0.35487378)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(2.3342822, 1.5363928, 1.7540737)",
+     "b": "Vector3(-25.564835, -22.977041, 24.428146)"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.002906774",
+     "b": "0.010272244"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "4.92658817",
+     "b": "27.93675774"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-2.206693296",
+     "b": "-9.7560774"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "-14.19219884",
+     "b": "-21.78324533"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "16.39899256",
+     "b": "11.83673654"
+    },
+    {
+     "stage": "finish",
+     "field": "weight_shift",
+     "a": "0.148741963",
+     "b": "0.199761332"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0.020595094, -0.0021345422, -0.01264634)",
+     "b": "Vector3(0.08060757, -0.0052685887, 0.026062422)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_swivel_deg",
+     "a": "-47.06449415",
+     "b": "-74.4420373"
+    }
+   ]
+  },
+  {
+   "pose": "s72",
+   "n": 1,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "working copy at first studio start",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s72",
+   "n": 0,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "HEAD",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s15",
+   "n": 11,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "phone: studio edit: body_pitch_deg, body_roll_deg, crouch_amount, hip_yaw_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, body_position_offset",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "-9.05342777",
+     "b": "-1.90878752"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "9.4309018",
+     "b": "10.54908741"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.265157873",
+     "b": "0.288373422"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "-2.07532471",
+     "b": "-2.26921869"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "11.34775645",
+     "b": "17.9364104"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "-31.745665",
+     "b": "-26.0518348"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "-8.16025025",
+     "b": "-10.31377307"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "-12.45726465",
+     "b": "-14.045086"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "0.025607752",
+     "b": "-0.013335712"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.0464537, -0.012754114, -0.0080817435)",
+     "b": "Vector3(-0.03943007, -0.035969168, -0.01998886)"
+    }
+   ]
+  },
+  {
+   "pose": "s11",
+   "n": 11,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "phone: studio edit: left_elbow_swivel_deg, left_hand_offset, left_elbow_pole, left_shoulder_rotation_deg, left_foot_yaw_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "12.18805784",
+     "b": "18.76208304"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.039827783, 0.045492463, -0.054650243)",
+     "b": "Vector3(-0.053916242, 0.04876747, 0.015396722)"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "-5.01135995",
+     "b": "-0.616440232"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.374305352",
+     "b": "0.366123924"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-10.88875824",
+     "b": "-5.45143687"
+    },
+    {
+     "stage": "contact",
+     "field": "left_elbow_pole",
+     "a": "Vector3(-0.5772972, -0.33766833, -0.13928613)",
+     "b": "Vector3(-0.5906116, -0.3517555, -0.15339974)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_foot_yaw_deg",
+     "a": "-95",
+     "b": "-18.47997023"
+    },
+    {
+     "stage": "contact",
+     "field": "left_hand_offset",
+     "a": "Vector3(0.0036742366, -0.26774526, -0.5)",
+     "b": "Vector3(-0.015565978, -0.54066366, -0.49218997)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_shoulder_rotation_deg",
+     "a": "Vector3(-0.6129032, -6.6226063, -3.8499238)",
+     "b": "Vector3(-1.1774476, -7.205107, -4.412354)"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "0.00815721",
+     "b": "0.022982895"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": "-20.25161968",
+     "b": "-20.37398142"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "0.23186059",
+     "b": "-0.647245962"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": "2.730363427",
+     "b": "-1.447641154"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.060163808",
+     "b": "0.12680842"
+    },
+    {
+     "stage": "contact",
+     "field": "left_elbow_swivel_deg",
+     "a": "-1.045230085",
+     "b": "-1.89521802"
+    }
+   ]
+  },
+  {
+   "pose": "s08",
+   "n": 5,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "phone: studio edit: charge_paddle_offset, charge_paddle_rotation_deg, ft_paddle_offset, ft_paddle_rotation_deg, paddle_path_times, paddle_path_offsets, paddle_path_tangents, body_pitch_deg, body_roll_deg, crouch_amount, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, weight_shift, right_elbow_swivel_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_pitch_deg, head_yaw_deg, hip_yaw_deg, right_elbow_pole, right_shoulder_rotation_deg, spine_curve_deg, torso_pitch_deg, torso_roll_deg, torso_yaw_deg, right_elbow_swivel_deg, shoulder_protraction_m, body_position_offset",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "body_pitch_deg",
+     "a": "0.0",
+     "b": "-1.151783377"
+    },
+    {
+     "stage": "windup",
+     "field": "body_roll_deg",
+     "a": "0.0",
+     "b": "-1.215593015"
+    },
+    {
+     "stage": "windup",
+     "field": "crouch_amount",
+     "a": "0.155",
+     "b": "0.15759196"
+    },
+    {
+     "stage": "windup",
+     "field": "head_pitch_deg",
+     "a": "-28.0",
+     "b": "-30.0379228"
+    },
+    {
+     "stage": "windup",
+     "field": "head_yaw_deg",
+     "a": "-35.28",
+     "b": "-12.28530758"
+    },
+    {
+     "stage": "windup",
+     "field": "hip_yaw_deg",
+     "a": "12.0",
+     "b": "11.54012329"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.5, -0.92, -0.45)",
+     "b": "Vector3(0.5020618, -0.9175156, -0.4580019)"
+    },
+    {
+     "stage": "windup",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(-0.16567689, -0.032027252, 0.2997781)"
+    },
+    {
+     "stage": "windup",
+     "field": "spine_curve_deg",
+     "a": "0.0",
+     "b": "-3.66019856"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_pitch_deg",
+     "a": "3.0",
+     "b": "4.70301304"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_roll_deg",
+     "a": "0.0",
+     "b": "-13.11890176"
+    },
+    {
+     "stage": "windup",
+     "field": "torso_yaw_deg",
+     "a": "19.0",
+     "b": "20.5297982"
+    },
+    {
+     "stage": "windup",
+     "field": "weight_shift",
+     "a": "-0.68",
+     "b": "-0.67951519"
+    },
+    {
+     "stage": "windup",
+     "field": "right_elbow_swivel_deg",
+     "a": "-2.64199785",
+     "b": "-22.93624274"
+    },
+    {
+     "stage": "windup",
+     "field": "shoulder_protraction_m",
+     "a": "0.0",
+     "b": "0.002580714"
+    },
+    {
+     "stage": "windup",
+     "field": "body_position_offset",
+     "a": "Vector3(0.0, 0.0, 0.0)",
+     "b": "Vector3(0.010091882, -0.0035313226, -0.0066857743)"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_offset",
+     "a": "Vector3(-1.9371509e-09, 0.12, 8.34465e-09)",
+     "b": "Vector3(0.3016404, 0.052222226, -0.21261545)"
+    },
+    {
+     "stage": "contact",
+     "field": "charge_paddle_rotation_deg",
+     "a": "Vector3(-138.74725, -45.7935, 136.3081)",
+     "b": "Vector3(-130.90292, -54.385696, 136.3081)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_offset",
+     "a": "Vector3(-0.68, 0.34000003, 0.62)",
+     "b": "Vector3(-0.6988472, 0.2813064, 0.9949606)"
+    },
+    {
+     "stage": "contact",
+     "field": "ft_paddle_rotation_deg",
+     "a": "Vector3(0.0, 0.0, -52.0)",
+     "b": "Vector3(-22.176983, 49.090767, -59.023754)"
+    },
+    {
+     "stage": "contact",
+     "field": "speed_strike_start",
+     "a": null,
+     "b": "0.5"
+    },
+    {
+     "stage": "contact",
+     "field": "speed_strike_end",
+     "a": null,
+     "b": "1.5"
+    },
+    {
+     "stage": "contact",
+     "field": "speed_finish_start",
+     "a": null,
+     "b": "3.0"
+    },
+    {
+     "stage": "contact",
+     "field": "speed_finish_end",
+     "a": null,
+     "b": "0.0"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_times",
+     "a": null,
+     "b": "PackedFloat32Array(0.7106481)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_offsets",
+     "a": null,
+     "b": "PackedVector3Array(0.010842085, 0.028075933, -0.14053023)"
+    },
+    {
+     "stage": "contact",
+     "field": "paddle_path_tangents",
+     "a": null,
+     "b": "PackedVector3Array(0, 0, 0)"
+    },
+    {
+     "stage": "finish",
+     "field": "body_pitch_deg",
+     "a": "0.0",
+     "b": "0.034714279"
+    },
+    {
+     "stage": "finish",
+     "field": "body_roll_deg",
+     "a": "0.0",
+     "b": "0.02877316"
+    },
+    {
+     "stage": "finish",
+     "field": "head_pitch_deg",
+     "a": "-28.0",
+     "b": "1.243331457"
+    },
+    {
+     "stage": "finish",
+     "field": "head_yaw_deg",
+     "a": "23.4",
+     "b": "55.4245945"
+    },
+    {
+     "stage": "finish",
+     "field": "hip_yaw_deg",
+     "a": "-14.0",
+     "b": "-13.86697373"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(0.43666217, -0.99946296, -0.4589229)"
+    },
+    {
+     "stage": "finish",
+     "field": "right_shoulder_rotation_deg",
+     "a": "Vector3(0, 0, 0)",
+     "b": "Vector3(-0.77608854, -0.4248337, 0.29628983)"
+    },
+    {
+     "stage": "finish",
+     "field": "spine_curve_deg",
+     "a": "0.0",
+     "b": "0.118069035"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_pitch_deg",
+     "a": "-9.0",
+     "b": "-8.81047188"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_roll_deg",
+     "a": "0.0",
+     "b": "0.20299291"
+    },
+    {
+     "stage": "finish",
+     "field": "torso_yaw_deg",
+     "a": "-10.0",
+     "b": "-9.2916531"
+    },
+    {
+     "stage": "finish",
+     "field": "right_elbow_swivel_deg",
+     "a": "-2.64199785",
+     "b": "-51.498979"
+    },
+    {
+     "stage": "finish",
+     "field": "shoulder_protraction_m",
+     "a": "0.0",
+     "b": "0.000252418"
+    },
+    {
+     "stage": "finish",
+     "field": "body_position_offset",
+     "a": "Vector3(0.0, 0.0, 0.0)",
+     "b": "Vector3(-0.00054620556, 0.0, 0.00016561116)"
+    }
+   ]
+  },
+  {
+   "pose": "b02",
+   "n": 4,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "phone: studio edit: right_knee_pole, right_foot_offset, crouch_amount, weight_shift, hip_yaw_deg, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.14",
+     "b": "0.135874856"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "5.0",
+     "b": "5.43330898"
+    },
+    {
+     "stage": "contact",
+     "field": "right_knee_pole",
+     "a": null,
+     "b": "Vector3(0.009776438, 0.50131464, 0.9992145)"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_offset",
+     "a": null,
+     "b": "Vector3(0.0811208, 0.010297317, 0.0024846904)"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": null,
+     "b": "-0.01363727"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": null,
+     "b": "0.472127836"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": null,
+     "b": "0.918258787"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": null,
+     "b": "15.86382923"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": null,
+     "b": "-27.89276065"
+    }
+   ]
+  },
+  {
+   "pose": "b01",
+   "n": 4,
+   "time": "2026-11-27T20:27:32",
+   "author": "user",
+   "message": "phone: studio edit: right_foot_yaw_deg, left_foot_yaw_deg, right_foot_offset, left_foot_offset, crouch_amount, weight_shift, hip_yaw_deg, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.2",
+     "b": "0.199107007"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "6.0",
+     "b": "7.42544895"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_yaw_deg",
+     "a": null,
+     "b": "14.69130164"
+    },
+    {
+     "stage": "contact",
+     "field": "left_foot_yaw_deg",
+     "a": null,
+     "b": "-42.2130173"
+    },
+    {
+     "stage": "contact",
+     "field": "right_foot_offset",
+     "a": null,
+     "b": "Vector3(0.19854563, 0.0, 0.053318124)"
+    },
+    {
+     "stage": "contact",
+     "field": "left_foot_offset",
+     "a": null,
+     "b": "Vector3(-0.12920149, -0.0037145473, -0.03501842)"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": null,
+     "b": "-0.026545425"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": null,
+     "b": "0.056085919"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": null,
+     "b": "0.168134385"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": null,
+     "b": "9.99165197"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": null,
+     "b": "-39.37469334"
+    }
+   ]
+  },
+  {
+   "pose": "s30",
+   "n": 2,
+   "time": "2026-11-27T20:27:31",
+   "author": "user",
+   "message": "phone: studio edit: style_pace_min, style_charge_min, style_aim_wide_min, style_arc",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "style_pace_min",
+     "a": "0.0",
+     "b": "6.8"
+    },
+    {
+     "stage": "contact",
+     "field": "style_charge_min",
+     "a": "0.0",
+     "b": "0.1"
+    },
+    {
+     "stage": "contact",
+     "field": "style_aim_wide_min",
+     "a": "0.0",
+     "b": "1.88"
+    },
+    {
+     "stage": "contact",
+     "field": "style_arc",
+     "a": "-0.3",
+     "b": "-0.01"
+    }
+   ]
+  },
+  {
+   "pose": "s30",
+   "n": 1,
+   "time": "2026-11-27T20:27:31",
+   "author": "user",
+   "message": "working copy at first studio start",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s30",
+   "n": 0,
+   "time": "2026-11-27T20:27:31",
+   "author": "user",
+   "message": "HEAD",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": []
+  },
+  {
+   "pose": "s17",
+   "n": 8,
+   "time": "2026-11-27T20:27:31",
+   "author": "user",
+   "message": "phone: studio edit: right_elbow_pole, right_shoulder_rotation_deg, right_elbow_swivel_deg, left_elbow_swivel_deg, crouch_amount, weight_shift, hip_yaw_deg, torso_yaw_deg, torso_pitch_deg, torso_roll_deg, spine_curve_deg, shoulder_protraction_m, body_position_offset, body_pitch_deg, body_roll_deg, head_yaw_deg, head_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "right_elbow_pole",
+     "a": "Vector3(0.06, -0.6, 0.2)",
+     "b": "Vector3(0.0451147, -0.6088303, 0.1851147)"
+    },
+    {
+     "stage": "contact",
+     "field": "crouch_amount",
+     "a": "0.38",
+     "b": "0.388747868"
+    },
+    {
+     "stage": "contact",
+     "field": "weight_shift",
+     "a": "0.199361235",
+     "b": "0.18997306"
+    },
+    {
+     "stage": "contact",
+     "field": "hip_yaw_deg",
+     "a": "-3.95086619",
+     "b": "-3.149949774"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_yaw_deg",
+     "a": "-7.94539963",
+     "b": "1.14681646"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_pitch_deg",
+     "a": "18.02409667",
+     "b": "4.95088902"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": "-13.56501182",
+     "b": "-21.6589192"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": "-20.6804576",
+     "b": "-25.0037964"
+    },
+    {
+     "stage": "contact",
+     "field": "body_roll_deg",
+     "a": "6.0922031",
+     "b": "5.30892119"
+    },
+    {
+     "stage": "contact",
+     "field": "body_position_offset",
+     "a": "Vector3(-0.13010114, 0.0, -0.02)",
+     "b": "Vector3(-0.12753424, -0.008209434, -0.023553517)"
+    },
+    {
+     "stage": "contact",
+     "field": "shoulder_protraction_m",
+     "a": "0.000153252",
+     "b": "0.003421976"
+    },
+    {
+     "stage": "contact",
+     "field": "body_pitch_deg",
+     "a": "0.04209573",
+     "b": "3.665905355"
+    },
+    {
+     "stage": "contact",
+     "field": "right_shoulder_rotation_deg",
+     "a": null,
+     "b": "Vector3(-0.35321033, -1.0743284, -0.595412)"
+    },
+    {
+     "stage": "contact",
+     "field": "right_elbow_swivel_deg",
+     "a": null,
+     "b": "-31.1835957"
+    },
+    {
+     "stage": "contact",
+     "field": "left_elbow_swivel_deg",
+     "a": null,
+     "b": "-38.9562702"
+    },
+    {
+     "stage": "contact",
+     "field": "torso_roll_deg",
+     "a": null,
+     "b": "6.23328161"
+    },
+    {
+     "stage": "contact",
+     "field": "spine_curve_deg",
+     "a": null,
+     "b": "12.00068203"
+    }
+   ]
+  },
+  {
+   "pose": "s01",
+   "n": 7,
+   "time": "2026-11-27T20:27:31",
+   "author": "user",
+   "message": "phone: studio edit: right_foot_yaw_deg, head_yaw_deg, head_pitch_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "right_foot_yaw_deg",
+     "a": "5.0",
+     "b": "30.1759066"
+    },
+    {
+     "stage": "contact",
+     "field": "head_yaw_deg",
+     "a": "23.07283835",
+     "b": "22.63529643"
+    },
+    {
+     "stage": "contact",
+     "field": "head_pitch_deg",
+     "a": "28.3700777",
+     "b": "17.06128512"
+    }
+   ]
+  },
+  {
+   "pose": "s00",
+   "n": 27,
+   "time": "2026-11-27T20:27:31",
+   "author": "user",
+   "message": "phone: studio edit: right_foot_offset",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "windup",
+     "field": "right_foot_offset",
+     "a": "Vector3(0.0, 0.0, 0.0)",
+     "b": "Vector3(0.08829213, 0.0, -0.28248742)"
+    }
+   ]
+  },
+  {
+   "pose": "s00",
+   "n": 26,
+   "time": "2026-11-27T20:27:31",
+   "author": "user",
+   "message": "phone: studio edit: right_foot_yaw_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "right_foot_yaw_deg",
+     "a": "37.69272264",
+     "b": "29.5299363"
+    }
+   ]
+  },
+  {
+   "pose": "s00",
+   "n": 25,
+   "time": "2026-11-27T20:27:31",
+   "author": "user",
+   "message": "phone: studio edit: right_foot_yaw_deg",
+   "approved": false,
+   "notes": [],
+   "score": null,
+   "flags": [],
+   "changes": [
+    {
+     "stage": "contact",
+     "field": "right_foot_yaw_deg",
+     "a": "5",
+     "b": "37.69272264"
+    }
+   ]
+  },
+  {
    "pose": "s15",
    "n": 10,
    "time": "2026-11-26T07:43:06",
@@ -23415,6 +28291,116 @@
    "time": "2026-11-26T07:43:05",
    "notes": [],
    "comment": ""
+  },
+  {
+   "pose": "s07",
+   "version": 14,
+   "stars": 1,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-26T07:43:06",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s02",
+   "version": 5,
+   "stars": 1,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-26T07:43:06",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s00",
+   "version": 24,
+   "stars": 1,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-26T07:43:06",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s00",
+   "version": 24,
+   "stars": 5,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-26T07:43:06",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s00",
+   "version": 24,
+   "stars": 2,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-26T07:43:06",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s08",
+   "version": 5,
+   "stars": 3,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-27T20:27:32",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s15",
+   "version": 11,
+   "stars": 2,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-27T20:27:32",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s11",
+   "version": 12,
+   "stars": 2,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-27T20:27:33",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s01",
+   "version": 10,
+   "stars": 3,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-27T20:27:33",
+   "notes": [],
+   "comment": ""
+  },
+  {
+   "pose": "s01",
+   "version": 15,
+   "stars": 3,
+   "aspects": {},
+   "by": "user",
+   "source": "phone",
+   "time": "2026-11-28T09:00:32",
+   "notes": [],
+   "comment": ""
   }
  ],
  "notes": [
@@ -23433,6 +28419,14 @@
    "status": "open",
    "text": "I want to be able to edit frome ready to wondup trajectory",
    "created": "2026-11-22T03:04:26"
+  },
+  {
+   "id": "n4",
+   "pose": "s01",
+   "kind": "request",
+   "status": "open",
+   "text": "I want to be able toswoth the padle to back hand",
+   "created": "2026-11-26T07:43:06"
   },
   {
    "id": "n3",

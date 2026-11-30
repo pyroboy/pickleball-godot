@@ -301,10 +301,13 @@ static func _encode(def: Resource, generated_baseline: bool = false) -> Dictiona
 		for field in BodyKey.FIELDS + PADDLE_FIELDS:
 			if not is_field_editable(stage, field) and not _same(Rotation.field_value(field,a.get(field)), Rotation.field_value(field,b.get(field))): return {}
 	var baseline_fields: Dictionary = PoseStore._encode_fields(base)
-	var stored_editable: Array = allowed_fields(1) + ["charge_paddle_offset", "charge_paddle_rotation_deg", "ft_paddle_offset", "ft_paddle_rotation_deg", "windup_body", "follow_through_body", "contact_curve", "elbow_preset_bake"]
+	var stored_editable: Array = _stored_editable()
 	for field in fields:
 		if not field in stored_editable and fields[field] != baseline_fields[field]: return {}
 	return fields
+
+static func _stored_editable() -> Array:
+	return allowed_fields(1) + ["charge_paddle_offset", "charge_paddle_rotation_deg", "ft_paddle_offset", "ft_paddle_rotation_deg", "windup_body", "follow_through_body", "contact_curve", "elbow_preset_bake"]
 
 static func _same(a, b) -> bool:
 	if a is float or a is int: return is_equal_approx(float(a), float(b))
@@ -503,8 +506,66 @@ static func _read_document() -> Dictionary:
 	if file.get_length() > MAX_FILE_BYTES:
 		file.close(); return {"error": _fail(ERR_FILE_CORRUPT, "Saved serves exceed the size limit")}
 	var json := JSON.new(); var parse_error := json.parse(file.get_as_text()); file.close()
-	if parse_error != OK or not _valid_document(json.data): return {"error": _fail(ERR_FILE_CORRUPT, "Saved serves are invalid; existing file was preserved")}
-	return {"error": OK, "document": json.data}
+	if parse_error == OK and _valid_document(json.data): return {"error": OK, "document": json.data}
+	# Older build's save (fields added since) or a damaged file: keep a copy, upgrade, carry on
+	# saving (same rule as MobilePoseStore._read_document).
+	var upgraded := _upgrade_document(json.data if parse_error == OK else null)
+	if not _valid_document(upgraded):
+		return {"error": _fail(ERR_FILE_CORRUPT, "Saved serves are invalid; existing file was preserved")}
+	var backup := PoseStore._backup_file(path)
+	if backup == "": return {"error": _fail(ERR_FILE_CANT_WRITE, "Cannot back up the old saved serves")}
+	var write_error := _write_document(upgraded)
+	if write_error != OK: return {"error": write_error}
+	push_warning("MobileServePoseStore: saved serves upgraded to this build; old file kept as " + backup.get_file())
+	return {"error": OK, "document": upgraded}
+
+static func _upgrade_document(data) -> Dictionary:
+	var out := _empty_document()
+	if not data is Dictionary: return out
+	var serves = data.get("serves", {})
+	var receipts = data.get("approved_imports", {})
+	if not receipts is Dictionary: receipts = {}
+	if serves is Dictionary:
+		for key in serves:
+			if not key is String or not key.is_valid_int() or str(int(key)) != key or int(key) < 0 or int(key) >= STYLE_NAMES.size(): continue
+			var legacy_flat: bool = key == "0" and not receipts.has(ApprovedFlat.ID)
+			var base: PostureDefinition = _default(0).duplicate(true) if legacy_flat else packaged_default(int(key))
+			var fields = PoseStore.upgrade_fields(serves[key], false, base)
+			if not PoseStore._valid_fields(fields, false): continue
+			# Fields the serve editor cannot change follow the packaged serve (it moved since).
+			var baseline: Dictionary = PoseStore._encode_fields(base)
+			var editable := _stored_editable()
+			for field in fields.keys():
+				if not field in editable and baseline.has(field): fields[field] = baseline[field]
+			for stage in [0, 2]:
+				var prop := "windup_body" if stage == 0 else "follow_through_body"
+				if not fields.get(prop) is Dictionary: continue
+				var base_body = baseline.get(prop)
+				for k in fields[prop].keys():
+					if is_field_editable(stage, k): continue
+					if base_body is Dictionary and base_body.has(k): fields[prop][k] = base_body[k]
+					else: fields[prop].erase(k)
+			var def: PostureDefinition = base.duplicate(true)
+			PoseStore._apply_fields(def, fields)
+			if not _encode(def, legacy_flat).is_empty(): out.serves[key] = fields
+	var gens = data.get("grip_generations", {})
+	if gens is Dictionary:
+		for id in gens:
+			if id is String and out.serves.has(id) and GripStore.valid_generation(gens[id]):
+				if not out.has("grip_generations"): out.grip_generations = {}
+				out.grip_generations[id] = gens[id]
+	# Keep the receipt: the release import must never run again over the user's own serve.
+	if receipts.has(ApprovedFlat.ID):
+		var old = receipts[ApprovedFlat.ID]
+		var previous = old.get("previous_pose") if old is Dictionary else null
+		if previous != null:
+			previous = PoseStore.upgrade_fields(previous, false, _default(0))
+			if not PoseStore._valid_fields(previous, false): previous = null
+		var generation = old.get("previous_grip_generation") if old is Dictionary else null
+		if previous == null or not GripStore.valid_generation(generation): generation = null
+		out.approved_imports = {ApprovedFlat.ID: {"baseline_sha256": ApprovedFlat.BASELINE_SHA256, "source_sha256": ApprovedFlat.SOURCE_SHA256,
+			"previous_pose": previous, "previous_grip_generation": generation}}
+	return out
 
 static func _write_document(document: Dictionary) -> Error:
 	var path := storage_path(); var temporary := path + ".tmp"

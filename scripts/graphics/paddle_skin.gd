@@ -109,6 +109,15 @@ static func designs() -> Dictionary:
 			if parsed is Dictionary: _data = parsed
 	return _data.get("designs", {})
 
+## The paddle core a player's hits sound like (data/paddles.json "core"; "" when the player has
+## no paddle skin, and the synth then uses its default). Sound only.
+static func sound_core(player) -> String:
+	if not (player is Node) or not is_instance_valid(player) or player.get_parent() == null: return ""
+	var skin: Node = player.get_parent().get_node_or_null("PaddleSkin_%d" % player.get_instance_id())
+	if skin == null: return ""
+	var design: Dictionary = designs().get(str(skin.get_meta("paddle_design", "")), {})
+	return str(design.get("core", ""))
+
 ## Human: saved choice (video.paddle) or the default. AI: a design nobody on court uses,
 ## picked with its own RNG so the global (bench-seeded) RNG is never touched.
 static func _pick_design(player, host: Node) -> String:

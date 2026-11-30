@@ -965,7 +965,8 @@ func _draw_guides(rect: Rect2) -> void:
 		var level: int = int(check[0])
 		var k: float = TOUCH_DRAW if touch else 1.0
 		_draw_arrow(a, b, Color(GUIDE_COLORS[clampi(level, 0, 2)], 0.95), (2.0 if level == 0 else 3.0) * k)
-		if level > 0 and not (id.begins_with("left_") and id.trim_prefix("left_") in ["hip", "shoulder"]):   # one label for a pair
+		# Phone: the arrow's colour is enough (tapping the ring's sheet gives the measured angle).
+		if not touch and level > 0 and not (id.begins_with("left_") and id.trim_prefix("left_") in ["hip", "shoulder"]):   # one label for a pair
 			var words: PackedStringArray = str(check[1]).split(" · ")
 			_draw_label(b, words[1] if words.size() > 1 else words[0])
 
@@ -995,7 +996,9 @@ func _draw_paddle_face(rect: Rect2) -> void:
 			tags.append([at, str(side[2]), side[1]])
 			low = maxf(low, at.y)
 	# The label sits under both arrows and their tags, so it never covers one.
-	if str(face.label) != "":
+	if touch:   # phone: the FH / BH tags say which face leads; text only when it is the wrong one
+		if str(face.label) != "" and int(check[0]) > 0: _draw_label(Vector2(a.x - 60.0 * k, low + 40.0 * k), "Wrong face")
+	elif str(face.label) != "":
 		var words: String = str(face.label) + " face to the net"
 		_draw_label(Vector2(a.x - 90.0 * k, low + 40.0 * k), words + (" · wrong face for this stroke" if int(check[0]) > 0 else ""))
 	for tag in tags: _draw_tag(tag[0], tag[1], tag[2])
@@ -1063,6 +1066,7 @@ func _draw_ap(rect: Rect2) -> void:
 
 ## Labels drawn this frame: a new one that would cover an earlier one steps below it.
 var _label_rects: Array = []
+var label_texts: PackedStringArray = []   # this frame's label texts (ui checks count them)
 var _label_frame := -1
 
 func _draw_label(p: Vector2, text: String) -> void:
@@ -1072,7 +1076,7 @@ func _draw_label(p: Vector2, text: String) -> void:
 	var at := Vector2(clampf(p.x + 12.0, 2.0, maxf(2.0, size.x - tw.x - 10.0)), clampf(p.y - 10.0, tw.y + 2.0, size.y - 4.0))
 	if _label_frame != Engine.get_process_frames():
 		_label_frame = Engine.get_process_frames()
-		_label_rects.clear()
+		_label_rects.clear(); label_texts.clear()
 	var box := Rect2(at + Vector2(-5, -tw.y), tw + Vector2(10, 6))
 	for i in 6:
 		var hit := false
@@ -1082,7 +1086,7 @@ func _draw_label(p: Vector2, text: String) -> void:
 				hit = true
 		if not hit: break
 	at = box.position + Vector2(5, tw.y)
-	_label_rects.append(box)
+	_label_rects.append(box); label_texts.append(text)
 	draw_rect(box, Color(DOT_OUTLINE, 0.85))
 	draw_string(font, at + Vector2(0, -3), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, DOT_HOVER)
 
@@ -1169,6 +1173,9 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	if preview == null: return
+	# Labels belong to this draw: a second redraw in the same frame must not step its labels
+	# below boxes that are no longer drawn.
+	_label_rects.clear(); label_texts.clear(); _label_frame = Engine.get_process_frames()
 	var rect := Rect2(Vector2.ZERO, size)
 	if studio != null and studio.autopose_on: _draw_arc(rect); _draw_ap(rect); return
 	var sel: String = preview.selected_joint

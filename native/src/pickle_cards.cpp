@@ -35,7 +35,7 @@ const double VEL_ZERO_SQ = 0.0005 * 0.0005;
 const double TICK_JUMP_SQ = 1.5 * 1.5;
 const double TICK_TURN_MIN = 0.3;
 const double TICK_FAST_SQ = 0.03 * 0.03; // a corner moved this far in the tick: the soft blur pass must be drawn (the solid pass leaves the blurred edges to it; under the shader's own threshold at any strength)
-const int STATIC_STRIDE = 17;   // + crop_bottom (the chest card ends at the waist split; 0 = full cell)
+const int STATIC_STRIDE = 18;   // + crop_bottom (the chest card ends at the waist split; 0 = full cell), crop_top (the waist card starts there)
 const double DEG = 57.29577951308232;
 
 // Twin of pixel_card_rig.gd layer_depth(): a card's depth in front of the torso plane after the
@@ -46,8 +46,9 @@ inline double layer_depth(int code, double rel, double side_w) {
 	auto lerp_d = [](double a, double b, double t) { return a + (b - a) * t; };
 	switch (code) {
 		case 1: return MAX(rel, 0.05);
-		case 2: return MIN(rel, -0.015);
-		case 6: return MIN(rel, -0.03) + 0.012 * side_w;
+		case 2: return CLAMP(rel, -0.03, -0.027);   // bottom: behind the shirt and waist, in front of both thighs
+		case 6: return MIN(rel, -0.05) + 0.012 * side_w;   // behind the bottom card
+		case 14: return CLAMP(rel, -0.003, -0.001);   // a garment-only bottom card: over the waist and both thighs, under the chest
 		case 3: return lerp_d(MIN(rel, -0.02), CLAMP(rel, 0.02, 0.045), near);
 		case 4: return lerp_d(rel, MAX(rel, 0.048), near);
 		case 5: return lerp_d(rel, MAX(rel, 0.052), near);
@@ -55,8 +56,11 @@ inline double layer_depth(int code, double rel, double side_w) {
 		case 8: return rel + 0.02 * side_w;
 		case 9: return CLAMP(rel, -0.012, -0.004);   // waist: over the shorts, under the chest
 		case 10: return CLAMP(rel, -0.012, -0.006);  // neck: behind the collar and the chin
-		case 11: return lerp_d(CLAMP(rel, -0.019, -0.005), CLAMP(rel, 0.046, 0.047), near);   // shoulder joint
-		case 12: return rel + 0.02 * side_w + 0.01;   // knee joint
+		case 11: return lerp_d(MIN(rel, -0.02) - 0.12, CLAMP(rel, -0.010, -0.006), near);   // shoulder web: behind chest and arm
+		case 12: {   // shoulder girdle: the near one over the chest and under its arm, otherwise just behind the chest
+			double t = CLAMP((side_w - 0.3) / 0.5, 0.0, 1.0);
+			return lerp_d(CLAMP(rel, -0.012, -0.004), 0.012, t * t * (3.0 - 2.0 * t));
+		}
 	}
 	return rel;
 }
@@ -109,6 +113,7 @@ void PickleCards::setup(const PackedFloat64Array &p_statics, const PackedFloat64
 		c.var_start = (int)v[14];
 		c.var_count = (int)v[15];
 		c.crop_bottom = v[16];
+		c.crop_top = v[17];
 		cards[i] = c;
 	}
 	variants = p_variants;
@@ -481,7 +486,7 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 		}
 		const real_t x0 = (real_t)(-c.anchor_x * xs);
 		const real_t x1 = (real_t)((cell_x - c.anchor_x) * xs);
-		const real_t y0 = (real_t)((0.0 - c.anchor_y) * ys);
+		const real_t y0 = (real_t)((c.crop_top - c.anchor_y) * ys);   // twin: pixel_card_rig.gd top_texel
 		const double bottom_texel = c.crop_bottom > 0.0 ? c.crop_bottom : cell_y;   // twin: pixel_card_rig.gd bottom_texel
 		const real_t y1 = (real_t)((bottom_texel - c.anchor_y) * ys);
 		const int v = i * 4;
@@ -489,11 +494,9 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 		vt[v + 1] = origin_a + x * x1 - up_dir * y0;
 		vt[v + 2] = origin_a + x * x1 - up_dir * y1;
 		vt[v + 3] = origin_a + x * x0 - up_dir * y1;
-		// Joint cards (layer codes 11, 12) are marked in u for the shader (twin: pixel_card_rig.gd).
-		const double mark = (int)c.bias >= 11 ? 4.0 * (1.0 + c.crop_bottom + 64.0 * c.anchor_y) : 0.0;
-		const double u0 = (double)k * cell_x / tex_w + mark;
-		const double u1 = ((double)k + 1.0) * cell_x / tex_w + mark;
-		const double v0 = ((double)row * cell_y + 0.0) / tex_h;
+		const double u0 = (double)k * cell_x / tex_w;
+		const double u1 = ((double)k + 1.0) * cell_x / tex_w;
+		const double v0 = ((double)row * cell_y + c.crop_top) / tex_h;
 		const double v1 = ((double)row * cell_y + bottom_texel) / tex_h;
 		float *q = at + v * ATTR_STRIDE;
 		// Another drawing has its own size and anchor: this tick shows it as it is.
@@ -591,7 +594,7 @@ int PickleCards::build(const PackedFloat64Array &p_params, const PackedInt32Arra
 			double t0 = 0.0, t1 = 0.0;
 			if (c.limb) {
 				const double len = MAX(c.end_y - c.anchor_y, 1.0);
-				t0 = CLAMP(-c.anchor_y / len, -0.5, 1.5);
+				t0 = CLAMP((c.crop_top - c.anchor_y) / len, -0.5, 1.5);
 				t1 = CLAMP((cell_y - c.anchor_y) / len, -0.5, 1.5);
 			}
 			const Vector3 top = va + (vb - va) * (real_t)t0;

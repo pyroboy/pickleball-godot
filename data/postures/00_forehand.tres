@@ -88,7 +88,7 @@ values = {
 "paddle_yaw_sign_source": 1,
 "paddle_yaw_signed_deg": 0.0,
 "right_elbow_pole": Vector3(0.31382078, 0.47315633, 0.54513663),
-"right_foot_offset": Vector3(0.0, 0.0, 0.0),
+"right_foot_offset": Vector3(0.08829213, 0.0, -0.28248742),
 "right_foot_yaw_deg": 5.0,
 "right_hand_offset": Vector3(0.0, 0.0, 0.0),
 "right_knee_pole": Vector3(0.38015476, 0.79580665, 0.80185175),
@@ -175,7 +175,7 @@ paddle_yaw_signed_deg = 0
 right_elbow_path = PackedVector3Array()
 right_elbow_pole = Vector3(-0.49820215, -0.5032526, -0.0036458946)
 right_foot_offset = Vector3(0, 0, 0)
-right_foot_yaw_deg = 5
+right_foot_yaw_deg = 29.5299363
 right_hand_offset = Vector3(0, 0, 0)
 right_knee_pole = Vector3(0.09388759, 0.54127103, 0.8668831)
 right_shoulder_rotation_deg = Vector3(-0.08718182, -0.09529069, -0.14312178)

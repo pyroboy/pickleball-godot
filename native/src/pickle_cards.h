@@ -28,6 +28,7 @@ class PickleCards : public RefCounted {
 		int row = 0, low_row = -1, top_row = -1;
 		int var_start = 0, var_count = 0;
 		double crop_bottom = 0.0;   // the chest card ends here (texels), 0 = full cell
+		double crop_top = 0.0;      // the waist card starts here (texels)
 		// Kept between builds (the script keeps these in the card's dictionary).
 		int view = 0;
 		double axial = 0.0;
@@ -66,8 +67,9 @@ protected:
 	static void _bind_methods();
 
 public:
-	// Per card, 16 numbers: limb, has prev, hand, mirror, facing, sided, anchor x, anchor y,
-	// end y, detail, row, low row, top row, draw-order bias, first variant, variant count.
+	// Per card, 18 numbers: limb, has prev, hand, mirror, facing, sided, anchor x, anchor y,
+	// end y, detail, row, low row, top row, draw-order bias, first variant, variant count,
+	// crop bottom, crop top.
 	void setup(const PackedFloat64Array &p_statics, const PackedFloat64Array &p_variants);
 	// Per card, 7 numbers (see Reads). `nodes` are the distinct Node3D joints they index.
 	void setup_joints(const Array &p_nodes, const PackedInt32Array &p_reads);

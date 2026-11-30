@@ -2,6 +2,7 @@ extends RigidBody3D
 class_name Ball
 
 
+const PaddleSkinSound = preload("res://scripts/graphics/paddle_skin.gd")
 const BALL_MASS: = 0.024
 const FLIGHT_CEILING_Y: float = 5.0
 const BALL_RADIUS: = 0.0375
@@ -324,7 +325,12 @@ func _update_spin_visualizer() -> void :
 
 func _on_paddle_hit(_player_num: int) -> void :
 	if audio_synth:
-		audio_synth.on_paddle_hit(linear_velocity.length())
+		audio_synth.on_paddle_hit(linear_velocity.length(), _hitter_paddle_core())
+
+## The paddle core of the player who just hit (sound only: the hit plays that paddle's sound).
+func _hitter_paddle_core() -> String:
+	if not is_instance_valid(actor_registry): return ""
+	return PaddleSkinSound.sound_core(ActorIdentity.find_actor(actor_registry, last_hit_actor_id))
 
 func _on_floor_bounce(_position: Vector3) -> void :
 	if audio_synth:

@@ -1,0 +1,29 @@
+[gd_resource type="Resource" script_class="BasePoseDefinition" format=3]
+
+[ext_resource type="Script" uid="uid://ymyvjra6pqx5" path="res://scripts/base_pose_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+base_pose_id = 1
+display_name = "Split Step"
+stroke_overlay_mix = 0.92
+recovery_time = 0.1
+split_step_hop_height = 0.05
+left_hand_mode = 1
+stance_width = 0.52
+front_foot_forward = 0.02
+back_foot_back = -0.02
+crouch_amount = 0.199107007
+torso_pitch_deg = 8.0
+body_pitch_deg = 7.42544895
+right_elbow_swivel_deg = -12.15838644
+elbow_swivel_weight = 1.0
+right_foot_yaw_deg = 14.69130164
+left_foot_yaw_deg = -42.2130173
+right_foot_offset = Vector3(0.19854563, 0.0, 0.053318124)
+left_foot_offset = Vector3(-0.12920149, -0.0037145473, -0.03501842)
+weight_shift = -0.026545425
+hip_yaw_deg = 0.056085919
+body_roll_deg = 0.168134385
+head_yaw_deg = 9.99165197
+head_pitch_deg = -39.37469334

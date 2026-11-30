@@ -77,7 +77,7 @@ func _run() -> void:
 	looks.sort()
 	var locker_looks: Array = (Locker.OPENS_AT.character as Dictionary).keys()
 	locker_looks.sort()
-	_check(looks == locker_looks, "the six looks of cards_meta.json %s" % [locker_looks])
+	_check(looks == locker_looks and looks.size() == 7, "the seven looks of cards_meta.json %s" % [locker_looks])
 	var designs: Array = Locker.paddle_designs().keys()
 	designs.sort()
 	var locker_paddles: Array = (Locker.OPENS_AT.paddle as Dictionary).keys()
@@ -87,7 +87,7 @@ func _run() -> void:
 	for slot in Locker.SLOTS:
 		var all := Locker.items(slot, 99)
 		var at1 := Locker.items(slot, 1).filter(func(it: Dictionary) -> bool: return it.open)
-		_check(all.size() == 6, "%s: six items" % slot)
+		_check(all.size() == (7 if slot == "character" else 6), "%s: %d items" % [slot, all.size()])
 		_check(at1.size() == 2, "%s: two open at Level 1 %s" % [slot, _ids(at1)])
 		var top := 0
 		for it in all: top = maxi(top, it.opens_at)

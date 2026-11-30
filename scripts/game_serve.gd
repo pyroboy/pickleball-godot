@@ -512,7 +512,7 @@ func _launch_pending_serve() -> void :
 	if not server.is_ai: _game.release_aim_target()
 	_log_serve(team, origin, launch.velocity, pending.charge)
 	scoreboard_ui.set_state_text("Rally!")
-	ball.audio_synth.play_serve_sound(ball.linear_velocity.length())
+	ball.audio_synth.play_serve_sound(ball.linear_velocity.length(), preload("res://scripts/graphics/paddle_skin.gd").sound_core(server))
 	scoreboard_ui.show_speed(ball.linear_velocity.length() * 2.23694)
 	scoreboard_ui.show_shot_type(Styles.options()[int(pending.style)].label)
 	_game._awaiting_return = true

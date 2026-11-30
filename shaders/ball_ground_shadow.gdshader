@@ -4,11 +4,14 @@ shader_type spatial;
 // fx/ground_shadows.gd, which also shrinks and lightens it as the ball rises). Never a
 // billboard or landing prediction. Multiplies the ground by
 // lerp(1, shadow_color, opacity) (SunLight.SHADOW_COLOR, about Sun.BALL_OPACITY): court lines
-// stay visible, and it is drawn after every other shadow (render_priority) so it still reads
-// inside a player's or the net's shadow. Hard pixel edge, never under `min_pixels` render
+// stay visible. Drawn after the players' shadows (render_priority) and not where one of them
+// already darkened the court (their stencil, card_shadow.gdshader STENCIL_REF): a shadow inside
+// a shadow is not darker (user, 2026-11-29: the ball's shadow multiplying over the player's
+// looked wrong). Hard pixel edge, never under `min_pixels` render
 // pixels across so it stays findable at the far baseline. Depth tested: players and the ball
 // occlude it normally. No TIME.
 render_mode unshaded, cull_disabled, depth_draw_never, fog_disabled, shadows_disabled, blend_mul;
+stencil_mode read, compare_not_equal, 64;
 
 uniform float opacity : hint_range(0.0, 1.0) = 0.55;
 uniform vec3 shadow_color : source_color = vec3(0.231, 0.227, 0.361);

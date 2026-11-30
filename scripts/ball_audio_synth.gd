@@ -11,11 +11,9 @@ const POP_UPPER_FREQ: = 1720.0
 const COURT_BOUNCE_FREQ: = 620.0
 const COURT_BOUNCE_UPPER_FREQ: = 780.0
 const COURT_BOUNCE_BODY_FREQ: = 150.0
-const NET_MESH_FREQ: = 4100.0
-const NET_TAPE_FREQ: = 520.0
 const NET_AUDIO_COOLDOWN: = 0.08
 
-const PADDLE_MODE_FREQ: = 1273.0
+const PADDLE_MODE_FREQ: = 1060.0   # face mode of the default (thermoformed 16 mm) paddle
 const PADDLE_MODE_UPPER_FREQ: = 1425.0
 const PADDLE_RING_FREQ: = 1800.0
 const BALL_STRIKE_FREQ: = 910.0
@@ -39,12 +37,35 @@ var net_audio_cooldown: = 0.0
 var _audio_rng: = RandomNumberGenerator.new()
 
 
-var _thock_pool: Array[AudioStreamWAV] = []
-var _volley_pool: Array[AudioStreamWAV] = []
-var _smash_pool: Array[AudioStreamWAV] = []
-var _dink_pool: Array[AudioStreamWAV] = []   # soft hollow tick for dinks and resets
-var _last_dink_idx: = -1
-const DINK_SPEED: = 3.4
+# Paddle hits and court bounces are baked by tools/make_ball_sounds.py: a contact force on
+# the paddle core's and ball's resonant modes. Each venue has its own set (its ball, its floor,
+# its room), and every hit is two sounds played together: the direct hit and the room's answer
+# (echoes and tail). A far hit loses direct sound but keeps the room, as in a real hall.
+# The paddle's resonances do not change pitch with speed: harder hits are louder and brighter.
+const BAKED_DIR: = "res://assets/audio/ball/"
+const Courts = preload("res://scripts/environment/courts.gd")
+const VENUE_SOUNDS: = {"barangay": "outdoor", "club": "indoor"}   # court id -> sound set
+const CORES: = ["thermo_foam", "thermo16", "polymer16", "polymer13", "nomex", "wood"]  # data/paddles.json "core"
+const DEFAULT_CORE: = "thermo16"
+const HIT_SPEEDS: = [2.0, 4.5, 8.0, 13.0, 19.0]
+const HIT_VARIANTS: = 3            # where the ball met the face: sweet spot .. off centre
+const HIT_ROOM_GROUP: = [0, 0, 1, 2, 2]
+const BOUNCE_VARIANTS: = 2
+const BOUNCE_ROOM_GROUP: = [0, 0, 1, 1, 2, 2]
+const BOUNCE_ROOM_DB: = -6.0       # the bounce's 3D voice sits about this far under its volume
+const NEAR_HIT_DISTANCE: = 5.0     # metres from the camera where a hit plays at full level
+const FAR_HIT_FALLOFF: = 0.7       # share of the inverse-distance drop
+const FAR_HIT_MAX_DROP_DB: = 8.0
+
+# The room part drops with the direct part: a far hit keeps its clean shape, just quieter (a
+# room that stayed loud while the hit faded made opponents' hits sound smeared and ghostly).
+const ROOM_DROP_SHARE: = {"indoor": 1.0, "outdoor": 1.0}
+var room_player: AudioStreamPlayer
+var _venue: = ""                    # the loaded sound set ("outdoor" / "indoor")
+var _hits: = {}                     # core -> [speed bucket] -> Array[AudioStreamWAV]
+var _rooms: = {}                    # core -> [room group] -> AudioStreamWAV
+var _bounce_rooms: Array[AudioStreamWAV] = []
+var _last_hit_idx: = -1
 var _rim_pool: Array[AudioStreamWAV] = []
 var _frame_pool: Array[AudioStreamWAV] = []
 var _court_pool: Array[AudioStreamWAV] = []
@@ -52,9 +73,6 @@ var _net_tape_pool: Array[AudioStreamWAV] = []
 var _net_mesh_pool: Array[AudioStreamWAV] = []
 const COURT_SPEEDS: = [1.0, 3.0, 5.0, 7.0, 10.0, 14.0]
 const NET_SPEEDS: = [2.0, 7.0, 14.0]
-var _last_thock_idx: = -1
-var _last_volley_idx: = -1
-var _last_smash_idx: = -1
 var _last_rim_idx: = -1
 var _last_frame_idx: = -1
 
@@ -111,12 +129,17 @@ func _exit_tree() -> void :
 		net_hit_player.stream_paused = false
 		net_hit_player.stop()
 		net_hit_player.stream = null
+	if is_instance_valid(room_player):
+		room_player.stream_paused = false
+		room_player.stop()
+		room_player.stream = null
 
 func _notification(what: int) -> void :
 	if what != NOTIFICATION_PAUSED and what != NOTIFICATION_APPLICATION_PAUSED and what != NOTIFICATION_APPLICATION_FOCUS_OUT: return
 	if is_instance_valid(paddle_hit_player): paddle_hit_player.stop()
 	if is_instance_valid(bounce_player): bounce_player.stop()
 	if is_instance_valid(net_hit_player): net_hit_player.stop()
+	if is_instance_valid(room_player): room_player.stop()
 
 func _setup_audio() -> void :
 
@@ -130,6 +153,7 @@ func _setup_audio() -> void :
 	if settings != null:
 		var level: float = float(settings.get_value("audio.sfx", 1.0))
 		AudioServer.set_bus_volume_db(bus_index, linear_to_db(maxf(level, 0.0001)))
+	_ensure_limiter(bus_index)
 
 
 	paddle_hit_player = AudioStreamPlayer.new()
@@ -140,12 +164,20 @@ func _setup_audio() -> void :
 	paddle_hit_player.volume_db = 0.0
 	add_child(paddle_hit_player)
 
+	room_player = AudioStreamPlayer.new()
+	room_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	room_player.name = "CourtRoomAudio"
+	room_player.bus = "SFX"
+	room_player.max_polyphony = 4   # a hall's tail rings through the next hit and bounce
+	add_child(room_player)
+
 	bounce_player = AudioStreamPlayer3D.new()
 	bounce_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	bounce_player.name = "BounceAudio"
 	bounce_player.bus = "SFX"
+	bounce_player.max_polyphony = 2
 	bounce_player.volume_db = -6.0
-	bounce_player.max_db = -8.0
+	bounce_player.max_db = -2.0     # a hard ball on a hard court is loud
 	bounce_player.unit_size = 8.0
 	bounce_player.max_distance = 50.0
 	bounce_player.panning_strength = 0.65
@@ -157,8 +189,9 @@ func _setup_audio() -> void :
 	net_hit_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	net_hit_player.name = "NetHitAudio"
 	net_hit_player.bus = "SFX"
+	net_hit_player.max_polyphony = 2
 	net_hit_player.volume_db = -8.0
-	net_hit_player.max_db = -10.0
+	net_hit_player.max_db = -4.0
 	net_hit_player.unit_size = 8.0
 	net_hit_player.max_distance = 50.0
 	net_hit_player.panning_strength = 0.65
@@ -170,54 +203,75 @@ func _setup_audio() -> void :
 	_create_procedural_sounds()
 
 func _create_procedural_sounds() -> void :
-
-
-
-	_thock_pool.clear()
-	_volley_pool.clear()
-	_smash_pool.clear()
-	_dink_pool.clear()
 	_rim_pool.clear()
 	_frame_pool.clear()
-	_court_pool.clear()
-	_net_tape_pool.clear()
-	_net_mesh_pool.clear()
-	var qualities: = [0.44, 0.5, 0.56, 0.62, 0.68, 0.74, 0.8, 0.86]
-	for q in qualities:
-		_thock_pool.append(_create_thock_sound_at(8.0, q))
-		_volley_pool.append(_create_volley_sound_at(q))
-		_smash_pool.append(_create_smash_sound_at(q))
-
-	for q in [0.3, 0.5, 0.7, 0.9]:
-		_dink_pool.append(_create_dink_sound_at(q))
+	_venue = ""
+	_ensure_venue()
 
 	var edge_qualities: = [0.1, 0.38, 0.65, 0.9]
 	for q in edge_qualities:
 		_rim_pool.append(_create_rim_hit_sound_at(q))
 		_frame_pool.append(_create_frame_hit_sound_at(q))
+	bounce_player.stream = _court_take(3)
 
-	var saved_seed: = _audio_rng.seed
-	var saved_state: = _audio_rng.state
-	_audio_rng.seed = 170921
+## Louder hits without clipping: one hard limiter at the end of the SFX bus (added once; a
+## smash with a far bounce and a squeak on top can pass full scale).
+static func _ensure_limiter(bus_index: int) -> void:
+	for i in AudioServer.get_bus_effect_count(bus_index):
+		if AudioServer.get_bus_effect(bus_index, i) is AudioEffectHardLimiter: return
+	var limiter: = AudioEffectHardLimiter.new()
+	limiter.ceiling_db = -0.5
+	limiter.release = 0.08
+	AudioServer.add_bus_effect(bus_index, limiter)
+
+## The sound set of the court being played (Courts.current_id(), as court_arena_visual.gd).
+static func venue_sounds() -> String:
+	return str(VENUE_SOUNDS.get(Courts.current_id(), "outdoor"))
+
+## Loads the court's sounds when the court changed (the first hit of a match on a new court).
+func _ensure_venue() -> void:
+	var want: = venue_sounds()
+	if want != _venue: load_venue(want)
+
+## Loads one venue's sound set ("outdoor" / "indoor").
+func load_venue(venue: String) -> void:
+	_venue = venue
+	var dir: = BAKED_DIR + venue + "/"
+	_hits.clear()
+	_rooms.clear()
+	for core in CORES:
+		var buckets: Array = []
+		for speed in HIT_SPEEDS:
+			var takes: Array[AudioStreamWAV] = []
+			for v in HIT_VARIANTS:
+				takes.append(load(dir + "hit_%s_%03d_%d.wav" % [core, int(speed * 10.0), v]))
+			buckets.append(takes)
+		_hits[core] = buckets
+		var rooms: Array[AudioStreamWAV] = []
+		for g in 3: rooms.append(load(dir + "room_%s_%d.wav" % [core, g]))
+		_rooms[core] = rooms
+	_court_pool.clear()
 	for speed in COURT_SPEEDS:
-		_court_pool.append(_create_court_bounce_sound(speed))
-	for speed in NET_SPEEDS:
-		_net_tape_pool.append(_create_net_tape_sound(speed))
-		_net_mesh_pool.append(_create_net_mesh_sound(speed))
-	_audio_rng.seed = saved_seed
-	_audio_rng.state = saved_state
-	bounce_player.stream = _court_pool[3]
+		for v in BOUNCE_VARIANTS:
+			_court_pool.append(load(dir + "bounce_%03d_%d.wav" % [int(speed * 10.0), v]))
+	_bounce_rooms.clear()
+	for g in 3: _bounce_rooms.append(load(dir + "bounce_room_%d.wav" % g))
+	# net: ball into the mesh / ball clipping the tape, one take per NET_SPEEDS bucket
+	_net_mesh_pool.clear()
+	_net_tape_pool.clear()
+	for i in NET_SPEEDS.size():
+		_net_mesh_pool.append(load(dir + "net_mesh_%d.wav" % i))
+		_net_tape_pool.append(load(dir + "net_tape_%d.wav" % i))
 
-func play_serve_sound(speed: float = 8.0) -> void :
-
-	on_paddle_hit(speed)
+func play_serve_sound(speed: float = 8.0, core: String = "") -> void :
+	on_paddle_hit(speed, core)
 
 func play_test_paddle_sound(test_index: int) -> void :
 	var sound_wave: AudioStreamWAV
 	match test_index:
-		0: sound_wave = _create_volley_sound()
-		1: sound_wave = _create_thock_sound(8.0)
-		2: sound_wave = _create_smash_sound()
+		0: sound_wave = _hits[DEFAULT_CORE][1][_audio_rng.randi() % HIT_VARIANTS]
+		1: sound_wave = _hits[DEFAULT_CORE][2][_audio_rng.randi() % HIT_VARIANTS]
+		2: sound_wave = _hits[DEFAULT_CORE][4][_audio_rng.randi() % HIT_VARIANTS]
 		3: sound_wave = _create_rim_hit_sound_at(_audio_rng.randf_range(0.3, 0.8))
 		4: sound_wave = _create_frame_hit_sound_at(_audio_rng.randf_range(0.2, 0.9))
 		_: return
@@ -243,7 +297,8 @@ func play_test_court_sound(test_index: int) -> void :
 		_:
 			return
 
-	bounce_player.stream = _court_pool[_court_speed_bucket(speed)]
+	_ensure_venue()
+	bounce_player.stream = _court_take(_court_speed_bucket(speed))
 	bounce_player.volume_db = volume_db
 	bounce_player.pitch_scale = 1.0
 	bounce_player.play()
@@ -368,105 +423,76 @@ func get_paddle_pitch_note() -> String:
 
 
 
-func on_paddle_hit(speed: float) -> void :
+## `core`: the hitter's paddle core (data/paddles.json, PaddleSkin.sound_core); "" = default.
+func on_paddle_hit(speed: float, core: String = "") -> void :
 	if not is_finite(speed) or speed <= 0.0 or not can_process():
 		return
-
-
-	var hit_type: = 0
-
-	var pool: Array[AudioStreamWAV]
-	var last_idx: = 0
-
-	match hit_type:
-		1:
-			pool = _rim_pool
-			last_idx = _last_rim_idx
-		2:
-			pool = _frame_pool
-			last_idx = _last_frame_idx
-		_:
-			if speed < DINK_SPEED and not _dink_pool.is_empty():
-				pool = _dink_pool
-				last_idx = _last_dink_idx
-			elif speed < 5.0:
-				pool = _volley_pool
-				last_idx = _last_volley_idx
-			elif speed < 12.0:
-				pool = _thock_pool
-				last_idx = _last_thock_idx
-			else:
-				pool = _smash_pool
-				last_idx = _last_smash_idx
-
-	if pool.is_empty():
-		return
-
-
-	var idx: = last_idx
-	if pool.size() > 1:
-		while idx == last_idx:
-			idx = _audio_rng.randi() % pool.size()
-	else:
-		idx = 0
-
-
-	match hit_type:
-		1: _last_rim_idx = idx
-		2: _last_frame_idx = idx
-		_:
-			if pool == _dink_pool: _last_dink_idx = idx
-			elif speed < 5.0: _last_volley_idx = idx
-			elif speed < 12.0: _last_thock_idx = idx
-			else: _last_smash_idx = idx
-
-
-	var vol_offset: = 0.0
-	if hit_type == 2: vol_offset = -3.5
-	elif hit_type == 1: vol_offset = -1.5
-
+	_ensure_venue()
+	if not _hits.has(core): core = DEFAULT_CORE
+	var bucket: = hit_speed_bucket(speed)
+	var pool: Array = _hits[core][bucket]
+	# where the ball met the face (sweet spot .. off centre); never the same take twice in a row
+	var idx: = _audio_rng.randi() % pool.size()
+	if idx == _last_hit_idx:
+		idx = (idx + 1 + _audio_rng.randi() % (pool.size() - 1)) % pool.size()
+	_last_hit_idx = idx
+	var volume: = impact_volume_db(speed)
+	var drop: = _distance_drop_db()
+	var pitch: = _audio_rng.randf_range(0.99, 1.01)
 	paddle_hit_player.stream = pool[idx]
-	paddle_hit_player.volume_db = clampf(impact_volume_db(speed) + vol_offset, -25.0, -7.0)
-	# Pitch rises with shot power: a soft dink sits low, a smash rings high.
-	paddle_hit_player.pitch_scale = hit_pitch_scale(speed) * _audio_rng.randf_range(0.985, 1.015)
+	paddle_hit_player.volume_db = clampf(volume - drop, -40.0, 16.0)
+	paddle_hit_player.pitch_scale = pitch
 	paddle_hit_player.play()
+	room_player.stream = _rooms[core][HIT_ROOM_GROUP[bucket]]
+	room_player.volume_db = clampf(volume - drop * float(ROOM_DROP_SHARE.get(_venue, 0.4)), -40.0, 16.0)
+	room_player.pitch_scale = pitch
+	room_player.play()
 
-static func hit_pitch_scale(speed: float) -> float:
-	return lerpf(0.90, 1.16, pow(clampf(speed / 22.0, 0.0, 1.0), 0.8))
+## Nearest baked speed bucket, on a log scale (hit loudness and brightness follow speed ratios).
+static func hit_speed_bucket(speed: float) -> int:
+	var best: = 0
+	for i in HIT_SPEEDS.size():
+		if absf(log(speed / HIT_SPEEDS[i])) < absf(log(speed / HIT_SPEEDS[best])):
+			best = i
+	return best
 
-## Dink: short, hollow, low-energy tick (a quick sine knock plus a breath of filtered noise).
-func _create_dink_sound_at(quality: float) -> AudioStreamWAV:
-	var rng: = RandomNumberGenerator.new()
-	rng.seed = 9100 + int(quality * 100.0)
-	var samples: = PackedByteArray()
-	var frames: = int(AUDIO_SAMPLE_RATE * 0.085)
-	var lp: = 0.0
-	var base: = lerpf(760.0, 980.0, quality)
-	for i in frames:
-		var t: = float(i) / AUDIO_SAMPLE_RATE
-		var tone: = sin(TAU * base * t) * exp(-t * 85.0) + 0.45 * sin(TAU * base * 1.52 * t) * exp(-t * 130.0)
-		lp = lerpf(lp, rng.randf_range(-1.0, 1.0), 0.35)
-		var tick: = lp * exp(-t * 260.0) * 0.5
-		_append_sample(samples, clampf((tone * 0.55 + tick) * minf(t / 0.0006, 1.0), -1.0, 1.0) * 0.8)
-	_fade_short_tail(samples)
-	var wave: = _new_wave()
-	wave.data = samples
-	return wave
+## A hit across the net is quieter (part of the inverse-distance drop, capped), the same shape.
+func _distance_drop_db() -> float:
+	var ball: = get_parent() as Node3D
+	var camera: = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if ball == null or camera == null:
+		return 0.0
+	var distance: = camera.global_position.distance_to(ball.global_position)
+	if distance <= NEAR_HIT_DISTANCE:
+		return 0.0
+	return minf(20.0 * log(distance / NEAR_HIT_DISTANCE) / log(10.0) * FAR_HIT_FALLOFF, FAR_HIT_MAX_DROP_DB)
 
+## Loudness by shot speed: build 236's curve made louder (player choice): +6 dB on a dink
+## rising to +10 dB from a drive up. Must match game_volume_db in tools/make_ball_sounds.py,
+## which holds each baked hit just under full scale at this volume (hard hits come out denser).
 static func impact_volume_db(speed: float) -> float:
-
-	return lerpf(-19.0, -7.0, pow(clampf(speed / 18.0, 0.0, 1.0), 0.62))
+	var base: = lerpf(-7.0, 5.0, pow(clampf(speed / 18.0, 0.0, 1.0), 0.62))
+	return base + 6.0 + 4.0 * smoothstep(2.0, 8.0, speed)
 
 func on_floor_bounce(speed: float) -> void :
 
 	if not is_finite(speed) or speed <= 0.0 or not can_process(): return
+	_ensure_venue()
 	if bounce_player and not _court_pool.is_empty():
-		var volume = clamp(-8.0 + (speed / 15.0) * 8.0 + court_weight_tune * 1.2, -12.0, 2.0)
-		bounce_player.stream = _court_pool[_court_speed_bucket(speed)]
+		var volume = clamp(-5.0 + (speed / 15.0) * 8.0 + court_weight_tune * 1.2, -9.0, 3.0)
+		var bucket: = _court_speed_bucket(speed)
+		bounce_player.stream = _court_take(bucket)
 		bounce_player.volume_db = volume
 		bounce_player.pitch_scale = _audio_rng.randf_range(0.995, 1.005)
 		_place_impact_player(bounce_player)
 		bounce_player.play()
+		room_player.stream = _bounce_rooms[BOUNCE_ROOM_GROUP[bucket]]
+		room_player.volume_db = volume + BOUNCE_ROOM_DB
+		room_player.pitch_scale = bounce_player.pitch_scale
+		room_player.play()
+
+func _court_take(bucket: int) -> AudioStreamWAV:
+	return _court_pool[bucket * BOUNCE_VARIANTS + _audio_rng.randi() % BOUNCE_VARIANTS]
 
 static func _court_speed_bucket(speed: float) -> int:
 	if speed < 2.0: return 0
@@ -486,12 +512,13 @@ func on_body_entered(body: Node, ball_position_y: float, ball_velocity: Vector3)
 
 	var speed = ball_velocity.length()
 	if not is_finite(speed) or speed <= 0.0: return
+	_ensure_venue()
 	var is_tape_hit = ball_position_y >= 0.82
 	var bucket: = 0 if speed < 4.5 else (1 if speed < 10.5 else 2)
 	var pool: = _net_tape_pool if is_tape_hit else _net_mesh_pool
 	if pool.is_empty(): return
 	net_hit_player.stream = pool[bucket]
-	net_hit_player.volume_db = clamp(-11.0 + speed * 0.55, -12.0, -3.0)
+	net_hit_player.volume_db = clamp(-8.0 + speed * 0.55, -9.0, 0.0)
 	net_hit_player.pitch_scale = _audio_rng.randf_range(0.995, 1.005)
 	_place_impact_player(net_hit_player)
 	net_hit_player.play()
@@ -523,259 +550,6 @@ func _append_sample(samples: PackedByteArray, value: float) -> void :
 	var sample = int(clamp(value * 32767.0, -32768.0, 32767.0))
 	samples.append(sample & 255)
 	samples.append((sample >> 8) & 255)
-
-func _fade_short_tail(samples: PackedByteArray) -> void :
-
-
-	var frames: = samples.size() / 2
-	var release: = mini(int(AUDIO_SAMPLE_RATE * 0.004), frames)
-	for index in range(release):
-		var offset: = (frames - release + index) * 2
-		var gain: = 1.0 - float(index) / maxf(float(release - 1), 1.0)
-		samples.encode_s16(offset, roundi(float(samples.decode_s16(offset)) * gain))
-
-func _exp_env(t: float, attack: float, decay_start: float, decay_rate: float) -> float:
-	if t < attack:
-		return t / max(attack, 0.0001)
-	if t < decay_start:
-		return 1.0
-	return exp( - (t - decay_start) * decay_rate)
-
-
-
-
-func _create_paddle_sound(
-	duration: float, 
-	amplitude: float, 
-	_mode_gain: float, 
-	_body_gain: float, 
-	_click_gain: float, 
-	_ring_gain: float, 
-	mode_decay: float, 
-	body_decay: float, 
-	attack: float, 
-	mode_pitch_scale: float, 
-	body_pitch_scale: float
-) -> AudioStreamWAV:
-	var wave = _new_wave()
-	var samples = PackedByteArray()
-	var metallic_scale = 1.0 + paddle_metallic_tune * 0.9
-	var anti_metallic_scale = 1.0 - paddle_metallic_tune * 0.45
-	var _pitch_scale = 1.0 + paddle_pitch_tune * 0.24 - max(paddle_sub_pitch_tune, 0.0) * 0.1
-	var _sub_pitch_scale = 0.78 + paddle_sub_pitch_tune * 0.18
-	var _pitch_blend = max(paddle_pitch_blend_tune, 0.0)
-	var _low_pitch_blend = max( - paddle_pitch_blend_tune, 0.0)
-	var _upper_pitch_scale = 1.0 + paddle_upper_pitch_tune * 0.22
-	var _body_pitch_scale_tune = 1.0 + paddle_body_pitch_tune * 0.2
-	var _hollow_pitch_scale = 1.0 + paddle_hollow_pitch_tune * 0.24
-	var _ring_scale = (1.0 + paddle_ring_tune * 0.8) * metallic_scale
-	var _body_scale = (1.0 + paddle_body_tune * 0.7 + paddle_wood_tune * 0.35) * anti_metallic_scale
-	var tail_scale = 1.0 + paddle_tail_tune * 0.75
-	var _attack_scale = 1.0 + paddle_attack_tune * 0.55
-	var _compress_scale = 1.0 + paddle_compress_tune * 0.28
-	var _presence_scale = (1.0 + paddle_presence_tune * 0.55) * (1.0 + paddle_metallic_tune * 0.45)
-	var dead_scale = 1.0 + paddle_dead_tune * 0.9
-	var tuned_amplitude = amplitude
-	var echo_mix = max(paddle_echo_tune, 0.0)
-	var echo_delay_a = 0.032 + echo_mix * 0.016
-	var echo_delay_b = 0.057 + echo_mix * 0.026
-
-	var tail_extra = 0.012 if echo_mix <= 0.0 else (0.028 * tail_scale + echo_delay_b + 0.04)
-	var num_samples = int((duration + tail_extra) * AUDIO_SAMPLE_RATE)
-	var _peak_window = 0.0045
-	var _wood_scale = (1.0 + paddle_wood_tune * 0.45) * anti_metallic_scale
-	var _damp_scale = (1.0 + paddle_damp_tune * 0.85) * dead_scale
-	var _noise_scale = (1.0 + paddle_noise_tune * 0.9) / dead_scale
-	var _hollow_scale = 1.0 + paddle_hollow_tune * 0.9
-	var _clack_scale = (1.0 + paddle_clack_tune * 0.9) * (1.0 + paddle_metallic_tune * 0.35)
-	var _rumble_scale = 1.0 + paddle_rumble_tune * 0.95
-	var _crackle_scale = (1.0 + paddle_crackle_tune * 1.1) * (1.0 + paddle_metallic_tune * 0.55)
-	var _reflection_scale = ((1.0 + paddle_reflection_tune * 0.7) * (1.0 + paddle_metallic_tune * 0.25)) / dead_scale
-	var _sweet_spot_scale = 1.0 + paddle_sweet_spot_tune * 0.8
-	var _off_center_scale = 1.0 - paddle_sweet_spot_tune * 0.55
-	var _core_softness_scale = 1.0 + paddle_core_softness_tune * 0.8
-	var variation_scale = 1.0 + paddle_variation_tune * 0.8
-	var reflection_a_delay = 0.0075 + paddle_reflection_tune * 0.0015
-	var reflection_b_delay = 0.014 + paddle_reflection_tune * 0.003
-	var _hit_variation = (_audio_rng.randf() * 2.0 - 1.0) * 0.018 * variation_scale
-	var click_noise_state = 0.0
-	var crackle_noise_state = 0.0
-	var dry_signal: PackedFloat32Array = PackedFloat32Array()
-	dry_signal.resize(num_samples)
-
-	var chirp_scale = max(paddle_chirp_tune, 0.0) * 0.8 + 0.15
-	var _helmholtz_scale = 1.0 + paddle_helmholtz_tune * 0.6
-	var contact_duration = 0.002
-
-
-
-
-
-	var strike_decay = mode_decay
-	var helmholtz_decay = mode_decay * 1.4
-
-	for i in range(num_samples):
-		var t = float(i) / AUDIO_SAMPLE_RATE
-		click_noise_state = lerp(click_noise_state, _audio_rng.randf() * 2.0 - 1.0, 0.18)
-		crackle_noise_state = lerp(crackle_noise_state, _audio_rng.randf() * 2.0 - 1.0, 0.32)
-
-
-		var strike_env_val = _exp_env(t, attack, attack, strike_decay)
-		var mode_env_val = _exp_env(t, attack, attack, mode_decay)
-		var body_env_val = _exp_env(t, attack * 0.7, attack * 0.7, body_decay)
-		var helmholtz_env_val = _exp_env(t, attack * 0.5, attack * 0.5, helmholtz_decay)
-		var click_env_val = exp( - t * strike_decay * 2.5)
-
-
-		var chirp_factor = 1.0
-		if t < contact_duration:
-			var contact_phase = t / contact_duration
-			chirp_factor = 1.0 + (1.0 - contact_phase) * (CONTACT_CHIRP_RANGE / BALL_STRIKE_FREQ) * chirp_scale
-
-
-		var pitch_delta = 1.0 + paddle_pitch_tune * 0.12
-		var body_pitch_delta = 1.0 + paddle_body_pitch_tune * 0.1
-
-
-		var sf = mode_pitch_scale * pitch_delta * chirp_factor
-
-		var strike = sin(t * BALL_STRIKE_FREQ * sf * TAU) * 0.381
-		var strike_harm = sin(t * BALL_STRIKE_FREQ * 1.5 * sf * TAU) * 0.011
-
-
-		var mf = mode_pitch_scale * pitch_delta * chirp_factor
-		var pmode = sin(t * PADDLE_MODE_FREQ * mf * TAU) * 0.138
-		var pmode_sub = sin(t * PADDLE_MODE_FREQ * 0.92 * mf * TAU) * 0.035
-		var pmode_upper = sin(t * PADDLE_MODE_FREQ * 1.12 * mf * TAU) * 0.027
-		var ring = sin(t * PADDLE_RING_FREQ * mf * TAU) * 0.04
-
-
-		var bf = body_pitch_scale * body_pitch_delta
-		var body_total = (
-			sin(t * BODY_LOW_FREQ * bf * TAU) * 0.187 + 
-			sin(t * BODY_FREQ * bf * TAU) * 0.226 + 
-			sin(t * BODY_MID_FREQ * bf * TAU) * 0.226 + 
-			sin(t * BODY_UPPER_FREQ * bf * TAU) * 0.187
-		)
-
-
-		var helmholtz = sin(t * BALL_HELMHOLTZ_FREQ * 0.9 * mf * TAU) * 0.558
-		var helmholtz_sub = sin(t * BALL_HELMHOLTZ_FREQ * 0.79 * mf * TAU) * 0.222
-		var shell_vib = sin(t * BALL_SHELL_FREQ * 0.9 * mf * TAU) * 0.14
-
-
-		var foam = sin(t * 886.0 * pitch_delta * TAU) * exp( - t * 140.0) * 0.257
-
-
-		var hi_burst = sin(t * 2500.0 * sf * TAU) * exp( - t * 200.0) * 0.33
-
-
-
-		var broad_click = click_noise_state * click_env_val * 0.36
-
-
-		var combined = (
-			(strike + strike_harm) * strike_env_val * _mode_gain + 
-			(pmode + pmode_sub + pmode_upper) * mode_env_val * _mode_gain + 
-			body_total * body_env_val * _body_gain + 
-			(helmholtz + helmholtz_sub + shell_vib) * helmholtz_env_val + 
-			ring * exp( - t * mode_decay * 1.2) * minf(_ring_gain * 6.0, 0.3) + 
-			foam + 
-			broad_click * (0.65 + _click_gain * 2.0) + 
-			hi_burst * (0.7 + _click_gain)
-		)
-
-
-
-
-		if t > reflection_a_delay:
-			var ta = t - reflection_a_delay
-			var reflect_a_env = exp( - ta * 120.0)
-			var reflect_a = (
-				sin(ta * BALL_STRIKE_FREQ * sf * TAU) * 0.12 + 
-				sin(ta * PADDLE_MODE_FREQ * mf * TAU) * 0.04 + 
-				sin(ta * BODY_MID_FREQ * bf * TAU) * 0.05
-			) * reflect_a_env
-			combined += reflect_a * 0.04
-
-		if t > reflection_b_delay:
-			var tb = t - reflection_b_delay
-			var reflect_b_env = exp( - tb * 150.0)
-			var reflect_b = (
-				sin(tb * BALL_STRIKE_FREQ * sf * TAU) * 0.1 + 
-				sin(tb * BALL_HELMHOLTZ_FREQ * mf * TAU) * 0.03
-			) * reflect_b_env
-			combined += reflect_b * 0.02
-
-		dry_signal[i] = combined * tuned_amplitude
-
-	var echo_samples_a = int(echo_delay_a * AUDIO_SAMPLE_RATE)
-	var echo_samples_b = int(echo_delay_b * AUDIO_SAMPLE_RATE)
-	var echo_gain_a = echo_mix * 0.16
-	var echo_gain_b = echo_mix * 0.1
-	var room_gain = max(paddle_reflection_tune, 0.0) * 0.035
-	for i in range(num_samples):
-		var sample_value = dry_signal[i]
-		if room_gain > 0.0:
-			var room_index = i - int(0.028 * AUDIO_SAMPLE_RATE)
-			if room_index >= 0:
-				sample_value += dry_signal[room_index] * room_gain
-		if echo_gain_a > 0.0:
-			var delayed_a = i - echo_samples_a
-			if delayed_a >= 0:
-				var echo_env_a = exp( - float(delayed_a) / AUDIO_SAMPLE_RATE * 18.0)
-				var echo_a = dry_signal[delayed_a]
-				if delayed_a > 0:
-					echo_a = (echo_a + dry_signal[delayed_a - 1]) * 0.5
-				sample_value += echo_a * echo_gain_a * echo_env_a
-		if echo_gain_b > 0.0:
-			var delayed_b = i - echo_samples_b
-			if delayed_b >= 0:
-				var echo_env_b = exp( - float(delayed_b) / AUDIO_SAMPLE_RATE * 24.0)
-				var echo_b = dry_signal[delayed_b]
-				if delayed_b > 1:
-					echo_b = (echo_b + dry_signal[delayed_b - 1] + dry_signal[delayed_b - 2]) / 3.0
-				sample_value += echo_b * echo_gain_b * echo_env_b
-		var fade_out: = clampf(float(num_samples - 1 - i) / (AUDIO_SAMPLE_RATE * 0.004), 0.0, 1.0)
-		_append_sample(samples, tanh(sample_value * 0.92) * 0.82 * fade_out)
-
-	wave.data = samples
-	return wave
-
-
-
-func _create_thock_sound_at(speed: float, hit_quality: float) -> AudioStreamWAV:
-	var speed_ratio: float = clamp(speed / 12.0, 0.0, 1.0)
-	var pitch_var: float = lerp(-0.18, 0.03, hit_quality) * (1.0 - hit_quality * 0.75)
-	var body_decay_v: float = lerp(22.0 + hit_quality * 58.0, 60.0 + hit_quality * 97.0, 0.5)
-	var body_pitch_v: float = lerp(0.75, 1.0, hit_quality)
-	var dur_v: float = lerp(0.032 + hit_quality * 0.008, 0.05 + hit_quality * 0.022, 0.5)
-	return _create_paddle_sound(
-		dur_v, 0.56, 1.0, 1.0, 0.12, 0.025, 68.5, body_decay_v, 0.0002, 
-		1.0 + speed_ratio * 0.02 + pitch_var, body_pitch_v
-	)
-
-func _create_volley_sound_at(hit_quality: float) -> AudioStreamWAV:
-	var pitch_var: float = lerp(-0.2, 0.02, hit_quality) * (1.0 - hit_quality * 0.65)
-	var body_decay_v: float = lerp(18.0 + hit_quality * 45.0, 50.0 + hit_quality * 93.0, 0.5)
-	var body_pitch_v: float = lerp(0.7, 0.97, hit_quality)
-	var dur_v: float = lerp(0.032 + hit_quality * 0.004, 0.052 + hit_quality * 0.016, 0.5)
-	return _create_paddle_sound(
-		dur_v, 0.44, 0.85, 0.95, 0.06, 0.008, 61.3, body_decay_v, 0.00035, 
-		0.96 + pitch_var, body_pitch_v
-	)
-
-func _create_smash_sound_at(hit_quality: float) -> AudioStreamWAV:
-	var pitch_var: float = lerp(-0.1, 0.04, hit_quality) * (1.0 - hit_quality * 0.7)
-	var body_decay_v: float = lerp(35.0 + hit_quality * 65.0, 80.0 + hit_quality * 77.0, 0.5)
-	var body_pitch_v: float = lerp(0.8, 1.01, hit_quality)
-	var dur_v: float = lerp(0.022 + hit_quality * 0.005, 0.034 + hit_quality * 0.014, 0.5)
-	return _create_paddle_sound(
-		dur_v, 0.68, 1.1, 0.9, 0.18, 0.05, 50.0, body_decay_v, 0.00015, 
-		1.03 + pitch_var, body_pitch_v
-	)
-
-
 
 func _create_rim_hit_sound_at(hit_quality: float) -> AudioStreamWAV:
 
@@ -868,123 +642,5 @@ func _create_frame_hit_sound_at(hit_quality: float) -> AudioStreamWAV:
 		)
 		_append_sample(samples, combined * 0.46)
 
-	wave.data = samples
-	return wave
-
-
-
-func _create_thock_sound(speed: float) -> AudioStreamWAV:
-	return _create_thock_sound_at(speed, sqrt(_audio_rng.randf()))
-
-func _create_volley_sound() -> AudioStreamWAV:
-	return _create_volley_sound_at(_audio_rng.randf())
-
-func _create_smash_sound() -> AudioStreamWAV:
-	var hit_quality: float = pow(_audio_rng.randf(), 0.4)
-	var pitch_var: float = _audio_rng.randf_range(-0.1, 0.04) * (1.0 - hit_quality * 0.7)
-	var body_decay_v: float = _audio_rng.randf_range(35.0 + hit_quality * 65.0, 80.0 + hit_quality * 77.0)
-	var body_pitch_v: float = lerp(0.8, 1.01, hit_quality) + _audio_rng.randf_range(-0.02, 0.02)
-	var dur_v: float = _audio_rng.randf_range(0.022 + hit_quality * 0.005, 0.034 + hit_quality * 0.014)
-	return _create_paddle_sound(
-		dur_v, 
-		0.68, 
-		1.1, 
-		0.9, 
-		0.18, 
-		0.05, 
-		50.0, 
-		body_decay_v, 
-		0.00015, 
-		1.03 + pitch_var, 
-		body_pitch_v
-	)
-
-func _create_court_bounce_sound(speed: float) -> AudioStreamWAV:
-
-
-
-	var speed_ratio = clamp(speed / 10.0, 0.0, 1.0)
-	var wave = _new_wave()
-	var samples = PackedByteArray()
-	var court_tone_scale = 1.0 + court_snap_tune * 0.12
-	var court_weight_scale = 1.0 + court_weight_tune * 0.55
-	var court_amp_scale = 1.0 + court_weight_tune * 0.12
-	var court_decay_scale = 1.0 + court_decay_tune * 0.8
-	var court_hardness_scale = 1.0 + court_hardness_tune * 0.65
-	var court_surface_scale = 1.0 + court_surface_tune * 0.35
-	var duration = 0.02 + speed_ratio * 0.008 + max(court_decay_tune, 0.0) * 0.006
-	var num_samples = int(duration * AUDIO_SAMPLE_RATE)
-
-	for i in range(num_samples):
-		var t = float(i) / AUDIO_SAMPLE_RATE
-
-		var thwack_env = _exp_env(t, max(0.0006 - court_snap_tune * 0.0002, 0.0002), 0.0006, (125.0 + court_snap_tune * 18.0) / court_decay_scale)
-		var weight_env = _exp_env(t, 0.0004, 0.0016 * court_decay_scale, 48.0 / court_decay_scale)
-		var click_env = exp( - t * (180.0 + court_snap_tune * 35.0 + court_hardness_tune * 40.0))
-
-
-		var thwack = sin(t * COURT_BOUNCE_FREQ * court_tone_scale * court_hardness_scale * court_surface_scale * TAU) * 0.65
-		var thwack_upper = sin(t * COURT_BOUNCE_UPPER_FREQ * court_tone_scale * court_hardness_scale * court_surface_scale * TAU) * 0.22
-
-		var weight = sin(t * COURT_BOUNCE_BODY_FREQ * TAU) * 0.55
-		var weight_sub = sin(t * (COURT_BOUNCE_BODY_FREQ * 0.72) * TAU) * 0.18
-
-		var slap = sin(t * 920.0 * court_hardness_scale * court_surface_scale * TAU) * 0.1
-
-		var ball_ring = sin(t * BALL_HELMHOLTZ_FREQ * 0.85 * TAU) * 0.06
-		var click = (_audio_rng.randf() * 2.0 - 1.0) * click_env
-		var combined = (
-			(thwack + thwack_upper) * 0.52 * thwack_env + 
-			(weight + weight_sub) * 0.32 * court_weight_scale * weight_env + 
-			ball_ring * 0.15 * thwack_env + 
-			slap * max(court_hardness_tune, 0.0) * 0.3 * thwack_env + 
-			click * (0.035 + court_snap_tune * 0.015 + court_hardness_tune * 0.008)
-		)
-		_append_sample(samples, combined * (0.45 + speed_ratio * 0.12) * court_amp_scale)
-
-	_fade_short_tail(samples)
-	wave.data = samples
-	return wave
-
-func _create_net_tape_sound(speed: float) -> AudioStreamWAV:
-	var speed_ratio = clamp(speed / 10.0, 0.0, 1.0)
-	var wave = _new_wave()
-	var samples = PackedByteArray()
-	var duration = 0.045 + speed_ratio * 0.012
-	var num_samples = int(duration * AUDIO_SAMPLE_RATE)
-
-	for i in range(num_samples):
-		var t = float(i) / AUDIO_SAMPLE_RATE
-		var attack_env = _exp_env(t, 0.0015, 0.0035, 42.0)
-		var tape = sin(t * NET_TAPE_FREQ * TAU) * 0.58
-		var tape_low = sin(t * 430.0 * TAU) * 0.24
-		var flap = (_audio_rng.randf() * 2.0 - 1.0) * exp( - t * 34.0)
-		var combined = (tape + tape_low) * 0.52 * attack_env + flap * 0.1
-		_append_sample(samples, combined * (0.42 + speed_ratio * 0.1))
-
-	_fade_short_tail(samples)
-	wave.data = samples
-	return wave
-
-func _create_net_mesh_sound(speed: float) -> AudioStreamWAV:
-	var speed_ratio = clamp(speed / 10.0, 0.0, 1.0)
-	var wave = _new_wave()
-	var samples = PackedByteArray()
-	var duration = 0.07 + speed_ratio * 0.02
-	var num_samples = int(duration * AUDIO_SAMPLE_RATE)
-
-	for i in range(num_samples):
-		var t = float(i) / AUDIO_SAMPLE_RATE
-		var stretch_env = _exp_env(t, 0.0025, 0.006, 28.0)
-		var rustle_env = exp( - t * 18.0)
-		var rustle = (_audio_rng.randf() * 2.0 - 1.0) * (
-			0.6 * sin(t * NET_MESH_FREQ * TAU) + 
-			0.4 * sin(t * 5400.0 * TAU)
-		)
-		var body = sin(t * 320.0 * TAU) * 0.14
-		var combined = rustle * 0.22 * rustle_env + body * 0.18 * stretch_env
-		_append_sample(samples, combined * (0.34 + speed_ratio * 0.08))
-
-	_fade_short_tail(samples)
 	wave.data = samples
 	return wave
