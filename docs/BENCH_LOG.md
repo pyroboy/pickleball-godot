@@ -3946,3 +3946,11 @@ Fill in each Verdict after reading the result.
 - Data:
   - Points 1 (double_bounce 1) | rally 7.2s, between 7.7s, serve wait 0.8s | serves 2, faulted at the hit 0
 - Verdict: IDENTICAL to b5_ai_off: the dink-fit tag reaches the human seat only.
+
+## 2026-11-30 12:47 · b3_ai · bench
+- Objective: B3.1 visual-only check: all-AI play IDENTICAL with contact vibration added
+- Seeds: 1 × 60 s · wall 12 s
+- Base: b5_ai_on: IDENTICAL within 1.00 mm
+- Data:
+  - Points 1 (double_bounce 1) | rally 7.2s, between 7.7s, serve wait 0.8s | serves 2, faulted at the hit 0
+- Verdict: IDENTICAL to b5_ai_on: contact vibration is presentation only.

@@ -645,6 +645,9 @@ func _setup_subsystems() -> void :
 	var hit_fx = preload("res://scripts/fx/hit_fx.gd").new()   # hit light, sparks, sprites by shot tier
 	add_child(hit_fx)
 	hit_fx.setup(self, match_feel)
+	var contact_haptic = preload("res://scripts/fx/contact_haptic.gd").new()   # your hits vibrate by tier (docs/FUN_PLAN.md B3.1)
+	add_child(contact_haptic)
+	contact_haptic.setup(self, match_feel)
 	var body_hit_fx = preload("res://scripts/fx/body_hit_fx.gd").new()
 	add_child(body_hit_fx)
 	body_hit_fx.setup(self)

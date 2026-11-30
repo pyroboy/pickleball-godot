@@ -4,6 +4,7 @@ extends RefCounted
 const COUNTDOWN_HORIZON: = 1.5
 const PULSE_DURATION_MS: = 35
 const PULSE_AMPLITUDE: = 0.45
+const SOFT_WITH_CONTACT := 0.55   # release pulse scale while each hit also vibrates
 const FLASH_DURATION_USEC: = 180000
 var active: = false
 var ready: = false
@@ -51,7 +52,8 @@ func update(state: Dictionary, held: bool, vibration_enabled: bool) -> void :
 			_pulsed_flight = flight_id
 
 			_flash_started_usec = Time.get_ticks_usec()
-			if vibration_enabled: _vibration_dispatch.call(PULSE_DURATION_MS, PULSE_AMPLITUDE)
+			# Softer while contact vibration is on (docs/FUN_PLAN.md B3.1): the hit's own pulse follows.
+			if vibration_enabled: _vibration_dispatch.call(PULSE_DURATION_MS, PULSE_AMPLITUDE * (SOFT_WITH_CONTACT if preload("res://scripts/fx/contact_haptic.gd").enabled() else 1.0))
 			var tree: = Engine.get_main_loop() as SceneTree
 			var ui_sounds: Node = tree.root.get_node_or_null("Settings/UiSounds") if tree != null else null
 			if ui_sounds != null: ui_sounds.ready_tick()

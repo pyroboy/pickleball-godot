@@ -311,6 +311,7 @@ func _build_gameplay_tab() -> ScrollContainer:
 	_slider_row(v, "Extra AI reaction delay (s)", "gameplay.reaction_delay", 0.0, 0.5, 0.02)
 	_checkbox_row(v, "Reaction Hit Button (Easy mode)", "gameplay.reaction_button")
 	_checkbox_row(v, "Vibrate when release is ready", "gameplay.timing_vibration")
+	_checkbox_row(v, "Vibrate on each hit", "gameplay.contact_vibration")
 	_checkbox_row(v, S5_WORDS.left_label, "gameplay.left_handed")
 	v.add_child(_muted_note("S5LeftHandedNote", S5_WORDS.left_note))
 	_option_row(v, S2_WORDS.aim_label, "gameplay.aim_speed", S2_WORDS.aim_options)

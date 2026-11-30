@@ -56,6 +56,7 @@ const DEFAULTS: Dictionary = {
 	"gameplay.reaction_delay": 0.0, 
 	"gameplay.reaction_button": true, 
 	"gameplay.timing_vibration": true, 
+	"gameplay.contact_vibration": true,   # your hits vibrate by shot tier (scripts/fx/contact_haptic.gd); also softens the release buzz
 	"gameplay.aim_focus_seconds": 3.0,
 	"gameplay.aim_speed": 2,      # (default Short since docs/FUN_PLAN.md B4.1) 0 Casual (aim slow motion, gameplay.aim_focus_seconds long), 1 Real speed (none), 2 Short window (0.3 s); read by solo_aim_focus.gd
 	"gameplay.match_format": 2,   # (default Rally to 7 since docs/FUN_PLAN.md B4.1: a short first match where every rally scores) 0 To 11 side-out, 1 Side-out to 7, 2 Rally scoring to 7; read by match_format.gd and open play
