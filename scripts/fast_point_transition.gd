@@ -5,6 +5,10 @@ const Budget=preload("res://scripts/live_arm_budget.gd")
 const Foot=preload("res://scripts/pose_foot_contacts.gd")
 const TOLERANCE:float=.00002
 const MOVE_ACTIONS=["move_left","move_right","move_up","move_down"]
+# The cover is a pixel wipe (shaders/point_wipe.gdshader), its colour's alpha the progress, over
+# WIPE_SECONDS each way (user, build 248: the 0.18 s fade to black was too fast and ugly).
+const WIPE_SECONDS:float=.5
+const WipeShader=preload("res://shaders/point_wipe.gdshader")
 var game
 var scene_id:int=0
 var finalized_token:int=-1
@@ -43,7 +47,15 @@ func setup(owner)->void:
  canvas=CanvasLayer.new();canvas.layer=50;add_child(canvas)
  cover=ColorRect.new();cover.name="QuickPointCover";cover.color=Color(0.025,0.04,0.06,0.0);cover.mouse_filter=Control.MOUSE_FILTER_STOP
  cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);canvas.add_child(cover)
- label=Label.new();label.name="QuickPointStatus";label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART;label.add_theme_font_size_override("font_size",24);label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);cover.add_child(label)
+ var wipe:=ShaderMaterial.new();wipe.shader=WipeShader
+ wipe.set_shader_parameter("block_px",maxf(12.0,roundf(get_viewport().get_visible_rect().size.y/64.0)))
+ cover.material=wipe
+ label=Label.new();label.name="QuickPointStatus";label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;label.add_theme_font_size_override("font_size",24)
+ # The next-point call on a pixel pill in the middle of the wipe.
+ var pill:=StyleBoxFlat.new();pill.bg_color=Color(0.07,0.11,0.16);pill.border_color=Color(0.82,0.95,0.36);pill.set_border_width_all(3);pill.set_corner_radius_all(0)
+ pill.content_margin_left=22;pill.content_margin_right=22;pill.content_margin_top=12;pill.content_margin_bottom=12
+ label.add_theme_stylebox_override("normal",pill)
+ label.set_anchors_and_offsets_preset(Control.PRESET_CENTER);label.grow_horizontal=Control.GROW_DIRECTION_BOTH;label.grow_vertical=Control.GROW_DIRECTION_BOTH;cover.add_child(label)
  canvas.visible=false
  _sync_pause_button()
 func _sync_pause_button()->bool:
@@ -187,8 +199,8 @@ func _perf_physics_process(delta:float) -> void:
    if phase_elapsed>=.60 and _recovery_complete():_note("COVER")
    elif phase_elapsed>=2.0:_physical_fallback("ongoing supported recovery")
   "COVER":
-   cover.color.a=clampf(phase_elapsed/.18,0.0,1.0);label.modulate.a=cover.color.a
-   if phase_elapsed>=.18:_note("COVER_WAIT")
+   cover.color.a=clampf(phase_elapsed/WIPE_SECONDS,0.0,1.0);label.modulate.a=smoothstep(.55,1.0,cover.color.a)
+   if phase_elapsed>=WIPE_SECONDS:_note("COVER_WAIT")
   "COVER_WAIT":
    last_report.presentation_wait_seconds+=delta
    if _draw_acknowledged():
@@ -211,9 +223,9 @@ func _perf_physics_process(delta:float) -> void:
    if not report.valid:_block("current service presentation rejected",report);return
    last_report.initial_admission=report;_note("REVEAL")
   "REVEAL":
-   cover.color.a=1.0-clampf(phase_elapsed/.18,0.0,1.0);label.modulate.a=cover.color.a
+   cover.color.a=1.0-clampf(phase_elapsed/WIPE_SECONDS,0.0,1.0);label.modulate.a=smoothstep(.55,1.0,cover.color.a)
    if not _support_report().valid:_block("support changed during reveal");return
-   if phase_elapsed>=.18:_note("REVEAL_WAIT")
+   if phase_elapsed>=WIPE_SECONDS:_note("REVEAL_WAIT")
   "REVEAL_WAIT":
    last_report.presentation_wait_seconds+=delta
    if _draw_acknowledged():
