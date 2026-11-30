@@ -157,6 +157,25 @@ duplicating it.
 no gameplay files, so they can go in between whenever a gameplay brick is waiting on its bench
 or the phone.
 
+## Build status (2026-11-30)
+
+| Brick | State | Proof |
+|---|---|---|
+| B0 log notes | done | `human_swing_end` on every press, `match_settings` on phone play. The phone session itself is still to play |
+| B4.1 first-match defaults | done | rally to 7, Quick reset, Short aim for new players; benches keep the old setup |
+| B1a short-step footwork | done, switch `short_ball_footwork` | human seat: hits 13 → 21, UNCOVERED 6 → 4; all-AI IDENTICAL |
+| B2.1 landing ring | done | ring stays during timing, grey NO TIME, SHORT; plays the same back to back |
+| B1b honest failure | stamps done | TOO FAR / TOO LATE / PARTNER'S, and a cause in the banner for a ball that died on your side. The lunge animation is not built |
+| B1c claim | done, switch `claim_travel_time` | human seat: UNCOVERED 2 → 0, rallies 8.4 → 14.2 shots; all-AI IDENTICAL |
+| B2.2 | ring timer and own stamina bar done | YOU ring closes at the release moment. Mine / Yours stays parked |
+| B5.1 dink fit | done, switch `human_dink_fit` | soft apex median 0.43 → 0.25 m. AI attacks 0 of 9 replies, too few to tune B5.2 on |
+| B3.1 contact vibration | done | `tools/contact_haptic_tests.gd`; all-AI IDENTICAL |
+| B3.2-B3.4 | not built | the puff is the effects session's work; the sound ladder and card hold wait for the other sessions' uncommitted audio and card-rig edits |
+| B4.2 ladder | suggestion done | result screen offers one level step. The "partner one level up" part is not built |
+| B4.3 Easy patience | done, switch `easy_patience_mono` | inconclusive: the code was never reached in a 180 s bench |
+
+Next: one phone session on a build with all of this (B0), then fill in the scoreboard.
+
 ## Scoreboard
 
 Measured on the phone, default level, first 3 matches. B0 fills in today's values.
