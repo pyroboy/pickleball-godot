@@ -8,6 +8,14 @@ extends Node3D
 ## station. Courtside: team benches with towels and bottles, an umpire chair, a ball cart and
 ## potted plants.
 ##
+## Light and air: the sun comes in through the window band on one side (the side behind-left
+## of the camera, which swaps with a change of ends) and lands as striped warm patches on the
+## floor, the far wall and the furniture; in the hall's haze each pane shows as a soft shaft
+## (shaders/club_light_shafts.gdshader) and dust motes glint inside them
+## (shaders/club_dust.gdshader). One shared trace (shaders/club_sun_window.gdshaderinc) decides
+## what the sun reaches, so patches, shafts and dust agree. A light distance haze softens the
+## far end and the roof. Their clocks are fed from here, so a pause stops them.
+##
 ## Same contract as the barangay world (scripts/environment/barangay_world.gd): nothing has
 ## collision, nothing goes under a player, nothing writes game state, no randomness from the
 ## global generator. Static props are one merged mesh, the glowing parts (LED panels, window
@@ -26,6 +34,9 @@ const Sun := preload("res://scripts/graphics/sun_light.gd")
 const ShadowMask := preload("res://scripts/graphics/shadow_mask.gd")
 const MaterialPrewarm := preload("res://scripts/graphics/material_prewarm.gd")
 const PixelFont := preload("res://assets/fonts/arjo_pixel.fnt")
+const ShaftShader := preload("res://shaders/club_light_shafts.gdshader")
+const DustShader := preload("res://shaders/club_dust.gdshader")
+const PixelPost := preload("res://scripts/graphics/pixel_post.gd")
 
 const HALF := Vector2(11.0, 18.0)       # inside of the walls (x, z), m
 const HEIGHT := 12.0                    # ceiling; the match camera tops out near 10.2 m
@@ -37,6 +48,12 @@ const COURT_HALF := Vector2(3.05, 6.705)
 const RUNOFF_HALF := Vector2(5.2, 9.75)        # 34 x 64 ft, the recommended play area
 const BAYS := [-15.0, -9.0, -3.0, 3.0, 9.0, 15.0]   # column / truss lines (z)
 const LIGHT_ROWS := [-5.0, 0.0, 5.0]               # LED rows (x)
+const GLASS_X := 10.98                  # the window glass plane (both sides, |x|)
+const GLASS_Y := Vector2(8.05, 10.55)   # bottom / top of the glass band
+const PANES := 24                       # 1.5 m panes along each side (mullions as _wall)
+const SUN_PATCH := Vector3(1.6, 1.4, 1.12)   # what direct sun multiplies a lit face by
+const HAZE := Vector3(10.0, 0.035, 0.24)     # start m, per m, most (env_toon `haze`)
+const DUST_PER_SIDE := 1100
 
 var _game: Node
 var _toon: ShaderMaterial
@@ -50,6 +67,11 @@ var _casters: Array = []          # [PackedVector3Array world points, opacity, g
 var _flipped := false
 var _score := Vector2i(-1, -1)
 var _score_labels: Array = []     # per end: [left, right]
+var _shaft_mat: ShaderMaterial
+var _dust_mat: ShaderMaterial
+var _shafts: Array = []           # [-x side, +x side] MeshInstance3D
+var _clock := 0.0
+var _render_px := Vector2.ZERO
 
 
 func setup(game: Node, parent: Node3D) -> void:
@@ -81,6 +103,9 @@ func setup(game: Node, parent: Node3D) -> void:
 	_net_shadow()
 	_add_mesh("ClubHall", hall, _toon)
 	_add_mesh("ClubLights", glow, _glow)
+	_build_shafts()
+	_build_dust()
+	_apply_sun()
 	_build_mask()
 	_bake_mask()
 	# The match (not the title's quiet court): draw its materials once while it loads.
@@ -382,6 +407,119 @@ func _net_shadow() -> void:
 		_casters.append([PackedVector3Array([Vector3(xa, ta - tape, 0), Vector3(xb, tb - tape, 0), Vector3(xb, tb, 0), Vector3(xa, ta, 0)]), Sun.SHADOW_OPACITY, fy])
 
 
+# ------------------------------------------------------------------ sunlight and air
+
+## Toward the sun for either end of the match (as Sun.to_sun(), without touching its state).
+static func _to_sun_for(flipped: bool) -> Vector3:
+	var e := deg_to_rad(Sun.ELEVATION_DEG)
+	var sd: Vector3 = -Sun.BASE_SHADOW_DIR if flipped else Sun.BASE_SHADOW_DIR
+	return (-sd * cos(e) + Vector3.UP * sin(e)).normalized()
+
+
+## Points every sun-reading material at the sun-side windows and shows that side's shafts.
+func _apply_sun() -> void:
+	var to_sun := Sun.to_sun()
+	var side := -1.0 if to_sun.x < 0.0 else 1.0
+	var band := Vector4(side * GLASS_X, GLASS_Y.x, GLASS_Y.y, 1.0)
+	for m in [_toon, _floor, _shaft_mat, _dust_mat]:
+		m.set_shader_parameter("light_dir", to_sun)
+		m.set_shader_parameter("win_band", band)
+	for i in _shafts.size(): _shafts[i].visible = (i == 0) == (side < 0.0)
+
+
+func _build_air() -> void:
+	var sun := Sun.SUN_COLOR
+	var haze := _c("#d3cbbd")
+	for m in [_toon, _glow, _floor]:
+		m.set_shader_parameter("haze", HAZE)
+		m.set_shader_parameter("haze_col", haze)
+	for m in [_toon, _floor]: m.set_shader_parameter("sun_patch", SUN_PATCH)
+	_shaft_mat = ShaderMaterial.new()
+	_shaft_mat.shader = ShaftShader
+	_shaft_mat.set_shader_parameter("sun_col", sun)
+	_dust_mat = ShaderMaterial.new()
+	_dust_mat.shader = DustShader
+	_dust_mat.set_shader_parameter("sun_col", sun)
+
+
+## One soft prism per window pane on each side, from the glass along the sunlight to the
+## floor (that side's sun). UV.x runs across each face, UV.y from the glass (0) to the floor.
+func _build_shafts() -> void:
+	_build_air()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0x5A4F7
+	for side: float in [-1.0, 1.0]:
+		var to_sun := _to_sun_for(side > 0.0)
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var pane := 36.0 / PANES
+		for k in PANES:
+			var z0 := -HALF.y + pane * k + 0.05
+			var z1 := z0 + pane - 0.1
+			var a := func(z: float, y: float) -> Vector3: return Vector3(side * GLASS_X, y, z)
+			var f := func(p: Vector3) -> Vector3: return p - to_sun * ((p.y - GROUND_Y) / to_sun.y)
+			var t0: Vector3 = a.call(z0, GLASS_Y.y)
+			var t1: Vector3 = a.call(z1, GLASS_Y.y)
+			var b0: Vector3 = a.call(z0, GLASS_Y.x)
+			var b1: Vector3 = a.call(z1, GLASS_Y.x)
+			var col := Color(rng.randf_range(0.7, 1.0), 0, 0, 1)
+			for face in [[t0, t1], [b0, b1], [t0, b0], [t1, b1]]:
+				var p0: Vector3 = face[0]
+				var p1: Vector3 = face[1]
+				_shaft_quad(st, p0, p1, f.call(p1), f.call(p0), col)
+		var mi := MeshInstance3D.new()
+		mi.name = "ClubSunShafts" + ("L" if side < 0.0 else "R")
+		mi.mesh = st.commit()
+		mi.material_override = _shaft_mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		_shafts.append(mi)
+
+
+## Quad p0-p1 at the glass, q1-q0 on the floor.
+func _shaft_quad(st: SurfaceTool, p0: Vector3, p1: Vector3, q1: Vector3, q0: Vector3, col: Color) -> void:
+	var n := (p1 - p0).cross(q0 - p0).normalized()
+	var verts := [[p0, Vector2(0, 0)], [p1, Vector2(1, 0)], [q1, Vector2(1, 1)], [q0, Vector2(0, 1)]]
+	for idx in [0, 1, 2, 0, 2, 3]:
+		st.set_normal(n)
+		st.set_color(col)
+		st.set_uv(verts[idx][1])
+		st.add_vertex(verts[idx][0])
+
+
+## Dust motes scattered through both sides' sunlit air (only the sunny side's show). Each
+## mote is four vertices at its home point; the shader drifts, snaps and sizes it.
+func _build_dust() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0xD057
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
+	for side: float in [-1.0, 1.0]:
+		var to_sun := _to_sun_for(side > 0.0)
+		var made := 0
+		var tries := 0
+		while made < DUST_PER_SIDE and tries < DUST_PER_SIDE * 4:
+			tries += 1
+			var y0 := rng.randf_range(GLASS_Y.x, GLASS_Y.y)
+			var start := Vector3(side * GLASS_X, y0, rng.randf_range(-HALF.y, HALF.y))
+			var p := start - to_sun * rng.randf_range(0.6, (y0 - 0.4) / to_sun.y)
+			if absf(p.z) > HALF.y - 0.6 or absf(p.x) > HALF.x - 0.6: continue
+			made += 1
+			var col := Color(rng.randf(), rng.randf(), rng.randf(), rng.randf_range(0.45, 1.0))
+			for idx in [0, 1, 2, 0, 2, 3]:
+				st.set_color(col)
+				st.set_uv(corners[idx])
+				st.add_vertex(p)
+	var mi := MeshInstance3D.new()
+	mi.name = "ClubDust"
+	mi.mesh = st.commit()
+	mi.material_override = _dust_mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.extra_cull_margin = 1.0     # the motes wander from their homes
+	add_child(mi)
+
+
 # ------------------------------------------------------------------ static shadows
 
 func _build_mask() -> void:
@@ -468,14 +606,23 @@ func _fill_hull(hull: PackedVector2Array, value: float) -> void:
 
 # ------------------------------------------------------------------ runtime
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if _game == null: return
+	# haze and dust clocks (never the shaders' TIME: this stops with the pause)
+	_clock += delta
+	_shaft_mat.set_shader_parameter("haze_time", _clock)
+	_dust_mat.set_shader_parameter("dust_time", _clock)
+	var px := get_viewport().get_visible_rect().size * PixelPost.scale_in_use
+	if px != _render_px:
+		_render_px = px
+		_dust_mat.set_shader_parameter("render_px", px)
 	var flipped: bool = _game.has_method("view_flipped") and bool(_game.view_flipped())
 	if flipped != _flipped:
 		_flipped = flipped
 		# the sun stays behind-left of the camera at either end, as at the barangay court
 		Sun.set_flipped(_flipped)
 		for m in [_toon, _glow]: m.set_shader_parameter("light_dir", Sun.to_sun())
+		_apply_sun()
 		_bake_mask()
 		_score = Vector2i(-1, -1)
 	if not ("score_left" in _game): return

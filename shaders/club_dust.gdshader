@@ -1,0 +1,56 @@
+shader_type spatial;
+// Club Court dust (visual only; scripts/environment/club_court_world.gd _build_dust): motes
+// drifting in the hall air, each one render pixel (two when close), snapped to the pixel
+// grid so it steps cleanly instead of shimmering. A mote is bright only where the sun
+// reaches it through the windows (club_sun_window.gdshaderinc), so the dust shows up inside
+// the light shafts and vanishes as it drifts into shade, and it glints as it tumbles.
+// Every mote is four vertices at its own home point: VERTEX is the home, UV the corner
+// (-1..1), COLOR.rgb three phases, COLOR.a its size and brightness. Its clock is
+// `dust_time` from the script, never TIME, so a pause draws nothing.
+render_mode unshaded, blend_add, depth_draw_never, cull_disabled, fog_disabled, shadows_disabled;
+
+#include "res://shaders/club_sun_window.gdshaderinc"
+
+uniform vec3 light_dir = vec3(-0.46, 0.64, 0.61);   // toward the sun (Sun.to_sun())
+uniform vec3 sun_col : source_color = vec3(1.0, 0.86, 0.66);
+uniform float dust_time = 0.0;      // s (club_court_world.gd)
+uniform vec2 render_px = vec2(640.0, 360.0);   // the 3D render's size in pixels (PixelPost scale)
+uniform float bright = 0.75;
+uniform float ambient = 0.06;       // a mote in the shade is barely there
+uniform float drift = 0.35;         // m, how far a mote wanders from its home
+
+varying float glow;
+
+void vertex() {
+	vec3 ph = COLOR.rgb * 6.2832;
+	float t = dust_time;
+	// slow wandering, a little lift and settle (warm air rising off the floor)
+	vec3 home = VERTEX;
+	vec3 p = home + drift * vec3(
+		sin(t * 0.11 + ph.x) + 0.5 * sin(t * 0.27 + ph.y * 1.7),
+		0.6 * sin(t * 0.07 + ph.y) + 0.3 * sin(t * 0.19 + ph.z * 2.3),
+		sin(t * 0.09 + ph.z) + 0.5 * sin(t * 0.23 + ph.x * 1.3));
+	vec3 wp = (MODEL_MATRIX * vec4(p, 1.0)).xyz;
+	float lit = club_sun_lit(wp, normalize(light_dir));
+	// glints: a mote turning a flat face to the sun flashes now and then
+	float spin = 0.5 + 0.5 * sin(t * (0.8 + 1.6 * fract(ph.x * 3.1)) + ph.z * 5.0);
+	float g = mix(ambient, 1.0, lit) * (0.35 + 0.65 * spin * spin * spin) * COLOR.a;
+	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
+	float dist = clip.w;
+	float px = dist < 5.0 ? 2.0 : 1.0;
+	g *= smoothstep(1.0, 2.5, dist);   // none right in the camera's face
+	if (g < 0.02 || clip.w <= 0.0) {
+		POSITION = vec4(2.0, 2.0, 2.0, 1.0);   // off screen: costs nothing to fill
+	} else {
+		vec2 pix = (clip.xy / clip.w * 0.5 + 0.5) * render_px;
+		pix = floor(pix) + (px > 1.5 ? 0.0 : 0.5);
+		vec2 ndc = pix / render_px * 2.0 - 1.0 + UV * px / render_px;
+		POSITION = vec4(ndc * clip.w, clip.z, clip.w);
+	}
+	glow = g;
+}
+
+void fragment() {
+	ALBEDO = sun_col;
+	ALPHA = clamp(glow * bright, 0.0, 1.0);
+}

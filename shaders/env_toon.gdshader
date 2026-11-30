@@ -43,6 +43,14 @@ uniform float grime = 0.0;
 uniform vec3 grime_dirt : source_color = vec3(0.45, 0.36, 0.27);
 uniform vec3 grime_bare : source_color = vec3(0.62, 0.6, 0.56);
 uniform vec3 grime_rust : source_color = vec3(0.55, 0.32, 0.2);
+// Club Court only (club_court_world.gd; off elsewhere): sun patches where the afternoon sun
+// reaches a face through the clerestory windows (club_sun_window.gdshaderinc), and the hall's
+// haze by distance from the camera: nothing for haze.x metres, then an exponential approach
+// (haze.y per metre) to at most haze.z of haze_col, thinner at the floor, thicker up high.
+#include "res://shaders/club_sun_window.gdshaderinc"
+uniform vec3 sun_patch = vec3(1.5, 1.3, 1.05);
+uniform vec3 haze = vec3(0.0);
+uniform vec3 haze_col : source_color = vec3(0.8, 0.77, 0.72);
 
 varying vec3 world_normal;
 varying vec3 world_pos;
@@ -122,5 +130,15 @@ void fragment() {
 	float out_d = length(max(abs(world_pos.xz) - court_half, vec2(0.0)));
 	float k = fog.z * (1.0 - exp(-fog.y * max(out_d - fog.x, 0.0)));
 	c = mix(c, fog_col, k);
+	if (win_band.w > 0.5 && d > 0.05) {
+		vec3 q = (floor(world_pos * 20.0) + 0.5) / 20.0;   // the 5 cm pixel grid
+		float sun = club_sun_lit(q, normalize(light_dir));
+		c *= mix(vec3(1.0), sun_patch, sun * smoothstep(0.05, 0.35, d));
+	}
+	if (haze.z > 0.0) {
+		float hd = max(distance(world_pos, CAMERA_POSITION_WORLD) - haze.x, 0.0);
+		float lift = mix(0.65, 1.35, smoothstep(1.0, 11.0, world_pos.y));   // hazier up under the roof
+		c = mix(c, haze_col, min(haze.z * lift, 0.6) * (1.0 - exp(-haze.y * hd)));
+	}
 	ALBEDO = c * gain;
 }

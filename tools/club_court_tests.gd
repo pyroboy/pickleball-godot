@@ -54,7 +54,7 @@ func _initialize() -> void:
 		if n is MeshInstance3D: meshes += 1
 		if n is Label3D: labels += 1
 		if n is CollisionObject3D: bodies += 1
-	_ok(meshes == 4, "four meshes: floor, hall, lights, shadow layer (got %d)" % meshes)
+	_ok(meshes == 7, "seven meshes: floor, hall, lights, two shaft sets, dust, shadow layer (got %d)" % meshes)
 	_ok(labels == 8, "eight labels: title, two scores and the banner at each end (got %d)" % labels)
 	_ok(bodies == 0, "nothing has collision")
 	_ok(surface.material_override == world._floor, "the court surface wears the hall floor (one seamless floor)")
@@ -80,6 +80,13 @@ func _initialize() -> void:
 			if v > 0.01 and absf(wx) < 3.0 and absf(wz) < 1.5: net_px += 1
 	_ok(net_px > 200, "the net's shadow is baked beside the net (%d texels)" % net_px)
 	_ok(dark_px < img.get_width() * img.get_height() / 4 / 10, "static shadows cover under a tenth of the floor (%d)" % dark_px)
+	# sunlight: the shafts on the sun-side windows only, every sun reader pointed at that side
+	var shafts: Array = world._shafts
+	var band: Vector4 = world._floor.get_shader_parameter("win_band")
+	_ok(shafts.size() == 2 and shafts[0].visible and not shafts[1].visible, "unflipped: the sun comes in on the -x side")
+	_ok(band.x < 0.0 and band.w > 0.5 and Sun.to_sun().x < 0.0, "the floor's sun patches trace to the -x windows")
+	var dust_aabb: AABB = world.get_node("ClubDust").mesh.get_aabb()
+	_ok(dust_aabb.position.y > 0.0 and dust_aabb.end.y < world.GLASS_Y.y and absf(dust_aabb.position.x) < world.HALF.x, "dust floats inside the hall, below the glass")
 	# the scoreboards follow the score
 	game.score_left = 3
 	game.score_right = 5
@@ -93,6 +100,8 @@ func _initialize() -> void:
 	_ok(Sun.flipped, "the sun follows the change of ends")
 	_ok(ShadowMask.version > v_before, "the mask is baked again for the turned sun")
 	_ok(str(boards[0][0].text) == "5" and str(boards[0][1].text) == "3", "after the change of ends the board shows 5 - 3")
+	band = world._floor.get_shader_parameter("win_band")
+	_ok(shafts[1].visible and not shafts[0].visible and band.x > 0.0, "after the change of ends the sun comes in on the +x side")
 	game.flipped = false
 	await process_frame
 	_ok(not Sun.flipped, "the sun turns back")
