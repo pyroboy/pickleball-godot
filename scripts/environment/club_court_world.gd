@@ -42,6 +42,7 @@ const GlassShader := preload("res://shaders/club_glass.gdshader")
 const SKY_RADIUS := 70.0
 ## The ray-traced light bake (tools/bake_club_light.gd; re-run it after changing the hall).
 const BAKE_DIR := "res://assets/club_light"
+const GI_CELL := 0.5              # the bake's volume cell (tools/bake_club_light.gd CELL)
 const GI_STRENGTH := 0.8          # how strongly the baked light shades (club_gi.gdshaderinc)
 const GI_BOUNCE := 0.35           # how much warm sun bounce it adds
 
@@ -454,10 +455,10 @@ func _load_bake() -> void:
 	var paths := [BAKE_DIR + "/volume_a.res", BAKE_DIR + "/volume_b.res", BAKE_DIR + "/floor.res"]
 	for path in paths:
 		if not ResourceLoader.exists(path): return
-	var meta: Variant = JSON.parse_string(FileAccess.get_file_as_string(BAKE_DIR + "/bake.json"))
-	if not (meta is Dictionary): return
-	var layers := int(meta.grid[1])
-	_toon.set_shader_parameter("gi_a", _volume(load(paths[0]), layers))
+	# the layers' count from the image (bake.json is not exported: only data/**/*.json is)
+	var stack_a: Image = load(paths[0])
+	var layers := stack_a.get_height() / int(round(HALF.y * 2.0 / GI_CELL))
+	_toon.set_shader_parameter("gi_a", _volume(stack_a, layers))
 	_toon.set_shader_parameter("gi_b", _volume(load(paths[1]), layers))
 	_floor.set_shader_parameter("gi_floor", ImageTexture.create_from_image(load(paths[2])))
 	_gi_loaded = true
