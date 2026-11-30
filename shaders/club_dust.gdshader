@@ -17,8 +17,8 @@ uniform vec3 light_dir = vec3(-0.46, 0.64, 0.61);   // toward the sun (Sun.to_su
 uniform vec3 sun_col : source_color = vec3(1.0, 0.86, 0.66);
 uniform float dust_time = 0.0;      // s (club_court_world.gd)
 uniform vec2 render_px = vec2(640.0, 360.0);   // the 3D render's size in pixels (PixelPost scale)
-uniform float bright = 0.6;
-uniform float near_ref = 5.0;       // m: closer than this a mote is at full strength
+uniform float bright = 0.75;
+uniform float near_ref = 14.0;      // m: closer than this a mote is at full strength
 uniform float drift = 0.35;         // m, how far a mote wanders from its home
 
 varying float glow;
@@ -36,8 +36,8 @@ void vertex() {
 	float lit = club_sun_lit(wp, normalize(light_dir));
 	// glints: a mote turning a flat face to the sun flashes now and then
 	float spin = 0.5 + 0.5 * sin(t * (0.8 + 1.6 * fract(ph.x * 3.1)) + ph.z * 5.0);
-	float glint = pow(spin, 8.0);
-	float g = lit * (0.15 + 0.85 * glint) * COLOR.a;
+	float glint = pow(spin, 5.0);
+	float g = lit * (0.2 + 0.8 * glint) * COLOR.a;
 	vec4 clip = PROJECTION_MATRIX * VIEW_MATRIX * vec4(wp, 1.0);
 	float dist = clip.w;
 	float fall = clamp(near_ref / max(dist, 0.01), 0.0, 1.0);

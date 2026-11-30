@@ -61,7 +61,7 @@ const GLASS_Y := Vector2(8.05, 10.55)   # bottom / top of the glass band
 const PANES := 24                       # 1.5 m panes along each side (mullions as _wall)
 const SUN_PATCH := Vector3(1.6, 1.4, 1.12)   # what direct sun multiplies a lit face by
 const HAZE := Vector3(10.0, 0.035, 0.24)     # start m, per m, most (env_toon `haze`)
-const DUST_PER_SIDE := 1100
+const DUST_PER_SIDE := 3500
 
 var _game: Node
 var _toon: ShaderMaterial
