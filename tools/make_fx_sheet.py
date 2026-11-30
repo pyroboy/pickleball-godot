@@ -12,7 +12,7 @@ import math
 import os
 from PIL import Image
 
-W, H = 192, 64
+W, H = 192, 96
 CORE = (255, 255, 255, 255)
 EDGE = (128, 128, 128, 255)
 
@@ -25,6 +25,7 @@ SHEET = {
     "skid": (80, 16, 32, 16, 1),
     "tick": (112, 16, 16, 16, 3),
     "burst": (0, 32, 32, 32, 6),
+    "shock": (0, 64, 32, 32, 4),
 }
 
 img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -149,6 +150,20 @@ dots("tick", 0, 7, 7, 1.5, 4, CORE, 0.125)
 dots("tick", 1, 7, 7, 3.0, 4, EDGE, 0.125)
 dots("tick", 1, 7, 7, 2.0, 4, EDGE)
 dots("tick", 2, 7, 7, 4.0, 4, EDGE, 0.125)
+
+# Smash shockwave on the court (flat): radial dashes running out, never a ring, so it cannot be
+# taken for the landing marker or a bounce ring.
+cx = cy = 15
+for f, (r0, r1) in enumerate([(3, 7), (6, 11), (10, 14), (13, 15)]):
+    for k in range(8):
+        a = k * math.pi / 4
+        if f < 3:
+            ray("shock", f, cx, cy, a, r0, (r0 + r1) / 2, CORE if f < 2 else EDGE)
+            ray("shock", f, cx, cy, a, (r0 + r1) / 2, r1, EDGE)
+        else:
+            dots("shock", f, cx, cy, 14.5, 8, EDGE)
+    if f == 1:
+        dots("shock", f, cx, cy, 8.0, 8, EDGE, 1.0 / 16.0)
 
 out = os.path.join(os.path.dirname(__file__), "..", "assets", "fx", "fx_sheet.png")
 os.makedirs(os.path.dirname(out), exist_ok=True)

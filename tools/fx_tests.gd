@@ -13,11 +13,13 @@ func _check(cond: bool, label: String) -> void:
 		print("FAIL: ", label)
 
 func _initialize() -> void:
+	await process_frame   # the autoloads (Settings) finish loading first
 	_test_tiers()
 	_test_light()
 	_test_shaders()
 	_test_sparks()
 	_test_sprites()
+	_test_hits()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -145,3 +147,39 @@ func _test_sprites() -> void:
 		var at := Vector3(0.5, 1.0, 4.0)
 		var place: Vector3 = Fx.contact_place(at, v, cam)
 		_check(place.distance_to(cam) > at.distance_to(cam) + 0.05, "the contact sprite is behind the ball for the camera (ball flying %s)" % str(v))
+
+func _test_hits() -> void:
+	var Fx = load("res://scripts/fx/hit_fx.gd")
+	var Names = load("res://scripts/shot_names.gd")
+	var Style = load("res://scripts/shot_style.gd")
+	for key in Fx.SHOCK_SHOTS:
+		_check((Names.NAMES.has(key) or Style.exists(key)) and Fx.tier_for(key, false) == Fx.Tier.BIG, "shockwave shot is a real Big shot: %s" % key)
+	var fx = Fx.new()
+	root.add_child(fx)
+	fx.setup(null, null)
+	# Big smash: burst now, sparks a frame later, shockwave the frame after.
+	fx._on_shot(null, "SMASH", 16.0, Vector3(0, 2.2, 3))
+	fx.sparks.step(0.0, null)
+	_check(fx.sprites.count_playing("burst") == 1 and fx.sparks.alive == 0 and fx.decals.count_playing("shock") == 0, "a smash shows its burst first")
+	_check(fx.light.strength > 0.9, "and its light on the same frame")
+	fx._process(Fx.STAGGER)
+	fx.sparks.step(0.0, null)
+	_check(fx.sparks.alive == 16 and fx.decals.count_playing("shock") == 0, "sparks a frame later (%d)" % fx.sparks.alive)
+	fx._process(Fx.STAGGER)
+	_check(fx.decals.count_playing("shock") == 1, "the shockwave the frame after")
+	# Crisp: star and a few sparks at once; Quiet: a puff, no sparks, no light.
+	fx.sparks.clear()
+	fx.sprites.clear()
+	fx._on_shot(null, "DRIVE", 14.0, Vector3(0, 0.8, 5))
+	fx.sparks.step(0.0, null)
+	_check(fx.sprites.count_playing("star") == 1 and fx.sparks.alive == 5, "a drive: star and 5 sparks (%d)" % fx.sparks.alive)
+	fx.sparks.clear()
+	fx.light.clear()
+	fx._on_shot(null, "ROLL_DINK", 6.0, Vector3(0, 0.4, 2))
+	fx.sparks.step(0.0, null)
+	_check(fx.sprites.count_playing("puff") == 1 and fx.sparks.alive == 0 and fx.light.strength == 0.0, "a dink: a puff, no sparks, no light")
+	# Paused: nothing moves on.
+	var shock_age: float = fx.decals._age[0]
+	fx._process(0.0)
+	_check(fx.decals._age[0] == shock_age, "paused holds the shockwave")
+	fx.queue_free()

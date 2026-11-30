@@ -34,10 +34,15 @@ const LIGHTS := {
 	Tier.BIG: [LIGHT_POWER, 1.0, 2.6, 0.14],
 }
 
-# Sparks per tier: count, cone (deg), speed min, max (m/s).
+# Sparks per tier: count, cone (deg), speed min, max (m/s), life min, max (s).
 const SPARKS := {
-	Tier.BIG: [16, 60.0, 2.5, 6.5],
+	Tier.CRISP: [5, 45.0, 1.5, 3.5, 0.18, 0.32],
+	Tier.BIG: [16, 60.0, 2.5, 6.5, 0.35, 0.6],
 }
+# Overheads hit down into the court: a shockwave on the floor under the contact.
+const SHOCK_SHOTS := ["SMASH", "SLICE_OVERHEAD", "OVERHEAD_SMASH", "BACKHAND_OVERHEAD"]
+const SHOCK_TEXEL := 0.06       # m of court per sheet texel (32 texels: about 1.9 m across)
+const STAGGER := 1.0 / 60.0     # s between the pieces of a Big hit: burst, then sparks, then shockwave
 
 # Contact sprite per tier: sheet sprite, frames a second.
 const CONTACTS := {
@@ -53,6 +58,7 @@ const SPRITE_DEPTH := 0.15      # m further from the camera than the ball: the b
 var light := HitLight.new()
 var sparks: FxSparks
 var sprites: FxSprites
+var decals: FxSprites           # flat on the court
 var clock := 0.0
 var _game
 var _perfect_at := -INF         # game clock of the last PERFECT grade not yet used
@@ -61,6 +67,8 @@ var _last_human_tier := Tier.QUIET
 var _light_on := true
 var _sparks_on := true
 var _sprites_on := true
+var _shock_on := true
+var _pending: Array = []        # [due (game clock), callable]: the staggered pieces of a Big hit
 var _was_lit := false
 
 ## The tier of a hit: soft play quiet, a PERFECT on it a small accent, power and PERFECT on
@@ -85,7 +93,7 @@ func setup(game, match_feel) -> void:
 	var human = _human()
 	if human != null and human.get("posture") != null and human.posture.has_signal("grade_flashed"):
 		human.posture.grade_flashed.connect(_on_grade)
-	var settings: Node = get_node_or_null("/root/Settings")
+	var settings: Node = _settings()
 	if settings != null and settings.has_signal("settings_changed"):
 		settings.settings_changed.connect(_on_setting)
 	sparks = FxSparks.new()
@@ -93,11 +101,17 @@ func setup(game, match_feel) -> void:
 	add_child(sparks)
 	sprites = FxSprites.new(24, false)
 	add_child(sprites)
+	decals = FxSprites.new(16, true)
+	add_child(decals)
 	_read_settings()
 
 func _exit_tree() -> void:
 	# The uniforms are global: leave the title, studio and menu cards unlit.
 	HitLight.publish_off()
+
+static func _settings() -> Node:
+	var tree := Engine.get_main_loop() as SceneTree
+	return tree.root.get_node_or_null("Settings") if tree != null else null
 
 func _human():
 	return _game.get_human_actor() if _game != null and _game.has_method("get_human_actor") else null
@@ -106,7 +120,7 @@ func _on_setting(key: String, _value: Variant) -> void:
 	if key.begins_with("video.fx_"): _read_settings()
 
 func _read_settings() -> void:
-	var settings: Node = get_node_or_null("/root/Settings")
+	var settings: Node = _settings()
 	var get_value := func(key: String, fallback: Variant) -> Variant:
 		return settings.call("get_value", key, fallback) if settings != null and settings.has_method("get_value") else fallback
 	_light_on = bool(get_value.call("video.fx_hit_light", true))
@@ -115,6 +129,7 @@ func _read_settings() -> void:
 	if not _sparks_on and sparks != null: sparks.clear()
 	_sprites_on = bool(get_value.call("video.fx_sprites", true))
 	if not _sprites_on and sprites != null: sprites.clear()
+	_shock_on = bool(get_value.call("video.fx_shockwave", true))
 
 func _on_grade(grade: String) -> void:
 	if grade != "PERFECT": return
@@ -124,7 +139,7 @@ func _on_grade(grade: String) -> void:
 		_perfect_at = -INF
 		var tier: int = Tier.QUIET_PLUS if _last_human_tier == Tier.QUIET else Tier.BIG
 		_play_light(tier, true, light.at, false, true)
-		if tier == Tier.BIG and _last_human_tier != Tier.BIG: _play_sparks(tier, light.at)
+		if tier == Tier.BIG and _last_human_tier != Tier.BIG: _play_sparks(tier, light.at, _ball_velocity())
 
 func _on_shot(hitter, name_key: String, speed: float, at: Vector3) -> void:
 	var human = _human()
@@ -140,7 +155,21 @@ func _on_shot(hitter, name_key: String, speed: float, at: Vector3) -> void:
 	if hitter != null and hitter == human: _last_human_tier = tier_for(name_key, false, speed)
 	_play_light(tier, perfect, at, card_flash, false)
 	_play_contact(tier, perfect, name_key, at)
-	_play_sparks(tier, at)
+	if tier == Tier.BIG:
+		# Staggered, not all on one frame (the panel's "everything fires at once").
+		var out: Vector3 = _ball_velocity()
+		_pending.append([clock + STAGGER, _play_sparks.bind(tier, at, out)])
+		if name_key in SHOCK_SHOTS: _pending.append([clock + 2.0 * STAGGER, _play_shock.bind(at)])
+	else:
+		_play_sparks(tier, at, _ball_velocity())
+
+func _ball_velocity() -> Vector3:
+	var ball = _game.ball if _game != null else null
+	return ball.linear_velocity if ball != null else Vector3.UP
+
+func _play_shock(at: Vector3) -> void:
+	if not _shock_on or decals == null: return
+	decals.play("shock", Vector3(at.x, PickleballConstants.FLOOR_Y + 0.012, at.z), LIGHT_POWER, 20.0, SHOCK_TEXEL, 0.0, 0.08)
 
 static func contact_tint(tier: int, perfect: bool, name_key: String) -> Color:
 	match tier:
@@ -164,12 +193,10 @@ static func contact_place(at: Vector3, ball_velocity: Vector3, camera: Vector3) 
 	var where: Vector3 = at - (ball_velocity.normalized() * SPRITE_BACK if ball_velocity.length() > 0.1 else Vector3.ZERO)
 	return where + (where - camera).normalized() * SPRITE_DEPTH
 
-func _play_sparks(tier: int, at: Vector3) -> void:
+func _play_sparks(tier: int, at: Vector3, out: Vector3) -> void:
 	if not _sparks_on or sparks == null or not SPARKS.has(tier): return
-	var entry: Array = SPARKS[tier]
-	var ball = _game.ball if _game != null else null
-	var out: Vector3 = ball.linear_velocity if ball != null else Vector3.UP
-	sparks.burst(at, out, int(entry[0]), float(entry[1]), float(entry[2]), float(entry[3]))
+	var e: Array = SPARKS[tier]
+	sparks.burst(at, out, int(e[0]), float(e[1]), float(e[2]), float(e[3]), float(e[4]), float(e[5]))
 
 func _play_light(tier: int, perfect: bool, at: Vector3, card_flash: bool, grow_only: bool) -> void:
 	if not _light_on: return
@@ -187,6 +214,8 @@ func _play_light(tier: int, perfect: bool, at: Vector3, card_flash: bool, grow_o
 
 func _process(delta: float) -> void:
 	clock += delta
+	while not _pending.is_empty() and float(_pending[0][0]) <= clock:
+		(_pending.pop_front()[1] as Callable).call()
 	light.step(delta)
 	var lit: bool = light.strength > 0.0
 	if lit or _was_lit:

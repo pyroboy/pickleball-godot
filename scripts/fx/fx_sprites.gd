@@ -7,7 +7,7 @@ extends MultiMeshInstance3D
 
 const SHEET_TEXTURE := preload("res://assets/fx/fx_sheet.png")
 const SpriteShader := preload("res://shaders/fx_sprite.gdshader")
-const SHEET_SIZE := Vector2(192.0, 64.0)
+const SHEET_SIZE := Vector2(192.0, 96.0)
 # name: [x, y, cell w, cell h, frames] in sheet pixels (tools/make_fx_sheet.py SHEET)
 const SHEET := {
 	"puff": [0, 0, 16, 16, 3],
@@ -17,6 +17,7 @@ const SHEET := {
 	"skid": [80, 16, 32, 16, 1],
 	"tick": [112, 16, 16, 16, 3],
 	"burst": [0, 32, 32, 32, 6],
+	"shock": [0, 64, 32, 32, 4],
 }
 
 var pool := 24
