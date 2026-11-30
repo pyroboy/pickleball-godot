@@ -73,6 +73,15 @@ const DEFAULTS: Dictionary = {
 	"video.photo_button": true,    # the quick PHOTO button on the match screen (ui/hud.gd)
 	"video.resolution": 0,   # 3D render resolution: 0 default, 1 = 1/3, 2 = 1/2, 3 = 2/3, 4 = full (graphics/pixel_post.gd)
 	"video.motion_smear": 1.0,   # motion blur strength, 0 = off: the stretched ball (fx/ball_trail.gd) and the smear behind fast limbs (pixel_card.gdshader)
+	# Hit effects (docs/EFFECTS_PLAN.md, scripts/fx/hit_fx.gd): the preset first, then one switch per effect.
+	"video.fx_preset": 0,          # 0 Full, 1 Calm (half light, no sparks or shockwave, flashes only on big hits), 2 Off
+	"video.fx_hit_light": true,    # light from paddle contacts on the players and the floor
+	"video.fx_sparks": true,
+	"video.fx_sprites": true,      # contact flashes: puff, star, burst
+	"video.fx_shockwave": true,    # smash shockwave on the court
+	"video.fx_dust_gust": true,    # a smash stirs the sun-shaft dust (Club Court)
+	"video.fx_footwork": true,     # shoe scuffs and skid marks
+	"video.fx_ball_events": true,  # bounce ticks, net and post hits, out skids
 	"gameplay.stamina_bars": false,   # bars and numbers over the players; off = only the sweat shows
 	"gameplay.serve_kitchen_line_short": false,   # on = a serve on the kitchen line is short (rules); off = today's behaviour
 	# Stage 3 (docs/GAME_INTERFACE_UPDATE.md). Bench-only per-actor pins gameplay.ai_level_0..3 are
@@ -92,7 +101,7 @@ const DEFAULTS: Dictionary = {
 }
 
 ## Choice settings stored as an index: anything that is not an int in 0..count-1 reads as 0.
-const INT_CHOICES: Dictionary = {"gameplay.court": 2, "gameplay.aim_speed": 3, "gameplay.match_format": 3, "gameplay.assist_level": 4, "video.team_colours": 2}
+const INT_CHOICES: Dictionary = {"gameplay.court": 2, "gameplay.aim_speed": 3, "gameplay.match_format": 3, "gameplay.assist_level": 4, "video.team_colours": 2, "video.fx_preset": 3}
 const MOBILE_DEFAULTS: = {"video.shadow_quality": 0, "video.particle_density": 1, "video.shake": 0.5, "video.fps_mode": 1}
 const FOCUS_VISUAL_KEYS: Array[String] = ["video.focus_dim", "video.focus_blur", "video.focus_preview", "video.focus_arc_style"]
 

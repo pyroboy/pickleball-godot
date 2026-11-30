@@ -20,6 +20,7 @@ func _initialize() -> void:
 	_test_sparks()
 	_test_sprites()
 	_test_hits()
+	_test_presets()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -195,4 +196,30 @@ func _test_hits() -> void:
 	_check(fx.gust_power == 0.3, "a slide can stir the dust once the air is still")
 	_check(ProjectSettings.has_setting("shader_globals/dust_gust") and ProjectSettings.has_setting("shader_globals/dust_gust_power"), "dust gust globals declared")
 	_check(FileAccess.get_file_as_string("res://shaders/club_dust.gdshader").contains("dust_gust"), "the Club Court dust reads the gust")
+	fx.queue_free()
+
+func _test_presets() -> void:
+	var Fx = load("res://scripts/fx/hit_fx.gd")
+	var full: Dictionary = Fx.resolve(0, {})
+	_check(full.light and full.sparks and full.sprites and full.shock and full.gust and full.footwork and full.ball_events and full.light_scale == 1.0, "Full plays everything")
+	var calm: Dictionary = Fx.resolve(1, {})
+	_check(calm.light and calm.light_scale == 0.5 and not calm.sparks and not calm.shock and calm.sprites and calm.sprites_big_only, "Calm: half light, no sparks or shockwave, flashes only on big hits")
+	var off: Dictionary = Fx.resolve(2, {})
+	_check(not (off.light or off.sparks or off.sprites or off.shock or off.gust or off.footwork or off.ball_events), "Off plays nothing")
+	_check(not Fx.resolve(0, {"video.fx_sparks": false}).sparks and Fx.resolve(0, {"video.fx_sparks": false}).light, "one switch turns off only its effect")
+	var S = load("res://scripts/ui/settings.gd")
+	for key in Fx.FX_KEYS + ["video.fx_preset"]:
+		_check(S.DEFAULTS.has(key), "setting has a default: %s" % key)
+		_check(FileAccess.get_file_as_string("res://scripts/ui/settings_panel.gd").contains('"%s"' % key), "Settings > Video shows %s" % key)
+	# Calm on a live HitFx: a drive plays no star and a half light; a smash still bursts.
+	var fx = Fx.new()
+	root.add_child(fx)
+	fx.setup(null, null)
+	fx.apply_settings(calm)
+	fx._on_shot(null, "DRIVE", 14.0, Vector3(0, 0.8, 5))
+	fx.sparks.step(0.0, null)
+	_check(fx.sprites.count_playing("star") == 0 and fx.sparks.alive == 0 and is_equal_approx(fx.light.strength, 0.275), "Calm drive: no star, no sparks, half light (%.2f)" % fx.light.strength)
+	fx._on_shot(null, "SMASH", 16.0, Vector3(0, 2, 3))
+	for i in 3: fx._process(Fx.STAGGER)
+	_check(fx.sprites.count_playing("burst") == 1 and fx.decals.count_playing("shock") == 0, "Calm smash: the burst, no shockwave")
 	fx.queue_free()

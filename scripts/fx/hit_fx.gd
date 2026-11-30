@@ -70,6 +70,10 @@ var _sparks_on := true
 var _sprites_on := true
 var _shock_on := true
 var _gust_on := true
+var _light_scale := 1.0
+var _sprites_big_only := false
+var footwork_on := true         # read by the footwork and ball-event effects (packs 2 and 3)
+var ball_events_on := true
 var gust_age := -1.0            # s since the last dust gust (game time); < 0 = none
 var gust_power := 0.0
 var _gust_at := Vector3.ZERO
@@ -125,19 +129,51 @@ func _human():
 func _on_setting(key: String, _value: Variant) -> void:
 	if key.begins_with("video.fx_"): _read_settings()
 
+## What plays, from the preset (video.fx_preset: 0 Full, 1 Calm, 2 Off) and the per-effect
+## switches (`boxes`, key -> bool; a missing key is on). Calm: half light, no sparks or
+## shockwave, contact flashes only on Big hits.
+static func resolve(preset: int, boxes: Dictionary) -> Dictionary:
+	var full: bool = preset == 0
+	var off: bool = preset == 2
+	var box := func(key: String) -> bool: return bool(boxes.get(key, true))
+	return {
+		"light": box.call("video.fx_hit_light") and not off,
+		"light_scale": 0.5 if preset == 1 else 1.0,
+		"sparks": box.call("video.fx_sparks") and full,
+		"sprites": box.call("video.fx_sprites") and not off,
+		"sprites_big_only": preset == 1,
+		"shock": box.call("video.fx_shockwave") and full,
+		"gust": box.call("video.fx_dust_gust") and not off,
+		"footwork": box.call("video.fx_footwork") and not off,
+		"ball_events": box.call("video.fx_ball_events") and not off,
+	}
+
+const FX_KEYS := ["video.fx_hit_light", "video.fx_sparks", "video.fx_sprites", "video.fx_shockwave",
+	"video.fx_dust_gust", "video.fx_footwork", "video.fx_ball_events"]
+
 func _read_settings() -> void:
 	var settings: Node = _settings()
-	var get_value := func(key: String, fallback: Variant) -> Variant:
-		return settings.call("get_value", key, fallback) if settings != null and settings.has_method("get_value") else fallback
-	_light_on = bool(get_value.call("video.fx_hit_light", true))
+	var ready: bool = settings != null and settings.has_method("get_value") and settings.get("_config") != null
+	var boxes := {}
+	if ready:
+		for key in FX_KEYS: boxes[key] = bool(settings.call("get_value", key, true))
+	apply_settings(resolve(int(settings.call("get_value", "video.fx_preset", 0)) if ready else 0, boxes))
+
+func apply_settings(on: Dictionary) -> void:
+	_light_on = on.light
+	_light_scale = on.light_scale
 	if not _light_on: light.clear()
-	_sparks_on = bool(get_value.call("video.fx_sparks", true))
+	_sparks_on = on.sparks
 	if not _sparks_on and sparks != null: sparks.clear()
-	_sprites_on = bool(get_value.call("video.fx_sprites", true))
+	_sprites_on = on.sprites
+	_sprites_big_only = on.sprites_big_only
 	if not _sprites_on and sprites != null: sprites.clear()
-	_shock_on = bool(get_value.call("video.fx_shockwave", true))
-	_gust_on = bool(get_value.call("video.fx_dust_gust", true))
+	_shock_on = on.shock
+	if not _shock_on and decals != null: decals.clear()
+	_gust_on = on.gust
 	if not _gust_on: _end_gust()
+	footwork_on = on.footwork
+	ball_events_on = on.ball_events
 
 func _on_grade(grade: String) -> void:
 	if grade != "PERFECT": return
@@ -206,6 +242,7 @@ static func contact_tint(tier: int, perfect: bool, name_key: String) -> Color:
 
 func _play_contact(tier: int, perfect: bool, name_key: String, at: Vector3) -> void:
 	if not _sprites_on or sprites == null or not CONTACTS.has(tier): return
+	if _sprites_big_only and tier != Tier.BIG: return
 	var entry: Array = CONTACTS[tier]
 	var ball = _game.ball if _game != null else null
 	var out: Vector3 = ball.linear_velocity if ball != null else Vector3.ZERO
@@ -228,7 +265,7 @@ func _play_light(tier: int, perfect: bool, at: Vector3, card_flash: bool, grow_o
 	if not _light_on: return
 	var entry: Array = light_for(tier, perfect)
 	if entry.is_empty(): return
-	var peak: float = entry[1]
+	var peak: float = float(entry[1]) * _light_scale
 	# The hitter's cards already flash white for PERFECT (rally_moments.gd): no second strong flash.
 	if card_flash: peak = minf(peak, HitLight.STRONG - 0.05)
 	if grow_only:
