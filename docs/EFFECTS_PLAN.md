@@ -72,7 +72,7 @@ start one or two frames apart, not all at once.
 | Brick | Reachable as | Test (`tools/fx_tests.gd`, on the Club Court) |
 |---|---|---|
 | 1a Hit light core, Crisp/Big tiers on cards, floor and floor gloss (done 2026-11-30; the paddle keeps its shared standard materials, a few pixels at 1/3 res) | play a drive / smash | light decays to 0, paused holds, fires on the contact frame, flash limit, cut-out round the ball |
-| 1b Spark pool + Big-tier sparks | smash, PERFECT | sparks fall, bounce once, die; cap holds; **global RNG state unchanged after a burst** |
+| 1b Spark pool + Big-tier sparks (done 2026-11-30, 0.02 ms worst frame on the Mac) | smash, PERFECT | sparks fall, bounce once, die; cap holds; **global RNG state unchanged after a burst** |
 | 1c Sprite sheet + contact sprites by tier (behind the ball); retire `match_feel` flash quad; PERFECT light replaces the card flash | every hit | sheet loads, frame timing, pool cap, sprite never in front of the ball |
 | 1d Smash floor shockwave (own shape and colour, not a ring like the landing marker) + Crisp sparks + Big stagger | smash, drive | opens and fades, paused holds |
 | 1e Smash stirs the sun-shaft dust: one "gust" uniform (place, time) in `club_dust.gdshader` pushes nearby motes out and lets them settle. No new particles | smash near a shaft | gust decays to 0, paused holds |

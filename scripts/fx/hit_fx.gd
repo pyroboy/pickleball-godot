@@ -7,6 +7,7 @@ extends Node3D
 ## holds everything, slow motion slows it. Own state only, no random numbers.
 
 const HitLight := preload("res://scripts/fx/hit_light.gd")
+const FxSparks := preload("res://scripts/fx/fx_sparks.gd")
 
 enum Tier { QUIET, QUIET_PLUS, CRISP, BIG }
 
@@ -31,13 +32,20 @@ const LIGHTS := {
 	Tier.BIG: [LIGHT_POWER, 1.0, 2.6, 0.14],
 }
 
+# Sparks per tier: count, cone (deg), speed min, max (m/s).
+const SPARKS := {
+	Tier.BIG: [16, 60.0, 2.5, 6.5],
+}
+
 var light := HitLight.new()
+var sparks: FxSparks
 var clock := 0.0
 var _game
 var _perfect_at := -INF         # game clock of the last PERFECT grade not yet used
 var _last_human_hit := -INF
 var _last_human_tier := Tier.QUIET
 var _light_on := true
+var _sparks_on := true
 var _was_lit := false
 
 ## The tier of a hit: soft play quiet, a PERFECT on it a small accent, power and PERFECT on
@@ -65,6 +73,9 @@ func setup(game, match_feel) -> void:
 	var settings: Node = get_node_or_null("/root/Settings")
 	if settings != null and settings.has_signal("settings_changed"):
 		settings.settings_changed.connect(_on_setting)
+	sparks = FxSparks.new()
+	sparks.floor_y = PickleballConstants.FLOOR_Y
+	add_child(sparks)
 	_read_settings()
 
 func _exit_tree() -> void:
@@ -83,6 +94,8 @@ func _read_settings() -> void:
 		return settings.call("get_value", key, fallback) if settings != null and settings.has_method("get_value") else fallback
 	_light_on = bool(get_value.call("video.fx_hit_light", true))
 	if not _light_on: light.clear()
+	_sparks_on = bool(get_value.call("video.fx_sparks", true))
+	if not _sparks_on and sparks != null: sparks.clear()
 
 func _on_grade(grade: String) -> void:
 	if grade != "PERFECT": return
@@ -92,6 +105,7 @@ func _on_grade(grade: String) -> void:
 		_perfect_at = -INF
 		var tier: int = Tier.QUIET_PLUS if _last_human_tier == Tier.QUIET else Tier.BIG
 		_play_light(tier, true, light.at, false, true)
+		if tier == Tier.BIG and _last_human_tier != Tier.BIG: _play_sparks(tier, light.at)
 
 func _on_shot(hitter, name_key: String, speed: float, at: Vector3) -> void:
 	var human = _human()
@@ -106,6 +120,14 @@ func _on_shot(hitter, name_key: String, speed: float, at: Vector3) -> void:
 	var tier: int = tier_for(name_key, perfect, speed)
 	if hitter != null and hitter == human: _last_human_tier = tier_for(name_key, false, speed)
 	_play_light(tier, perfect, at, card_flash, false)
+	_play_sparks(tier, at)
+
+func _play_sparks(tier: int, at: Vector3) -> void:
+	if not _sparks_on or sparks == null or not SPARKS.has(tier): return
+	var entry: Array = SPARKS[tier]
+	var ball = _game.ball if _game != null else null
+	var out: Vector3 = ball.linear_velocity if ball != null else Vector3.UP
+	sparks.burst(at, out, int(entry[0]), float(entry[1]), float(entry[2]), float(entry[3]))
 
 func _play_light(tier: int, perfect: bool, at: Vector3, card_flash: bool, grow_only: bool) -> void:
 	if not _light_on: return

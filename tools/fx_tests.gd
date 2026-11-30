@@ -16,6 +16,7 @@ func _initialize() -> void:
 	_test_tiers()
 	_test_light()
 	_test_shaders()
+	_test_sparks()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -77,3 +78,37 @@ func _test_shaders() -> void:
 		_check(FileAccess.get_file_as_string(path).contains("hit_light.gdshaderinc"), "%s includes the hit light" % path.get_file())
 	for path in ["res://shaders/ball_body.gdshader", "res://shaders/ball_soft.gdshader", "res://shaders/ball_readability.gdshader"]:
 		_check(not FileAccess.get_file_as_string(path).contains("hit_light"), "the ball is never lit: %s" % path.get_file())
+
+func _test_sparks() -> void:
+	var Sparks = load("res://scripts/fx/fx_sparks.gd")
+	var sp = Sparks.new()
+	sp.floor_y = 0.075
+	seed(4242)
+	var before: int = randi()
+	seed(4242)
+	sp.burst(Vector3(0, 1.2, 0), Vector3(0, -1, -2), 16, 60.0, 2.5, 6.5)
+	_check(randi() == before, "a spark burst never draws from the global RNG (the seeded AI's)")
+	sp.step(0.0, null)
+	_check(sp.alive == 16, "16 sparks live (%d)" % sp.alive)
+	var p0: Vector3 = sp._pos[0]
+	sp.step(0.0, null)
+	_check(sp._pos[0] == p0, "no time (paused) holds them")
+	var lowest := INF
+	var bounced := 0
+	var t := 0.0
+	while t < 0.7:
+		sp.step(1.0 / 60.0, null)
+		t += 1.0 / 60.0
+		for i in 16:
+			if sp._age[i] < sp._life[i]: lowest = minf(lowest, sp._pos[i].y)
+	for i in 16: bounced += int(sp._bounced[i])
+	_check(lowest >= 0.075 - 1e-4, "no spark goes under the court (%.3f)" % lowest)
+	_check(bounced >= 4, "sparks that reach the court bounce once (%d of 16; the rest fade in the air)" % bounced)
+	_check(sp.alive == 0, "all are gone within 0.7 s (%d left)" % sp.alive)
+	sp.burst(Vector3(0, 1, 0), Vector3.UP, 100, 30.0, 1.0, 2.0)
+	sp.step(0.0, null)
+	_check(sp.alive == Sparks.POOL, "the pool caps the lines (%d)" % sp.alive)
+	var end: Color = Sparks.spark_color(0.95)
+	_check(end.r > 0.9 and end.g > 0.4, "sparks cool to orange, never a dull red (%s)" % str(end))
+	_check(Sparks.spark_color(0.0).b > 0.9 and Sparks.spark_color(1.0).a == 0.0, "born white, gone at the end")
+	sp.free()
