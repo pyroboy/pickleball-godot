@@ -9,6 +9,14 @@ const MOVE_ACTIONS=["move_left","move_right","move_up","move_down"]
 # WIPE_SECONDS each way (user, build 248: the 0.18 s fade to black was too fast and ugly).
 const WIPE_SECONDS:float=.5
 const WipeShader=preload("res://shaders/point_wipe.gdshader")
+const RuntimePolicy=preload("res://scripts/runtime_policy.gd")
+# Covered, the next-point card waits for a tap (user, build 250: too fast to read, tap to close).
+# The all-AI autoplay has nobody to tap: it carries on after this long.
+var auto_continue_seconds:float=1.2
+var card:PanelContainer
+var heading:Label
+var hint:Label
+var _tapped:bool=false
 var game
 var scene_id:int=0
 var finalized_token:int=-1
@@ -48,16 +56,33 @@ func setup(owner)->void:
  cover=ColorRect.new();cover.name="QuickPointCover";cover.color=Color(0.025,0.04,0.06,0.0);cover.mouse_filter=Control.MOUSE_FILTER_STOP
  cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT);canvas.add_child(cover)
  var wipe:=ShaderMaterial.new();wipe.shader=WipeShader
- wipe.set_shader_parameter("block_px",maxf(12.0,roundf(get_viewport().get_visible_rect().size.y/64.0)))
+ wipe.set_shader_parameter("px",maxf(3.0,roundf(float(DisplayServer.window_get_size().y)/220.0)))
  cover.material=wipe
- label=Label.new();label.name="QuickPointStatus";label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER;label.add_theme_font_size_override("font_size",24)
- # The next-point call on a pixel pill in the middle of the wipe.
- var pill:=StyleBoxFlat.new();pill.bg_color=Color(0.07,0.11,0.16);pill.border_color=Color(0.82,0.95,0.36);pill.set_border_width_all(3);pill.set_corner_radius_all(0)
- pill.content_margin_left=22;pill.content_margin_right=22;pill.content_margin_top=12;pill.content_margin_bottom=12
- label.add_theme_stylebox_override("normal",pill)
- label.set_anchors_and_offsets_preset(Control.PRESET_CENTER);label.grow_horizontal=Control.GROW_DIRECTION_BOTH;label.grow_vertical=Control.GROW_DIRECTION_BOTH;cover.add_child(label)
+ # The next-point card: a heading, the serve call large, and "Tap to continue" once it waits.
+ card=PanelContainer.new();card.name="QuickPointCard";card.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ var pill:=StyleBoxFlat.new();pill.bg_color=Color(0.05,0.08,0.12,0.96);pill.border_color=Color(0.82,0.95,0.36);pill.set_border_width_all(3);pill.set_corner_radius_all(0)
+ pill.content_margin_left=36;pill.content_margin_right=36;pill.content_margin_top=22;pill.content_margin_bottom=22
+ card.add_theme_stylebox_override("panel",pill)
+ var rows:=VBoxContainer.new();rows.alignment=BoxContainer.ALIGNMENT_CENTER;rows.add_theme_constant_override("separation",14);rows.mouse_filter=Control.MOUSE_FILTER_IGNORE;card.add_child(rows)
+ heading=_card_label("NEXT POINT",24,Color(0.82,0.95,0.36));rows.add_child(heading)
+ label=_card_label("",40,Color(0.97,0.98,1.0));label.name="QuickPointStatus";rows.add_child(label)
+ hint=_card_label("Tap to continue",24,Color(0.72,0.78,0.86));hint.visible=false;rows.add_child(hint)
+ card.set_anchors_and_offsets_preset(Control.PRESET_CENTER);card.grow_horizontal=Control.GROW_DIRECTION_BOTH;card.grow_vertical=Control.GROW_DIRECTION_BOTH;cover.add_child(card)
+ cover.gui_input.connect(_on_cover_input)
  canvas.visible=false
  _sync_pause_button()
+func _card_label(text:String,size:int,color:Color)->Label:
+ var l:=Label.new();l.text=text;l.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER;l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+ l.add_theme_font_size_override("font_size",size);l.add_theme_color_override("font_color",color)
+ return l
+func _on_cover_input(event:InputEvent)->void:
+ if phase!="HOLD":return
+ if (event is InputEventScreenTouch and event.pressed) or (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT):
+  _tapped=true;cover.accept_event()
+func _unhandled_input(event:InputEvent)->void:
+ if active and phase=="HOLD" and event.is_action_pressed("ui_accept"):_tapped=true
+func _set_reveal(on:bool)->void:
+ (cover.material as ShaderMaterial).set_shader_parameter("reveal",on)
 func _sync_pause_button()->bool:
  var source:Button=game.hud._pause_button if is_instance_valid(game) and game.hud!=null else null
  if not is_instance_valid(source) or not source.is_visible_in_tree() or source.get_script()!=null:return false
@@ -163,7 +188,7 @@ func begin()->bool:
   if human!=null and human.phase>=0 and human.phase<2:human.cancel(true)
  game.ai_serve_timer=0.0
  _latch_movement();_clear_draws()
- canvas.visible=true;cover.color.a=0.0;label.text="Next point · "+game._format_serve_call();label.modulate.a=0.0
+ canvas.visible=true;cover.color.a=0.0;heading.text="NEXT POINT";label.text=game._format_serve_call();hint.visible=false;_tapped=false;_set_reveal(false);card.modulate.a=0.0
  return true
 func _note(next:String)->void:
  phase=next;phase_elapsed=0.0;_clear_draws()
@@ -190,7 +215,7 @@ func _perf_physics_process(delta:float) -> void:
   _pause_seen=false;_clear_draws();_cycle_queries=0
   game.input_handler.latch_transition_input()
   if reset_count>0 and phase not in ["PREPARE","BLOCKED"]:
-   cover.color.a=1.0;label.modulate.a=1.0;_note("PREPARE")
+   cover.color.a=1.0;card.modulate.a=1.0;_note("PREPARE")
 
  elapsed+=delta;phase_elapsed+=delta
  if not _settled() or _ledger()!=ledger:_block("settled ledger or contact context changed");return
@@ -199,7 +224,7 @@ func _perf_physics_process(delta:float) -> void:
    if phase_elapsed>=.60 and _recovery_complete():_note("COVER")
    elif phase_elapsed>=2.0:_physical_fallback("ongoing supported recovery")
   "COVER":
-   cover.color.a=clampf(phase_elapsed/WIPE_SECONDS,0.0,1.0);label.modulate.a=smoothstep(.55,1.0,cover.color.a)
+   cover.color.a=clampf(phase_elapsed/WIPE_SECONDS,0.0,1.0);card.modulate.a=smoothstep(.55,1.0,cover.color.a)
    if phase_elapsed>=WIPE_SECONDS:_note("COVER_WAIT")
   "COVER_WAIT":
    last_report.presentation_wait_seconds+=delta
@@ -221,9 +246,14 @@ func _perf_physics_process(delta:float) -> void:
     return
    var report:Dictionary=_admit(support)
    if not report.valid:_block("current service presentation rejected",report);return
-   last_report.initial_admission=report;_note("REVEAL")
+   last_report.initial_admission=report;_tapped=false;_note("HOLD")
+  "HOLD":
+   # Covered and ready: the card waits for a tap (autoplay: a short wait).
+   hint.visible=true;hint.modulate.a=0.6+0.4*cos(phase_elapsed*2.2)
+   if _tapped or (RuntimePolicy.autoplay and phase_elapsed>=auto_continue_seconds):
+    _tapped=false;hint.visible=false;_set_reveal(true);_note("REVEAL")
   "REVEAL":
-   cover.color.a=1.0-clampf(phase_elapsed/WIPE_SECONDS,0.0,1.0);label.modulate.a=smoothstep(.55,1.0,cover.color.a)
+   cover.color.a=1.0-clampf(phase_elapsed/WIPE_SECONDS,0.0,1.0);card.modulate.a=smoothstep(.55,1.0,cover.color.a)
    if not _support_report().valid:_block("support changed during reveal");return
    if phase_elapsed>=WIPE_SECONDS:_note("REVEAL_WAIT")
   "REVEAL_WAIT":
@@ -286,7 +316,7 @@ func _admit(support:Dictionary)->Dictionary:
 func _block(reason:String,detail:Dictionary={})->void:
  if phase=="BLOCKED":return
  _note("BLOCKED");last_report.status="BLOCKED";last_report.reason=reason;last_report.detail=detail;last_report.reset_count=reset_count;last_report.geometry_queries=geometry_queries
- cover.color.a=1.0;label.modulate.a=1.0;label.text="Service setup needs attention\nPause to reset or return to the menu."
+ cover.color.a=1.0;card.modulate.a=1.0;hint.visible=false;heading.text="SERVICE SETUP";label.text="Needs attention\nPause to reset or return to the menu."
 func cancel(reason:String)->void:
  if not active:return
  active=false;phase="IDLE";last_report.status="CANCELED";last_report.reason=reason
