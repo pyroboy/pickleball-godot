@@ -1,6 +1,8 @@
 // Body of the pixel card shader, shared by its solid pass (pixel_card.gdshader) and its soft
 // motion-blur pass (pixel_card_soft.gdshader, which defines SOFT_PASS before including this).
 
+#include "res://shaders/hit_light.gdshaderinc"   // hit light from paddle contacts (fx/hit_light.gd)
+
 uniform sampler2D atlas : source_color, filter_nearest;
 uniform sampler2D atlas_other : source_color, filter_nearest;
 uniform vec2 atlas_px = vec2(640.0, 440.0);
@@ -212,10 +214,10 @@ void fragment() {
 	}
 #ifdef SOFT_PASS
 	if (alpha <= 0.004 || alpha >= 0.999) discard;
-	ALBEDO = mix(rgb * gain, vec3(1.0), flash);
+	ALBEDO = mix(hit_light_card(rgb * gain, VERTEX, INV_VIEW_MATRIX, VIEW_MATRIX), vec3(1.0), flash);
 	ALPHA = alpha;
 #else
 	if (alpha < 0.999) discard;
-	ALBEDO = mix(rgb * gain, vec3(1.0), flash);
+	ALBEDO = mix(hit_light_card(rgb * gain, VERTEX, INV_VIEW_MATRIX, VIEW_MATRIX), vec3(1.0), flash);
 #endif
 }

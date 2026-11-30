@@ -43,6 +43,7 @@ uniform vec2 pattern_offset = vec2(0.0);
 // Afternoon sun through the clerestory windows (club_sun_window.gdshaderinc): warm patches
 // striped by the mullions, broken by the columns, softer the further the light has come.
 #include "res://shaders/club_sun_window.gdshaderinc"
+#include "res://shaders/hit_light.gdshaderinc"   // hit light from paddle contacts (fx/hit_light.gd)
 uniform vec3 light_dir = vec3(-0.46, 0.64, 0.61);   // toward the sun (Sun.to_sun())
 // The ray-traced light bake (tools/bake_club_light.gd): R = light on the floor (pools under
 // the LED rows, less under the trusses' shade and by the walls), G / B = warm bounce for the
@@ -166,6 +167,8 @@ void fragment() {
 		if (wall < 0.25) c *= wall_shade;
 		else if (wall < 0.6) c *= mix(wall_shade, 1.0, 0.5);
 	}
+	// the flash of a paddle contact: a pool of light and its streak in the varnish
+	c = hit_light_floor(c, wp, CAMERA_POSITION_WORLD, glossy * fres);
 	if (haze.z > 0.0) {
 		float hd = max(distance(world_pos, CAMERA_POSITION_WORLD) - haze.x, 0.0);
 		float lift = mix(0.65, 1.35, smoothstep(1.0, 11.0, world_pos.y));   // hazier up under the roof

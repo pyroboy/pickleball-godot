@@ -92,3 +92,18 @@ textures/vram_compression/import_etc2_astc=true
 common/physics_ticks_per_second=30
 common/max_physics_steps_per_frame=2
 common/physics_interpolation=true
+
+[shader_globals]
+
+hit_light_pos={
+"type": "vec4",
+"value": Vector4(0, -10, 0, 1)
+}
+hit_light_col={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+hit_light_hole={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}

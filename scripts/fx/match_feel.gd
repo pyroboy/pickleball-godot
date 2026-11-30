@@ -27,6 +27,9 @@ const LINE_SPEED := 5.0            # m/s lateral shuffle that earns speed lines
 const SHOT_COLORS := {"DINK": Color("7dff9a"), "DRIVE": Color("ffd24a"), "LOB": Color("6ec8ff"), "SMASH": Color("ff5a4a"), "": Color("ffffff")}
 const KITCHEN_GLOW_ALPHA := 0.16
 const KITCHEN_FLASH_SECONDS := 1.4
+## Each named paddle hit in play, the rendered frame it is struck (scripts/fx/hit_fx.gd tiers on it).
+signal shot_struck(hitter, name_key: String, speed: float, at: Vector3)
+
 const IN_COLOR := Color("5ff0ff")
 const OUT_COLOR := Color("ffab5c")
 const CuePriority = preload("res://scripts/ui/player_cue_priority.gd")
@@ -178,6 +181,7 @@ func _handle_hit() -> void:
 	var name_key: String = ShotNames.classify(profile, velocity, bool(ball.was_volley), _rally_hits, depth, contact_height)
 	var kind: String = "SMASH" if name_key == "SMASH" else ""
 	PerfMonitor.note("shot_name", {"name": name_key, "hit": _rally_hits, "zone": ShotNames.zone(depth), "h": snappedf(contact_height, 0.01), "v": snappedf(velocity.length(), 0.1), "tactic": str(profile.get("tactic", "")), "type": str(profile.get("shot_type", "")), "motion": str(profile.get("motion_profile", ""))})
+	shot_struck.emit(hitter, name_key, speed, ball.global_position - velocity * get_process_delta_time())
 	if hitter != null:
 		_spawn_arc(hitter, kind, ShotNames.color(name_key))
 		_spawn_label(hitter, name_key)

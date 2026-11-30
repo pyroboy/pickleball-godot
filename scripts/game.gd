@@ -642,6 +642,9 @@ func _setup_subsystems() -> void :
 	var rally_moments = preload("res://scripts/fx/rally_moments.gd").new()
 	add_child(rally_moments)
 	rally_moments.setup(self)
+	var hit_fx = preload("res://scripts/fx/hit_fx.gd").new()   # hit light, sparks, sprites by shot tier
+	add_child(hit_fx)
+	hit_fx.setup(self, match_feel)
 	var body_hit_fx = preload("res://scripts/fx/body_hit_fx.gd").new()
 	add_child(body_hit_fx)
 	body_hit_fx.setup(self)

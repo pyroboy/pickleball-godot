@@ -82,7 +82,9 @@ Current plan for steady 60 fps and a cooler phone (phone data, solver bake, hitc
       with three-band toon shading, pixelated by PixelPost: `scripts/environment/`,
       `shaders/env_*.gdshader`. Bench pose diff IDENTICAL; 0.02 ms/frame on the Mac
 
-### Phase 4: Effects and feel (later)
+### Phase 4: Effects and feel (in progress)
+- [ ] Hit light, sparks, footwork and ball-event effects for the Club Court: `docs/EFFECTS_PLAN.md`
+      (started 2026-11-30, pack 1 first)
 - [ ] Effects sprite sheet: impact burst, spark ring, bounce, dust, swing arc, speed lines,
       landing marker, smash flash, out stamp, ball trails (pooled through `fx_pool.gd`)
 - [x] Rally moments (2026-11-23, `scripts/fx/rally_moments.gd`, own RNG): point-won confetti

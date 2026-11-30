@@ -1,0 +1,137 @@
+extends Node3D
+## Hit effects by shot tier (visual only; docs/EFFECTS_PLAN.md, pack 1). Listens to
+## MatchFeel.shot_struck (the rendered frame of each named paddle hit in play) and the human's
+## PERFECT grade, picks a tier and plays the hit light (fx/hit_light.gd) for it.
+##
+## Lives under Game, never under a player's BodyPivot. Runs on game time in _process: paused
+## holds everything, slow motion slows it. Own state only, no random numbers.
+
+const HitLight := preload("res://scripts/fx/hit_light.gd")
+
+enum Tier { QUIET, QUIET_PLUS, CRISP, BIG }
+
+# Shot names (scripts/shot_names.gd) and shot styles (scripts/shot_style.gd) by tier; the rest are Crisp.
+const QUIET_SHOTS := ["SERVE", "DINK", "RESET", "DROP", "THIRD_DROP", "BLOCK", "LOB", "MISHIT", "JAMMED",
+	"DROP_SHOT", "DRIP", "TOPSPIN_LOB", "DEFENSIVE_LOB", "PUSH_DINK", "LIFT_DINK", "ROLL_DINK", "SLICE_DINK",
+	"DINK_VOLLEY", "DROP_VOLLEY", "TWOEY_DINK"]
+const BIG_SHOTS := ["SMASH", "ERNE", "BERT", "SLICE_OVERHEAD", "OVERHEAD_SMASH", "BACKHAND_OVERHEAD", "ATP",
+	"TWEENER", "BEHIND_THE_BACK", "SCORPION"]
+const CRISP_MIN_SPEED := 8.0    # m/s: a Crisp-named shot slower than this (a soft volley) stays Quiet
+const PERFECT_BEFORE := 0.8     # s: a PERFECT grade this long before the human's hit counts for it
+const PERFECT_AFTER := 0.25     # s: ... or this long after it (the grade can land after contact)
+const CARD_FLASH_OVERLAP := 0.2 # s: a card flash this close to the hit caps the light (no stacking)
+
+# Light per tier: colour, peak, radius (m), seconds.
+const LIGHT_WARM := Color(1.0, 0.92, 0.78)
+const LIGHT_POWER := Color(1.0, 0.62, 0.3)
+const LIGHT_PERFECT := Color(1.0, 1.0, 0.95)
+const LIGHTS := {
+	Tier.QUIET_PLUS: [LIGHT_PERFECT, 0.3, 1.0, 0.07],
+	Tier.CRISP: [LIGHT_WARM, 0.55, 1.6, 0.08],
+	Tier.BIG: [LIGHT_POWER, 1.0, 2.6, 0.14],
+}
+
+var light := HitLight.new()
+var clock := 0.0
+var _game
+var _perfect_at := -INF         # game clock of the last PERFECT grade not yet used
+var _last_human_hit := -INF
+var _last_human_tier := Tier.QUIET
+var _light_on := true
+var _was_lit := false
+
+## The tier of a hit: soft play quiet, a PERFECT on it a small accent, power and PERFECT on
+## anything harder big.
+static func tier_for(name_key: String, perfect: bool, speed: float = INF) -> int:
+	if name_key in BIG_SHOTS: return Tier.BIG
+	if name_key in QUIET_SHOTS or speed < CRISP_MIN_SPEED: return Tier.QUIET_PLUS if perfect else Tier.QUIET
+	return Tier.BIG if perfect else Tier.CRISP
+
+static func light_for(tier: int, perfect: bool) -> Array:
+	if not LIGHTS.has(tier): return []
+	var entry: Array = (LIGHTS[tier] as Array).duplicate()
+	if tier == Tier.BIG and perfect: entry[0] = LIGHT_PERFECT
+	return entry
+
+func setup(game, match_feel) -> void:
+	_game = game
+	name = "HitFx"
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if match_feel != null and match_feel.has_signal("shot_struck"):
+		match_feel.shot_struck.connect(_on_shot)
+	var human = _human()
+	if human != null and human.get("posture") != null and human.posture.has_signal("grade_flashed"):
+		human.posture.grade_flashed.connect(_on_grade)
+	var settings: Node = get_node_or_null("/root/Settings")
+	if settings != null and settings.has_signal("settings_changed"):
+		settings.settings_changed.connect(_on_setting)
+	_read_settings()
+
+func _exit_tree() -> void:
+	# The uniforms are global: leave the title, studio and menu cards unlit.
+	HitLight.publish_off()
+
+func _human():
+	return _game.get_human_actor() if _game != null and _game.has_method("get_human_actor") else null
+
+func _on_setting(key: String, _value: Variant) -> void:
+	if key.begins_with("video.fx_"): _read_settings()
+
+func _read_settings() -> void:
+	var settings: Node = get_node_or_null("/root/Settings")
+	var get_value := func(key: String, fallback: Variant) -> Variant:
+		return settings.call("get_value", key, fallback) if settings != null and settings.has_method("get_value") else fallback
+	_light_on = bool(get_value.call("video.fx_hit_light", true))
+	if not _light_on: light.clear()
+
+func _on_grade(grade: String) -> void:
+	if grade != "PERFECT": return
+	_perfect_at = clock
+	# The grade can land just after contact: lift the hit that already played.
+	if clock - _last_human_hit <= PERFECT_AFTER:
+		_perfect_at = -INF
+		var tier: int = Tier.QUIET_PLUS if _last_human_tier == Tier.QUIET else Tier.BIG
+		_play_light(tier, true, light.at, false, true)
+
+func _on_shot(hitter, name_key: String, speed: float, at: Vector3) -> void:
+	var human = _human()
+	var perfect := false
+	var card_flash := false
+	if hitter != null and hitter == human:
+		if clock - _perfect_at <= PERFECT_BEFORE:
+			perfect = true
+			card_flash = clock - _perfect_at <= CARD_FLASH_OVERLAP
+			_perfect_at = -INF
+		_last_human_hit = clock
+	var tier: int = tier_for(name_key, perfect, speed)
+	if hitter != null and hitter == human: _last_human_tier = tier_for(name_key, false, speed)
+	_play_light(tier, perfect, at, card_flash, false)
+
+func _play_light(tier: int, perfect: bool, at: Vector3, card_flash: bool, grow_only: bool) -> void:
+	if not _light_on: return
+	var entry: Array = light_for(tier, perfect)
+	if entry.is_empty(): return
+	var peak: float = entry[1]
+	# The hitter's cards already flash white for PERFECT (rally_moments.gd): no second strong flash.
+	if card_flash: peak = minf(peak, HitLight.STRONG - 0.05)
+	if grow_only:
+		light.grow(peak, entry[0], entry[2], entry[3])
+		return
+	# The flash limit counts real seconds (slow motion stretches game time, not the eye's).
+	var got: float = light.fire(at, entry[0], peak, entry[2], entry[3], Time.get_ticks_usec() / 1000000.0)
+	PerfMonitor.note("hit_fx", {"tier": tier, "perfect": perfect, "light": snappedf(got, 0.01)})
+
+func _process(delta: float) -> void:
+	clock += delta
+	light.step(delta)
+	var lit: bool = light.strength > 0.0
+	if lit or _was_lit:
+		var foot := Vector2(0.0, 1000.0)
+		var ball = _game.ball if _game != null else null
+		if ball != null:
+			var p: Vector3 = ball.get_global_transform_interpolated().origin
+			foot = Vector2(p.x, p.z)
+		var t0 := Time.get_ticks_usec()
+		light.publish(foot)
+		PerfMonitor.record("fx_hit_light", Time.get_ticks_usec() - t0)
+	_was_lit = lit

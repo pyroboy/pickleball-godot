@@ -1,0 +1,79 @@
+extends SceneTree
+## Headless tests for the hit effects (docs/EFFECTS_PLAN.md): scripts/fx/hit_light.gd,
+## scripts/fx/hit_fx.gd and the effects added by later bricks.
+## Run: godot --headless --path . -s tools/fx_tests.gd
+
+var _fails := 0
+var _checks := 0
+
+func _check(cond: bool, label: String) -> void:
+	_checks += 1
+	if not cond:
+		_fails += 1
+		print("FAIL: ", label)
+
+func _initialize() -> void:
+	_test_tiers()
+	_test_light()
+	_test_shaders()
+	print("%d checks, %d failed" % [_checks, _fails])
+	quit(1 if _fails > 0 else 0)
+
+func _test_tiers() -> void:
+	var Fx = load("res://scripts/fx/hit_fx.gd")
+	var Names = load("res://scripts/shot_names.gd")
+	for key in Fx.QUIET_SHOTS + Fx.BIG_SHOTS:
+		_check(Names.NAMES.has(key) or load("res://scripts/shot_style.gd").exists(key), "tier list names a real shot: %s" % key)
+	_check(Fx.tier_for("DINK", false) == Fx.Tier.QUIET, "a dink is quiet")
+	_check(Fx.tier_for("SERVE", false) == Fx.Tier.QUIET, "the serve is quiet")
+	_check(Fx.tier_for("DINK", true) == Fx.Tier.QUIET_PLUS, "a PERFECT dink is only a small accent")
+	_check(Fx.tier_for("DRIVE", false) == Fx.Tier.CRISP, "a drive is crisp")
+	_check(Fx.tier_for("DRIVE", true) == Fx.Tier.BIG, "a PERFECT drive is big")
+	_check(Fx.tier_for("SMASH", false) == Fx.Tier.BIG and Fx.tier_for("SLICE_OVERHEAD", false, 17.0) == Fx.Tier.BIG, "smashes are big")
+	_check(Fx.tier_for("VOLLEY", false, 5.0) == Fx.Tier.QUIET, "a soft volley stays quiet")
+	_check(Fx.tier_for("SLICE_DINK", false, 4.0) == Fx.Tier.QUIET, "a shot style dink is quiet")
+	_check(Fx.light_for(Fx.Tier.QUIET, false).is_empty(), "quiet shots get no light")
+	_check(Fx.light_for(Fx.Tier.BIG, true)[0] == Fx.LIGHT_PERFECT and Fx.light_for(Fx.Tier.BIG, false)[0] == Fx.LIGHT_POWER, "PERFECT light is white, power light orange")
+	_check(float(Fx.light_for(Fx.Tier.QUIET_PLUS, true)[1]) < float(Fx.light_for(Fx.Tier.CRISP, false)[1]), "Quiet+ is fainter than Crisp")
+
+func _test_light() -> void:
+	var L = load("res://scripts/fx/hit_light.gd")
+	var l = L.new()
+	var got: float = l.fire(Vector3(0, 1, 0), Color.WHITE, 1.0, 2.0, 0.1, 0.0)
+	_check(is_equal_approx(got, 1.0) and l.strength > 0.99, "a light starts at its peak")
+	l.step(0.05)
+	_check(l.strength < 1.0 and l.strength > 0.0, "it fades (%.2f)" % l.strength)
+	l.step(0.0)
+	var held: float = l.strength
+	l.step(0.0)
+	_check(is_equal_approx(l.strength, held), "no time (paused) holds it")
+	l.step(0.06)
+	_check(l.strength == 0.0, "it is gone after its seconds")
+	# Flash limit: 3 strong flashes a second, the 4th is cut; a quick follow-up is halved.
+	var f = L.new()
+	var peaks: Array[float] = []
+	for t in [0.0, 0.34, 0.68, 0.95]: peaks.append(f.fire(Vector3.ZERO, Color.WHITE, 1.0, 2.0, 0.1, t))
+	_check(peaks[0] == 1.0 and peaks[1] == 1.0 and peaks[2] == 1.0, "three strong flashes in a second play (%s)" % str(peaks))
+	_check(peaks[3] <= L.WEAK, "the fourth within the second is cut to weak (%.2f)" % peaks[3])
+	_check(f.fire(Vector3.ZERO, Color.WHITE, 1.0, 2.0, 0.1, 5.0) == 1.0, "a second later strong flashes play again")
+	_check(is_equal_approx(f.fire(Vector3.ZERO, Color.WHITE, 0.4, 2.0, 0.1, 5.1), 0.2), "a light 0.1 s after the last is halved")
+	# grow lifts the playing light, never shrinks it, and never passes the limit.
+	var g = L.new()
+	g.fire(Vector3.ZERO, Color.WHITE, 0.3, 1.0, 0.1, 0.0)
+	g.grow(0.2, Color.RED, 1.0, 0.1)
+	_check(is_equal_approx(g.strength, 0.3), "grow never shrinks")
+	g.grow(0.9, Color.RED, 2.0, 0.2)
+	_check(g.strength > 0.85 and g.radius == 2.0, "grow lifts the light it plays")
+	g.clear()
+	g.grow(1.0, Color.RED, 2.0, 0.2)
+	_check(g.strength == 0.0, "grow does not start a light that is over")
+
+func _test_shaders() -> void:
+	# The globals the shaders read are declared, and the floor and cards include the light.
+	for key in ["hit_light_pos", "hit_light_col", "hit_light_hole"]:
+		_check(ProjectSettings.has_setting("shader_globals/" + key), "global uniform declared: %s" % key)
+	_check(float((ProjectSettings.get_setting("shader_globals/hit_light_col") as Dictionary).value.w) == 0.0, "the light starts off")
+	for path in ["res://shaders/pixel_card_body.gdshaderinc", "res://shaders/club_floor.gdshader"]:
+		_check(FileAccess.get_file_as_string(path).contains("hit_light.gdshaderinc"), "%s includes the hit light" % path.get_file())
+	for path in ["res://shaders/ball_body.gdshader", "res://shaders/ball_soft.gdshader", "res://shaders/ball_readability.gdshader"]:
+		_check(not FileAccess.get_file_as_string(path).contains("hit_light"), "the ball is never lit: %s" % path.get_file())
