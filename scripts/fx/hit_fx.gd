@@ -42,6 +42,9 @@ const SPARKS := {
 }
 # Overheads hit down into the court: a shockwave on the floor under the contact.
 const SHOCK_SHOTS := ["SMASH", "SLICE_OVERHEAD", "OVERHEAD_SMASH", "BACKHAND_OVERHEAD"]
+const OUT_SKID := Color(0.78, 0.82, 0.62)   # pale ball fuzz on the run-off
+const OUT_SKID_TEXEL := 0.018   # 32 texels: about 0.58 m
+const TAPE_FROM := 0.82         # m: a net contact this high is the tape (as the net sound decides)
 const TICK_TEXEL := 0.03        # m per texel for the bounce tick (16 texels: about 0.5 m)
 const SHOCK_TEXEL := 0.06       # m of court per sheet texel (32 texels: about 1.9 m across)
 const GUST_SECONDS := 5.0       # a dust gust is over (motes home) after this
@@ -63,6 +66,8 @@ var sparks: FxSparks
 var sprites: FxSprites
 var decals: FxSprites           # flat on the court
 var footwork: FootworkFx        # shoe scuffs and skids (pack 2)
+var _net: Node                  # the court net (net_runtime.gd): its impact count tells a net hit
+var _net_impacts := 0
 var clock := 0.0
 var _game
 var _perfect_at := -INF         # game clock of the last PERFECT grade not yet used
@@ -120,6 +125,12 @@ func setup(game, match_feel) -> void:
 	footwork.setup(_game, self)
 	if _game != null and _game.ball != null and _game.ball.has_signal("bounced"):
 		_game.ball.bounced.connect(_on_bounce)
+	if _game != null and _game.ball != null and _game.ball.has_signal("hit_by_paddle"):
+		_game.ball.hit_by_paddle.connect(_on_paddle_any)
+	if _game != null and _game.get("rally_scorer") != null:
+		_game.rally_scorer.rally_ended.connect(_on_rally_ended)
+	_net = _game.get_node_or_null("Net") if _game != null else null
+	if _net != null and "impact_count" in _net: _net_impacts = int(_net.impact_count)
 	_read_settings()
 
 func _exit_tree() -> void:
@@ -237,10 +248,51 @@ func _end_gust() -> void:
 	RenderingServer.global_shader_parameter_set("dust_gust_power", 0.0)
 
 ## A bounce on the court: a small pixel tick lying on the court in a muted zone colour (it took
-## over from the CPU-particle dust puff; the bounce ring is hit_feedback.gd's decal).
+## over from the CPU-particle dust puff; the bounce ring is hit_feedback.gd's decal). A ball
+## landing out leaves a pale skid mark on the run-off along its flight instead.
 func _on_bounce(at: Vector3) -> void:
 	if not ball_events_on or decals == null: return
-	decals.play("tick", Vector3(at.x, PickleballConstants.FLOOR_Y + 0.012, at.z), bounce_tint(at), 20.0, TICK_TEXEL)
+	var floor_at := Vector3(at.x, PickleballConstants.FLOOR_Y + 0.012, at.z)
+	var v: Vector3 = _ball_velocity()
+	var playing: bool = _game == null or _game.game_state == _game.GameState.PLAYING
+	if playing and is_out(at) and Vector2(v.x, v.z).length() > 1.0:
+		var dir := Vector3(v.x, 0.0, v.z).normalized()
+		decals.play("skid", floor_at + dir * 0.25, OUT_SKID, 20.0, OUT_SKID_TEXEL, 1.5, 1.0, FootworkFx.yaw_of(dir))
+		return
+	decals.play("tick", floor_at, bounce_tint(at), 20.0, TICK_TEXEL)
+
+## Out of the court lines (a ball touching a line is in).
+static func is_out(at: Vector3) -> bool:
+	return absf(at.x) > PickleballConstants.COURT_WIDTH * 0.5 + 0.03 or absf(at.z) > PickleballConstants.COURT_LENGTH * 0.5 + 0.03
+
+## Any paddle hit: the serve is not named by MatchFeel (it is struck before play), so its quiet
+## contact puff is played here.
+func _on_paddle_any(_team: int) -> void:
+	if _game == null or _game.game_state != _game.GameState.SERVING: return
+	if not _sprites_on or _sprites_big_only or sprites == null or _game.ball == null: return
+	var at: Vector3 = _game.ball.global_position
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	sprites.play("puff", contact_place(at, _ball_velocity(), cam.global_position if cam != null else at + Vector3(0, 5, 8)), PUFF_TINT, 20.0)
+
+## A ball on the net post: a few short sparks off the post (the point ends there).
+func _on_rally_ended(_winner: int, reason: String, _detail: String) -> void:
+	if reason != RallyScorer.FAULT_NET_POST or not ball_events_on or _game == null or _game.ball == null: return
+	post_ping(_game.ball.global_position)
+
+func post_ping(at: Vector3) -> void:
+	if _sparks_on and sparks != null: sparks.burst(at, -_ball_velocity(), 5, 70.0, 1.5, 3.5, 0.18, 0.32)
+	if _sprites_on and sprites != null: sprites.play("star_small", at, LIGHT_WARM, 20.0)
+
+## A ball into the net: the net already ripples (net_runtime.gd impacts); a ball on the tape also
+## shows a small white puff where it clipped the cord.
+func _check_net() -> void:
+	if _net == null or not is_instance_valid(_net) or not ("impact_count" in _net): return
+	var n: int = int(_net.impact_count)
+	if n == _net_impacts: return
+	_net_impacts = n
+	if not ball_events_on or not _sprites_on or sprites == null or _game == null or _game.ball == null: return
+	var at: Vector3 = _game.ball.global_position
+	if at.y >= TAPE_FROM: sprites.play("puff", at, Color(1.0, 1.0, 0.96), 20.0)
 
 static func bounce_tint(at: Vector3) -> Color:
 	var z: float = absf(at.z)
@@ -296,6 +348,7 @@ func _play_light(tier: int, perfect: bool, at: Vector3, card_flash: bool, grow_o
 
 func _process(delta: float) -> void:
 	clock += delta
+	_check_net()
 	while not _pending.is_empty() and float(_pending[0][0]) <= clock:
 		(_pending.pop_front()[1] as Callable).call()
 	if gust_age >= 0.0 and delta > 0.0:

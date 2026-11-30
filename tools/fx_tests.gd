@@ -22,6 +22,7 @@ func _initialize() -> void:
 	_test_hits()
 	_test_presets()
 	_test_footwork()
+	_test_ball_events()
 	print("%d checks, %d failed" % [_checks, _fails])
 	quit(1 if _fails > 0 else 0)
 
@@ -293,3 +294,38 @@ func _test_footwork() -> void:
 	_check(is_equal_approx(Foot.yaw_of(Vector3(1, 0, 0)), 0.0) and is_equal_approx(Foot.yaw_of(Vector3(0, 0, -1)), PI / 2.0), "skid streaks lie along the travel")
 	fw.queue_free()
 	player.queue_free()
+
+func _test_ball_events() -> void:
+	var Fx = load("res://scripts/fx/hit_fx.gd")
+	_check(not Fx.is_out(Vector3(3.05, 0, 6.7)) and Fx.is_out(Vector3(3.3, 0, 0)) and Fx.is_out(Vector3(0, 0, 7.0)), "a ball on the line is in, past it out")
+	var game = _fake("extends Node3D\nenum GameState {WAITING, SERVING, PLAYING, POINT_SCORED}\nvar game_state := 2\nvar ball\n")
+	var ball = _fake("extends Node3D\nvar linear_velocity := Vector3(0, -3, -8)\n")
+	var net = _fake("extends Node3D\nvar impact_count := 0\n")
+	net.name = "Net"
+	game.ball = ball
+	game.add_child(ball)
+	game.add_child(net)
+	root.add_child(game)
+	var fx = Fx.new()
+	game.add_child(fx)
+	fx.setup(game, null)
+	fx._on_bounce(Vector3(0.5, 0.075, -7.4))
+	fx.decals.step(0.0, null)
+	_check(fx.decals.count_playing("skid") == 1 and fx.decals.count_playing("tick") == 0, "a ball landing out skids on the run-off")
+	fx._on_bounce(Vector3(0.5, 0.075, -3.0))
+	_check(fx.decals.count_playing("tick") == 1, "a ball landing in ticks")
+	fx.post_ping(Vector3(3.35, 0.5, 0))
+	fx.sparks.step(0.0, null)
+	_check(fx.sparks.alive == 5 and fx.sprites.count_playing("star_small") == 1, "a post hit throws a few sparks")
+	ball.global_position = Vector3(0.0, 0.88, 0.0)
+	net.impact_count = 1
+	fx._process(1.0 / 60.0)
+	_check(fx.sprites.count_playing("puff") == 1, "a ball on the net tape puffs")
+	ball.global_position = Vector3(0.0, 0.4, 0.0)
+	net.impact_count = 2
+	fx._process(1.0 / 60.0)
+	_check(fx.sprites.count_playing("puff") == 1, "a ball into the mesh only ripples the net")
+	game.game_state = 1
+	fx._on_paddle_any(0)
+	_check(fx.sprites.count_playing("puff") == 2, "the serve gets its quiet puff")
+	game.queue_free()

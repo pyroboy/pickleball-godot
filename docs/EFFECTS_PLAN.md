@@ -92,11 +92,12 @@ small floor mark under each foot. Check with `tools/footwork_course.sh` (every m
 effect) on the Club Court. Result: 40 of 40 scenarios PASS; marks land 0.3 m (median) from the
 body; a 40 s doubles match drew 29 split pairs and 1 hard-stop scuff, 0.08 ms worst frame.
 
-## Pack 3: ball events (after)
+## Pack 3: ball events (done 2026-11-30, in `scripts/fx/hit_fx.gd`)
 
 Bounce on acrylic as a small sprite tick, not dust; net-tape hit (net fabric shakes through a
 `net_fabric` uniform); post hit sparks (Crisp size); out-ball skid mark on the run-off; serve
-contact puff (Quiet).
+contact puff (Quiet). The net already rippled on every contact (`net_runtime.gd` impacts), so
+the net only gained a white puff where a ball clips the tape.
 
 ## Ideas held back (ask first)
 
